@@ -291,6 +291,6 @@ python3 tools/check_held_item.py    <geo.json> <tex.png> out.png --scale 20
 
 ## 9. 许可
 
-上游代码 **MIT**，资源 **CC BY-NC-SA 4.0**（来源：上游元数据 `mod_license`）。
-移植部分未单独声明许可，默认沿用上游条款；**公开分发前请确认与上游一致**。
+本项目采用 **MIT** 许可（见 `LICENSE.md`）。
 第三方依赖许可证原文见 `licenses/`，其中 `chess` / `xqwlight` 为 **GPL-2.0**，涉及棋盘任务，分发前需评估。
+第三方素材（东方 Project 模型/贴图/语音、Minecraft 15 周年皮肤等）版权归各自原作者，不在 MIT 许可覆盖范围内。

@@ -376,8 +376,8 @@ def main():
     credits.write_text(
         "女仆模型 / 贴图 / 动画资源来自 TouhouLittleMaid 26.1.2 内置默认模型包\n"
         "原作者: TartaricAcid 及模型包贡献者 (见各 pack 的 lang/*_credits 与 authors_and_credits)\n"
-        "许可: 代码 MIT / 美术模型 CC BY-NC-SA 4.0 (署名-非商业性使用-相同方式共享)\n"
-        "本移植仅用于 1.12.2 兼容性验证，未做任何商业使用。\n",
+        "许可: MIT (见仓库 LICENSE.md；模型/贴图原始素材版权归原作者)\n"
+        "本移植仅用于 1.12.2 兼容性验证。\n",
         encoding="utf-8")
     print(f"署名文件: {credits}")
 

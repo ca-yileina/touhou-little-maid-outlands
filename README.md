@@ -24,7 +24,7 @@
 ## ⚠️ 先读这段（分发 / 二次开发前）
 
 - 本项目是**个人非官方移植**，与上游作者 **tartaricacid** 及 Outlands / Cleanroom 团队无隶属关系。
-- 许可：代码 **MIT**、资源 **CC BY-NC-SA 4.0**（沿用上游），全文见 [`LICENSE.md`](LICENSE.md)。
+- 许可：**MIT**，全文见 [`LICENSE.md`](LICENSE.md)。
   第三方依赖的许可证文本见 [`licenses/`](licenses/)，其中 chess / xqwlight 为 **GPL-2.0**。
 - 仓库里的 `libs/SauriaLib-*.jar` 是编译期必需的前置（`build.gradle` 用 `compileOnly files(...)` 引用），
   不是本项目产物，版权归其作者。
@@ -236,7 +236,7 @@ git push -u origin main
   （`build.gradle` 用 `compileOnly files('libs/...')` 引用）。
 - 仓库体积约 **20 MB**（主要是 `assets/` 的 ogg 与 png，已压缩、git 也无法再压缩）。
   若超过 GitHub 单仓库建议体积，可用 Git LFS 托管 `libs/` 与 `assets/sounds/`。
-- **公开前先看 `LICENSE.md`**：代码 MIT、资源 CC BY-NC-SA 4.0；资源条款含「非商业」，商业用途需另行授权。
+- **公开前先看 `LICENSE.md`**：本项目采用 MIT 许可；仓库内第三方素材版权归各自原作者，见 `LICENSE.md` 说明。
 - 想只发源码不建仓库：直接打包整个 `tlm-maid/` 目录发 zip，对方 `gradle clean build --offline` 即可。
 
 ---
@@ -248,4 +248,4 @@ git push -u origin main
 - 运行平台：[Outlands Loader](https://github.com/OutlandsMC) / Cleanroom 系、Unimined。
 - 第三方依赖许可证文本见 [`licenses/`](licenses/)（chess / xqwlight 为 GPL-2.0，geckolib / mclib / mocha 为 MIT，
   vorbis-java-core 为 Apache-2.0）。
-- 代码 MIT、资源 CC BY-NC-SA 4.0，全文见 [`LICENSE.md`](LICENSE.md)。资源条款含「非商业 + 相同方式共享」，商业用途需另行取得授权。
+- 本项目采用 MIT 许可，全文见 [`LICENSE.md`](LICENSE.md)；第三方依赖与第三方素材除外。
