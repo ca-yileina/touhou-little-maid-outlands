@@ -1,10 +1,15 @@
 pluginManagement {
+    // 国内镜像 nexus.jsdu.cn 在 GitHub Actions 海外 runner 上会读超时并导致整个解析失败，
+    // 因此 CI（GITHUB_ACTIONS=true）默认跳过，本机保持镜像优先。可用 TLM_NO_CN_MIRROR=1 强制关闭。
+    def useCnMirror = System.getenv('GITHUB_ACTIONS') != 'true' && System.getenv('TLM_NO_CN_MIRROR') != '1'
     repositories {
         // Proxies the hosts below, so a plugin lookup does not wait on a slow origin. Unimined adds the same mirror to
         // the project's repositories itself, which is what makes build-time downloads use it too.
-        maven {
-            name = 'OutlandsMirror'
-            url = 'https://nexus.jsdu.cn/repository/'
+        if (useCnMirror) {
+            maven {
+                name = 'OutlandsMirror'
+                url = 'https://nexus.jsdu.cn/repository/'
+            }
         }
         maven {
             name = 'Outlands'

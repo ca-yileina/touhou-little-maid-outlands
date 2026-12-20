@@ -1,14 +1,19 @@
+def useCnMirror = System.getenv('GITHUB_ACTIONS') != 'true' && System.getenv('TLM_NO_CN_MIRROR') != '1'
+
 repositories {
     // Central artifacts come from Aliyun's mirror and everything else from the jsdu mirror that also backs
     // repo.cleanroommc.com (forge, mcp and Outlands' releases are all proxied there). Both are moved to the front after
     // this block, because the Unimined plugin appends its own repositories while `unimined.minecraft {}` is evaluated.
-    maven {
-        name = 'CentralMirror'
-        url = 'https://maven.aliyun.com/repository/central/'
-    }
-    maven {
-        name = 'OutlandsMirror'
-        url = 'https://nexus.jsdu.cn/repository/'
+    // GitHub Actions runners cannot reach nexus.jsdu.cn (read timeout), so the mirrors are only used locally.
+    if (useCnMirror) {
+        maven {
+            name = 'CentralMirror'
+            url = 'https://maven.aliyun.com/repository/central/'
+        }
+        maven {
+            name = 'OutlandsMirror'
+            url = 'https://nexus.jsdu.cn/repository/'
+        }
     }
     maven {
         name = 'CurseMaven'
@@ -25,11 +30,22 @@ repositories {
     mavenCentral()
 
     // Repository order is declaration order in Gradle, and the mirrors are declared before the plugin adds its own.
-    ['CentralMirror', 'OutlandsMirror'].reverseEach { name ->
-        def mirror = repositories.findByName(name)
-        repositories.remove(mirror)
-        repositories.addFirst(mirror)
+    if (useCnMirror) {
+        ['CentralMirror', 'OutlandsMirror'].reverseEach { name ->
+            def mirror = repositories.findByName(name)
+            repositories.remove(mirror)
+            repositories.addFirst(mirror)
+        }
     }
+}
+
+if (!useCnMirror) {
+    // Unimined's Outlands transformer injects nexus.jsdu.cn on its own; drop it on CI where it only times out.
+    def dropUnreachableMirror = { repos ->
+        repos.removeAll { it.hasProperty('url') && it.url?.host == 'nexus.jsdu.cn' }
+    }
+    dropUnreachableMirror(repositories)
+    afterEvaluate { dropUnreachableMirror(repositories) }
 }
 
 dependencies {
