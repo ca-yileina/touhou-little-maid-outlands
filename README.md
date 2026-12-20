@@ -2,7 +2,7 @@
 
 [![Auto Build](actions/workflows/build.yml/badge.svg)](actions/workflows/build.yml)
 
-[东方女仆（Touhou Little Maid）](https://github.com/tartaricacid/TouhouLittleMaid) 的 Minecraft 1.12.2 非官方回移植版本，目标运行环境为 **Minecraft 1.12.2 + Outlands Loader**。
+[车万女仆（Touhou Little Maid）](https://github.com/tartaricacid/TouhouLittleMaid) 的 Minecraft 1.12.2 非官方回移植版本，目标运行环境为 **Minecraft 1.12.2 + Outlands Loader**。
 
 本移植以上游 **26.1.2（NeoForge）** 为基准，将玩法、模型、动画、AI、GUI、语音与方块等内容按 1.12.2 / Outlands 的 API 重新实现；资源与数值尽量对齐上游，并非在原版 1.12.2 女仆模组上修改。
 
