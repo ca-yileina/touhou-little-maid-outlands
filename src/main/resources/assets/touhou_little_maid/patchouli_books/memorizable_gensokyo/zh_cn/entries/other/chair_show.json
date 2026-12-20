@@ -1,0 +1,17 @@
+{
+  "sortnum": 2,
+  "name": "坐垫显示器",
+  "icon": "touhou_little_maid:chair_show",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:chair_show",
+      "text": "当手持并按下潜行键时，所有的坐垫都会显示碰撞箱。"
+    },
+    {
+      "type": "crafting",
+      "recipe": "touhou_little_maid:chair_show"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "sortnum": 1,
+  "name": "Snowball Fight (26.1.2)",
+  "icon": "minecraft:snowball",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "Snowball fights between maids are a 26.1.2 feature. The following page preserves the original instructions."
+    },
+    {
+      "type": "text",
+      "text": "When the maid is on snow and in an idle task, the maid throws snowballs at the player or other maids"
+    }
+  ]
+}

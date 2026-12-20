@@ -1,0 +1,27 @@
+{
+  "parent": "touhou_little_maid:maid_base/pickup_maid",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "take_maid_xp"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.maid_base.take_maid_xp.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.maid_base.take_maid_xp.description"
+    },
+    "icon": {
+      "item": "minecraft:experience_bottle"
+    }
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "parent": "touhou_little_maid:base/build_altar",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "pickup_power_point"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.base.pickup_power_point.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.base.pickup_power_point.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:power_point"
+    }
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

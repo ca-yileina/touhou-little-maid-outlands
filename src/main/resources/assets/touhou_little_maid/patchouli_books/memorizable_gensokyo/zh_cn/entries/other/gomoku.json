@@ -1,0 +1,37 @@
+{
+  "sortnum": 12,
+  "name": "五子棋",
+  "icon": "touhou_little_maid:gomoku",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:gomoku",
+      "text": "你可以和女仆一起玩五子棋、中国象棋或国际象棋。给女仆选择游戏任务，让她在棋盘旁入座，再空手右击棋面走子。获胜可增加好感度。"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/gomoku.png"
+      ]
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:cchess",
+      "title": "祭坛配方",
+      "text": "消耗：0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:wchess",
+      "title": "祭坛配方",
+      "text": "消耗：0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemEmerald,minecraft:emerald"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:gomoku",
+      "title": "祭坛配方",
+      "text": "消耗：0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    }
+  ]
+}

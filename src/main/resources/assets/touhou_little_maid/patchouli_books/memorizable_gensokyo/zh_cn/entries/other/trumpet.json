@@ -1,0 +1,19 @@
+{
+  "sortnum": 9,
+  "name": "小号",
+  "icon": "touhou_little_maid:trumpet",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:trumpet",
+      "text": "按住右键约一秒吹响号角，为 32 格范围内已加载的自家女仆重新设定活动中心。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:trumpet",
+      "title": "祭坛配方",
+      "text": "消耗：0.2 Power$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:noteblock"
+    }
+  ]
+}

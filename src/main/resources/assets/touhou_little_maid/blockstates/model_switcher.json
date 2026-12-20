@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "touhou_little_maid:model_switcher"
+    },
+    "facing=south": {
+      "model": "touhou_little_maid:model_switcher"
+    },
+    "facing=west": {
+      "model": "touhou_little_maid:model_switcher"
+    },
+    "facing=east": {
+      "model": "touhou_little_maid:model_switcher"
+    }
+  }
+}

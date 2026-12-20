@@ -1,0 +1,23 @@
+{
+  "sortnum": 9,
+  "name": "雕刻刀与雕像",
+  "icon": "touhou_little_maid:chisel",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:chisel",
+      "text": "雕刻刀右击黏土可以做成不同尺寸大小的雕像，目前支持1x1x1、1x1x2、2x2x4、3x3x6大小尺寸。"
+    },
+    {
+      "type": "text",
+      "text": "玩家副手持有女仆照片，主手持有雕刻刀，右击多方块结构的左下角，即可雕刻出照片中的女仆。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:chisel",
+      "title": "祭坛配方",
+      "text": "消耗：0.2 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:dyeYellow,minecraft:dye:11$(br2)$(li)ore:dyeRed,minecraft:dye:1"
+    }
+  ]
+}

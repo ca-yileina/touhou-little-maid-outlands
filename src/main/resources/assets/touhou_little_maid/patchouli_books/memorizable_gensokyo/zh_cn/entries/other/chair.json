@@ -1,0 +1,21 @@
+{
+  "sortnum": 1,
+  "name": "自定义坐垫",
+  "icon": "touhou_little_maid:chair",
+  "category": "other",
+  "pages": [
+    {
+      "type": "crafting",
+      "recipe": "touhou_little_maid:chair",
+      "text": "右击方块放置坐垫，空手右击入座，潜行右击选择款式。"
+    },
+    {
+      "type": "text",
+      "text": "有建造权限时，潜行左击即可回收坐垫。乘客会先下座。开启 doEntityDrops 时，掉落的坐垫会保留当前款式。"
+    },
+    {
+      "type": "text",
+      "text": "部分款式可以让附近女仆入座。潜行右击女仆可使其离座。1.12.2 提供 63 种内置款式。外部坐垫模型包的导入属于高版本功能。"
+    }
+  ]
+}

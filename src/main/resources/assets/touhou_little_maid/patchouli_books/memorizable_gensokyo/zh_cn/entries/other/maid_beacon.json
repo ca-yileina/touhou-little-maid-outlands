@@ -1,0 +1,23 @@
+{
+  "sortnum": 4,
+  "name": "神社庭灯",
+  "icon": "touhou_little_maid:maid_beacon",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_beacon",
+      "text": "神社庭灯既是装饰，也能为周围女仆提供保护。1.12.2 的庭灯会为 12 格内的女仆提供抗性并定期治疗。"
+    },
+    {
+      "type": "text",
+      "text": "储存和自动收集 P 点、通过界面选择增益是 26.1.2 的庭灯功能。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_beacon",
+      "title": "祭坛配方",
+      "text": "消耗：0.2 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:obsidian,minecraft:obsidian"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "all": "touhou_little_maid:item/gomoku",
+    "particle": "touhou_little_maid:item/gomoku"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 2, 16],
+      "faces": {
+        "down":  { "texture": "#all", "uv": [0, 0, 16, 16] },
+        "up":    { "texture": "#all", "uv": [0, 0, 16, 16] },
+        "north": { "texture": "#all", "uv": [0, 14, 16, 16] },
+        "south": { "texture": "#all", "uv": [0, 14, 16, 16] },
+        "west":  { "texture": "#all", "uv": [0, 14, 16, 16] },
+        "east":  { "texture": "#all", "uv": [0, 14, 16, 16] }
+      }
+    }
+  ]
+}

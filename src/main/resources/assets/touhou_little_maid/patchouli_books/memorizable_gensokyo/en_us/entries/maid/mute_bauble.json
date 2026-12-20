@@ -1,0 +1,19 @@
+{
+  "sortnum": 11,
+  "name": "Mute Bauble",
+  "icon": "touhou_little_maid:mute_bauble",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:mute_bauble",
+      "text": "After being equipped with this bauble, the maid will become very quiet."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:mute_bauble",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)ore:wool,minecraft:wool$(br2)$(li)minecraft:clay_ball"
+    }
+  ]
+}

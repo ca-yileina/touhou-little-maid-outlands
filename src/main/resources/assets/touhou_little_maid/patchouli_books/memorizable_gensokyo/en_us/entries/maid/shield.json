@@ -1,0 +1,12 @@
+{
+  "name": "Bow and shield",
+  "category": "port",
+  "icon": "minecraft:shield",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "text",
+      "text": "Put a shield in the off hand to block during melee combat. For ranged attacks, equip a bow in the main hand and keep arrows in her inventory. She can shoot while carrying a shield."
+    }
+  ]
+}

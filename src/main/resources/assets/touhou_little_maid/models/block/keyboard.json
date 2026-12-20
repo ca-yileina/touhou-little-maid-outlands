@@ -1,0 +1,105 @@
+{
+  "textures": {
+    "particle": "minecraft:blocks/wool_colored_black",
+    "body": "minecraft:blocks/wool_colored_black",
+    "keys": "minecraft:blocks/coal_block"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        0,
+        4
+      ],
+      "to": [
+        12,
+        2,
+        12
+      ],
+      "faces": {
+        "down": {
+          "texture": "body"
+        },
+        "up": {
+          "texture": "body"
+        },
+        "north": {
+          "texture": "body"
+        },
+        "south": {
+          "texture": "body"
+        },
+        "west": {
+          "texture": "body"
+        },
+        "east": {
+          "texture": "body"
+        }
+      }
+    },
+    {
+      "from": [
+        4.5,
+        2,
+        4.5
+      ],
+      "to": [
+        11.5,
+        2.8,
+        11.5
+      ],
+      "faces": {
+        "down": {
+          "texture": "keys"
+        },
+        "up": {
+          "texture": "keys"
+        },
+        "north": {
+          "texture": "keys"
+        },
+        "south": {
+          "texture": "keys"
+        },
+        "west": {
+          "texture": "keys"
+        },
+        "east": {
+          "texture": "keys"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        2,
+        4
+      ],
+      "to": [
+        12,
+        10,
+        4.5
+      ],
+      "faces": {
+        "down": {
+          "texture": "body"
+        },
+        "up": {
+          "texture": "body"
+        },
+        "north": {
+          "texture": "body"
+        },
+        "south": {
+          "texture": "body"
+        },
+        "west": {
+          "texture": "body"
+        },
+        "east": {
+          "texture": "body"
+        }
+      }
+    }
+  ]
+}

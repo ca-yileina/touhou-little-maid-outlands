@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "touhou_little_maid:computer"
+    },
+    "facing=east": {
+      "model": "touhou_little_maid:computer",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "touhou_little_maid:computer",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "touhou_little_maid:computer",
+      "y": 270
+    }
+  }
+}

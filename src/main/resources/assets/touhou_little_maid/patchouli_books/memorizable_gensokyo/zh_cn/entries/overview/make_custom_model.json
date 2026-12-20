@@ -1,0 +1,18 @@
+{
+  "sortnum": 5,
+  "name": "制作自定义模型",
+  "icon": "minecraft:book",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "text",
+      "text": "制作一个自定义模型包非常简单，你只需要Blockbech。Blockbench是一个免费开源的软件，而且非常易于上手。$(br2)自定义模型也支持基岩版动画，并且提供了大量molang参数可用。"
+    },
+    {
+      "type": "link",
+      "text": "我特意设计了一个Blockbench插件用于制作模型包，访问下方链接学习如何安装此插件。",
+      "url": "http://page.cfpa.team/TLM-Utils-Plugins/",
+      "link_text": "打开链接"
+    }
+  ]
+}

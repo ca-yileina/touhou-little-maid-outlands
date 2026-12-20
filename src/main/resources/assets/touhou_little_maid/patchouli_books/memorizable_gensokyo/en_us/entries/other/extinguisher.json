@@ -1,0 +1,19 @@
+{
+  "sortnum": 3,
+  "name": "Extinguisher",
+  "icon": "touhou_little_maid:extinguisher",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:extinguisher",
+      "text": "Required to be in the maid's mainhand when in extinguishing mode so allow her to put out fires. Can be in the maid's offhand in attack mode to deal extra damage to fire-immune mobs. Cannot be used by players."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:extinguisher",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)ore:dyeOrange,minecraft:dye:14$(br2)$(li)ore:dyeRed,minecraft:dye:1"
+    }
+  ]
+}

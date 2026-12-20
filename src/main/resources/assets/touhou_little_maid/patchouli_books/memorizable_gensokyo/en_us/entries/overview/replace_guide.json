@@ -1,0 +1,16 @@
+{
+  "name": "Craft another copy",
+  "category": "port",
+  "icon": "minecraft:book",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "text",
+      "text": "Make another copy with one ordinary book, one red dye and one white dye. Rose red and bone meal work in this recipe."
+    },
+    {
+      "type": "crafting",
+      "recipe": "touhou_little_maid:memorizable_gensokyo"
+    }
+  ]
+}

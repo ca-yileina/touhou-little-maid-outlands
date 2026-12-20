@@ -1,0 +1,19 @@
+{
+  "sortnum": 6,
+  "name": "Camera & Photo",
+  "icon": "touhou_little_maid:photo",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:camera",
+      "text": "Carry a maid across dimensions or at a distance is a hassle. The camera was created to make that easier. $(br2)Just take a photo of your maid with the camera and turn her into a photo, then hold the photo and right click on a block to release her again."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:camera",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)minecraft:quartz_block$(br2)$(li)minecraft:quartz_block$(br2)$(li)minecraft:quartz_block$(br2)$(li)minecraft:quartz_block$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian"
+    }
+  ]
+}

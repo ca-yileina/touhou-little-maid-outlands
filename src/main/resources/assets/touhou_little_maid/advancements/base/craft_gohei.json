@@ -1,0 +1,30 @@
+{
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "craft_gohei"
+      }
+    }
+  },
+  "display": {
+    "background": "touhou_little_maid:textures/gui/advancements/backgrounds/maid.png",
+    "title": {
+      "translate": "advancements.touhou_little_maid.base.craft_gohei.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.base.craft_gohei.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:hakurei_gohei"
+    }
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ],
+  "rewards": {
+    "experience": 50
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "sortnum": 10,
+  "name": "好感度工具",
+  "icon": "touhou_little_maid:favorability_tool_full",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:favorability_tool_full",
+      "text": "右击女仆改变女仆的好感度，仅限创造模式。"
+    }
+  ]
+}

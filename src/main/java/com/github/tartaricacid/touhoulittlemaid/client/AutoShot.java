@@ -1,0 +1,1617 @@
+package com.github.tartaricacid.touhoulittlemaid.client;
+
+import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiTab;
+import com.github.tartaricacid.touhoulittlemaid.inventory.ContainerMaidBackpack;
+import com.github.tartaricacid.touhoulittlemaid.registry.MaidsCreativeTab;
+import com.github.tartaricacid.touhoulittlemaid.registry.MaidsCreativeTabExtra;
+import com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks;
+import net.minecraft.init.Blocks;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiIngameMenu;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.inventory.GuiContainerCreative;
+import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.util.ScreenShotHelper;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.List;
+
+/**
+ * <b>无头实机取证器（仅测试用，不参与正常玩法）</b>。
+ *
+ * <p>本沙箱的 Xvfb 上，SDL3 后端不接收 {@code xdotool} 合成的 XTEST 事件
+ * （用「按 F2 是否生成截图」做过对照：键盘鼠标都进不去，而同一台 X 服务器上
+ * 自建测试窗口能正常收到 XTEST 事件）。所以「能不能进游戏」与「能不能用鼠标点
+ * GUI」是两件事，后者在这个环境里做不到。
+ *
+ * <p>于是改由客户端自己推进：自动加载存档 → 打开创造物品栏并切到本模组页签
+ * → 滚到第二屏 → 打开女仆主界面 → 切任务设置页，每一步用
+ * {@link ScreenShotHelper} 存一张真实帧缓冲截图。
+ *
+ * <p><b>两条铁律</b>（都是踩过的坑）：
+ * <ol>
+ *   <li>状态推进必须在 {@link TickEvent.ClientTickEvent}（主 tick 线程）里做。
+ *       曾经放在 RenderTick 里调 {@code launchIntegratedServer}，
+ *       直接把渲染线程堵死，客户端 3 分半后 {@code Connection Lost: Timed out}。</li>
+ *   <li>无头环境窗口永远没有焦点，1.12.2 会自动暂停并把 {@code currentScreen}
+ *       设成 {@link GuiIngameMenu}，所以每一步都要主动关掉暂停屏。</li>
+ * </ol>
+ *
+ * <p><b>开关</b>：运行目录下存在 {@code tlm-autoshot.txt} 才启用。
+ */
+public final class AutoShot {
+
+    private static final Logger LOG = LogManager.getLogger("TLM-autoshot");
+
+    private static final String FLAG_FILE = "tlm-autoshot.txt";
+
+    /**
+     * AI 取证模式：{@code TLM_AI_SELFTEST=1} 时只加载存档、等自检跑完、
+     * 拍三张图就退出，不去点创造栏和各个 GUI。
+     *
+     * <p>为什么要单独一条路径：正常取证流程会打开 6 个 GUI，而 1.12.2 的单人游戏
+     * 在 GUI 打开时会<b>暂停整合服务端</b> —— 女仆 AI 的 tick 直接停住，
+     * 自检用例永远走不完。AI 模式不碰 GUI，让服务端连续跑。
+     */
+    private static final boolean AI_MODE = "1".equals(System.getenv("TLM_AI_SELFTEST"));
+
+    /** 家具建模取证：AI 自检结束后在玩家面前放三个家具方块拍特写，验证 Bedrock 3D 建模。 */
+    private static final boolean FURNITURE_PROBE = "1".equals(System.getenv("TLM_FURNITURE_PROBE"));
+
+    /** 纯家具取证：不跑 AI 自检，加载世界后直接在出生点布场拍特写，避免自检瞬移/夜晚时间污染画面。 */
+    private static final boolean FURNITURE_ONLY = "1".equals(System.getenv("TLM_FURNITURE_ONLY"));
+
+    /**
+     * 明亮展台取证（build195）：新建干净世界 → 正午高台 → 摆出多只不同皮肤女仆、
+     * 三件家具与头顶表情 → 玩家后退俯视拍清晰合影。
+     *
+     * <p>为什么单独一条路径：AI 模式强制夜晚（防僵尸日晒）且玩家在地下出生点，
+     * 出图偏暗；本模式不为自检服务，只求「看得清」，故用正午 + γ1.5 + 高空石台 +
+     * 多模型女仆静态陈列，专供交付给玩家的验收图。
+     */
+    private static final boolean SHOWCASE = "1".equals(System.getenv("TLM_SHOWCASE"));
+
+    /**
+     * build211：棋盘取证。复用展台的石台与光照，但只摆三张棋盘、不摆女仆和家具，
+     * 相机改成俯视棋盘 —— 棋盘是 2 像素厚的面片，平视只会拍到一条线。
+     */
+    private static final boolean SHOWCASE_BOARD = "1".equals(System.getenv("TLM_SHOWCASE_BOARD"));
+
+    /** 展台已布置完成标记。 */
+    private boolean showcaseDone;
+    // 仅自动取证启用。三只实体轮换全部内置模型，覆盖跨类型切换与帧间状态污染。
+    private static final boolean CATALOG_SHOTS = "1".equals(System.getenv("TLM_SHOWCASE_CATALOG"));
+    private List<String> catalogIds;
+    private int catalogOffset;
+    private int catalogFrames;
+    private boolean catalogAssigned;
+
+    private int phase = 0;
+    private int aiPhase = 0;
+    private boolean furniturePlaced;
+
+    /** AI 模式是否已经调低画质（只做一次，避免每 tick 改设置）。 */
+    private boolean aiTuned;
+    private int tick = 0;
+    /** 待拍照的名字：tick 线程置位，渲染回调消费（保证截到已画完的帧）。 */
+    private String pendingShot;
+
+    /** build187：世界内取证的固定摄像台原点（只算一次，否则每 tick 叠加会飞天）。 */
+    private net.minecraft.util.math.BlockPos stagePos;
+    /** 打开 GUI 用的女仆实体（没有就现场生成）。 */
+    private EntityMaid maid;
+
+    private AutoShot() {}
+
+    /** 由 {@link ClientProxy#preInit()} 调用；没有标志文件时什么都不做。 */
+    public static void install() {
+        Minecraft mc = Minecraft.getMinecraft();
+        File flag = mc == null ? null : new File(mc.gameDir, FLAG_FILE);
+        if (flag == null || !flag.isFile()) {
+            return;
+        }
+        // 无头环境没有焦点，必须关掉「失焦自动暂停」，否则世界一进去就暂停
+        mc.gameSettings.pauseOnLostFocus = false;
+        MinecraftForge.EVENT_BUS.register(new AutoShot());
+        LOG.info("[autoshot] 已启用，标志文件 = {}", flag.getAbsolutePath());
+    }
+
+    /** 状态推进：主 tick 线程。 */
+    @SubscribeEvent
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc == null) {
+            return;
+        }
+        tick++;
+        // 取证期间玩家必须活着：存档在山洞里，流程跑 40 秒足够被僵尸/岩浆
+        // 打死（连续两轮 a11 之后「You died」，后续世界内取证全部作废）。
+        // 免伤 + 每次回满，并清掉敌对生物，保证截图链路完整。
+        if (mc.world != null && mc.player != null && !mc.player.isDead) {
+            mc.player.capabilities.disableDamage = true;
+            if (mc.player.getHealth() < 20.0F) mc.player.setHealth(20.0F);
+            if (tick % 20 == 0) {
+                for (net.minecraft.entity.monster.EntityMob mob : mc.world.getEntities(
+                        net.minecraft.entity.monster.EntityMob.class,
+                        e -> e != null && e.isEntityAlive() && e.getDistance(mc.player) < 24.0F)) {
+                    mob.setDead();
+                }
+            }
+        }
+        if (tick % 100 == 0) {
+            LOG.info("[autoshot] 状态 phase={} tick={} world={} player={} screen={}",
+                    phase, tick,
+                    mc.world == null ? "null" : mc.world.getWorldInfo().getWorldName(),
+                    mc.player == null ? "null" : mc.player.getName(),
+                    mc.currentScreen == null ? "null" : mc.currentScreen.getClass().getSimpleName());
+        }
+        try {
+            step(mc);
+            // 表情必须放在客户端 tick 的最后写：服务端 MaidEmote.tick 会随机
+            // 改写 dataManager 并同步下来，若我们在 tick 中途设置，下一帧
+            // 渲染前就被服务端值覆盖，实机表现为「怎么设都不冒气泡」。
+            if ((phase == 24 || phase == 25) && maid != null) {
+                maid.setEmote(com.github.tartaricacid.touhoulittlemaid.emote.MaidEmote
+                        .encode("K", phase == 24 ? "(^_^)" : "♪", maid.ticksExisted + 600));
+            }
+        } catch (Throwable t) {
+            LOG.error("[autoshot] phase {} 抛异常，中止", phase, t);
+            phase = 99;
+        }
+    }
+
+    /** 拍照：渲染帧结束之后，拿到的才是这一帧真正画出来的内容。 */
+    @SubscribeEvent
+    public void onRenderTick(TickEvent.RenderTickEvent event) {
+        Minecraft mc = Minecraft.getMinecraft();
+        // 展台模式：在渲染【开始前】钳制相机，保证这一帧用的是展台视角。
+        // ClientTick END 的钳制可能被随后到达的服务端位置同步包覆盖，渲染前
+        // 再钳一次是最后一道保险（截图取的是本帧帧缓冲，改晚了就来不及）。
+        if ((SHOWCASE || SHOWCASE_BOARD) && showcaseDone && event.phase == TickEvent.Phase.START
+                && mc != null && mc.player != null) {
+            pinCamera(mc);
+        }
+        if (event.phase == TickEvent.Phase.END && CATALOG_SHOTS && SHOWCASE && catalogAssigned
+                && ++catalogFrames >= (catalogOffset == 0 ? 30 : 5)) {
+            int end = Math.min(catalogOffset + showcaseMaids.size(), catalogIds.size());
+            pendingShot = "catalog-%03d".formatted(catalogOffset / showcaseMaids.size());
+            LOG.info("[TLM/catalog] {} ids={}", pendingShot, catalogIds.subList(catalogOffset, end));
+            catalogOffset = end;
+            catalogAssigned = false;
+        }
+        if (event.phase != TickEvent.Phase.END || pendingShot == null) {
+            return;
+        }
+        String name = pendingShot;
+        pendingShot = null;
+        try {
+            ITextComponent msg = ScreenShotHelper.saveScreenshot(
+                    mc.gameDir, name + ".png",
+                    mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
+            LOG.info("[autoshot] 截图 {} -> {}", name, msg == null ? "?" : msg.getUnformattedText());
+        } catch (Throwable t) {
+            LOG.error("[autoshot] 截图 {} 失败", name, t);
+        }
+    }
+
+    private void step(Minecraft mc) throws Exception {
+        if (SHOWCASE) {
+            stepShowcase(mc);
+            return;
+        }
+        if (AI_MODE) {
+            stepAi(mc);
+            return;
+        }
+        if (FURNITURE_ONLY && phase == 99) {
+            if (tick > 40) {
+                LOG.info("[autoshot-furniture] 纯家具取证结束，关闭客户端");
+                mc.shutdown();
+            }
+            return;
+        }
+        switch (phase) {
+            case 0 -> {
+                if (mc.currentScreen instanceof GuiMainMenu) {
+                    LOG.info("[autoshot] 主菜单就绪 → 加载存档 New World");
+                    next(1);
+                    // 放到下一 tick 执行，避免在事件回调里同步阻塞
+                    mc.addScheduledTask(() -> mc.launchIntegratedServer("New World", "New World", null));
+                }
+            }
+            case 1 -> {
+                // 关掉加载屏/暂停屏，等世界与玩家都就绪后停 60 tick 让区块渲染完
+                if (mc.world != null && mc.player != null) {
+                    if (mc.currentScreen != null) {
+                        LOG.info("[autoshot] 关闭遮挡屏 {}", mc.currentScreen.getClass().getSimpleName());
+                        mc.displayGuiScreen(null);
+                        tick = 0;
+                        return;
+                    }
+                    if (tick > 60) {
+                        LOG.info("[autoshot] 已进入世界 {} / 维度 {} / 创造={}",
+                                mc.world.getWorldInfo().getWorldName(),
+                                mc.player.dimension, mc.player.isCreative());
+                        if (FURNITURE_ONLY) {
+                            // 纯家具取证：跳过后续 GUI 链，直接进家具布场阶段
+                            tuneForHeadless(mc);
+                            tick = 0;
+                            next(2);
+                            return;
+                        }
+                        pendingShot = "a01-inworld";
+                        next(2);
+                    }
+                }
+            }
+            case 2 -> {
+                if (FURNITURE_ONLY) {
+                    // 纯家具取证：布场 → 正午 → 截图 → 退出，全在出生点完成
+                    if (!furniturePlaced && tick > 10) {
+                        placeFurnitureStage(mc);
+                        furniturePlaced = true;
+                        tick = 0;
+                    } else if (furniturePlaced && tick > 10) {
+                        pendingShot = "furniture-3d-model";
+                        furniturePlaced = false;
+                        next(99);  // 等待截图落盘后退出
+                        tick = 0;
+                    }
+                    return;
+                }
+                if (tick > 20) {
+                    // 生存存档里 new GuiContainerCreative 会被替换成 GuiInventory，
+                    // 后续 phase 3/4 永远等不到 GuiContainerCreative，整条取证链卡死。
+                    // 背包取证不依赖创造页签，直接跳到女仆主界面。
+                    if (!mc.player.isCreative()) {
+                        LOG.info("[autoshot] 非创造模式：跳过创造物品栏，直接开始背包取证");
+                        openMaidGui(mc);
+                        setBackpackAndReopen(mc, 0, "无包");
+                        next(6);
+                        return;
+                    }
+                    GuiContainerCreative gui = new GuiContainerCreative(mc.player);
+                    mc.displayGuiScreen(gui);
+                    selectTab(gui, MaidsCreativeTab.INSTANCE);
+                    LOG.info("[autoshot] 创造物品栏已打开，选中页签 index={}", gui.getSelectedTabIndex());
+                    logTabContents();
+                    next(3);
+                }
+            }
+            case 3 -> {
+                if (tick > 40) {
+                    pendingShot = "a02-creative-tlm-p1";
+                    next(4);
+                }
+            }
+            case 4 -> {
+                // 1.12.2 每页签只有 45 格，方块/饰品在第二个页签里
+                if (tick > 20 && mc.currentScreen instanceof GuiContainerCreative gui2) {
+                    selectTab(gui2, MaidsCreativeTabExtra.INSTANCE);
+                    LOG.info("[autoshot] 已切到第二页签 index={}", gui2.getSelectedTabIndex());
+                    logTabContents();
+                    pendingShot = "a03-creative-extra";
+                    next(5);
+                }
+            }
+            case 5 -> {
+                if (tick > 30) {
+                    // 先确定为「无包」，否则 a04 拍到的是存档里女仆的原有等级，
+                    // 三档对比里就少了「一条锁带都不该有 / 三条都该有」的起点。
+                    openMaidGui(mc);
+                    setBackpackAndReopen(mc, 0, "无包");
+                    next(6);
+                }
+            }
+            case 6 -> {
+                if (tick > 50) {
+                    pendingShot = "a04-maid-main-gui-nobag";
+                    next(7);
+                }
+            }
+            // v36：同一只女仆依次换 无包 / 小包 / 大包 三档，验证「未解锁格子」的显隐
+            case 7 -> {
+                if (tick > 25) {
+                    setBackpackAndReopen(mc, 1, "小背包");
+                    next(8);
+                }
+            }
+            case 8 -> {
+                if (tick > 40) {
+                    pendingShot = "a05-maid-main-gui-small";
+                    next(9);
+                }
+            }
+            case 9 -> {
+                if (tick > 25) {
+                    setBackpackAndReopen(mc, 3, "大背包");
+                    next(10);
+                }
+            }
+            case 10 -> {
+                if (tick > 40) {
+                    pendingShot = "a06-maid-main-gui-big";
+                    next(11);
+                }
+            }
+            case 11 -> {
+                if (tick > 25) {
+                    // 本轮实机反馈的重点是「女仆配置界面」文字重叠；取证切到这一页。
+                    MaidScreenFactory.showTab(MaidGuiTab.MAID_CONFIG);
+                    next(12);
+                }
+            }
+            case 12 -> {
+                if (tick > 40) {
+                    pendingShot = "a07-maid-task-config";
+                    next(13);
+                }
+            }
+            case 13 -> {
+                // v37：不再直接退出，接着取证「模型下载」整条链路
+                if (tick > 25) {
+                    MaidScreenFactory.showTab(MaidGuiTab.DOWNLOAD);
+                    LOG.info("[autoshot] 已切到下载页，等待 info.json 拉取");
+                    next(14);
+                }
+            }
+            case 14 -> {
+                // info.json 约 145 KB，双线路 1 秒内可回；留 12 秒余量
+                if (tick > 240) {
+                    var skins = TouhouLittleMaid.SKINS;
+                    int size = skins == null ? -1 : skins.catalog().size();
+                    LOG.info("[autoshot] 下载页条目数 = {}（state={}）",
+                            size, skins == null ? "n/a" : skins.infoState());
+                    pendingShot = "a08-download-list";
+                    if (skins != null) {
+                        var target = skins.catalog().all().stream()
+                                .filter(i -> i.fileName().startsWith("dbe_virtuareal"))
+                                .findFirst().orElse(null);
+                        if (target != null && skins.catalog().statusOf(target)
+                                != com.github.tartaricacid.touhoulittlemaid.skin.SkinPackStatus.DOWNLOADED) {
+                            LOG.info("[autoshot] 开始下载 {}（{}）",
+                                    target.fileName(), target.formattedSize());
+                            skins.download(target);
+                        }
+                    }
+                    next(15);
+                }
+            }
+            case 15 -> {
+                // 先给 a08 留出截图时间，否则 pendingShot 会被 a09 覆盖（v43 丢图原因）
+                if (tick <= 20) break;
+                var skins = TouhouLittleMaid.SKINS;
+                boolean done = skins != null
+                        && skins.registry().has("dbe_virtuareal_model:yukisyo");
+                if (done || tick > 1200) {
+                    LOG.info("[autoshot] 下载结束 done={} tick={} registry={}", done, tick,
+                            skins == null ? "n/a" : skins.registry().oneLine());
+                    pendingShot = "a09-download-done";
+                    next(16);
+                }
+            }
+            case 16 -> {
+                if (tick > 30) {
+                    if (maid != null) {
+                        maid.setModelId("dbe_virtuareal_model:yukisyo");
+                        LOG.info("[autoshot] 换肤到下载模型: {}", maid.getModelId());
+                    }
+                    openMaidGui(mc);
+                    next(17);
+                }
+            }
+            case 17 -> {
+                if (tick > 60) {
+                    pendingShot = "a10-downloaded-model-in-gui";
+                    next(18);
+                }
+            }
+            case 18 -> {
+                if (tick > 30) {
+                    // v42：在世界里摆出三种棋盘，验证方块模型/贴图/碰撞箱
+                    if (mc.player != null && mc.world != null) {
+                        net.minecraft.util.math.BlockPos base = mc.player.getPosition()
+                                .offset(mc.player.getHorizontalFacing(), 3);
+                        mc.world.setBlockState(base,
+                                com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.GOMOKU
+                                        .getDefaultState());
+                        mc.world.setBlockState(base.east(),
+                                com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.CCHESS
+                                        .getDefaultState());
+                        mc.world.setBlockState(base.west(),
+                                com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.WCHESS
+                                        .getDefaultState());
+                        LOG.info("[autoshot] 已在 {} 摆放 gomoku / cchess / wchess", base);
+                    }
+                    mc.displayGuiScreen(null);
+                    next(19);
+                }
+            }
+            case 19 -> {
+                if (tick > 50) {
+                    // 低头一点看地面上的棋盘
+                    if (mc.player != null) mc.player.rotationPitch = 45.0F;
+                    pendingShot = "a11-board-blocks";
+                    next(20);
+                }
+            }
+            case 20 -> {
+                if (tick == 1) stagePos = null;
+                if (mc.player == null || mc.player.isDead || mc.player.getHealth() <= 0.0F) {
+                    LOG.error("[autoshot] 玩家已死亡，世界内取证无法继续（跳过并关闭）");
+                    mc.shutdown();
+                    return;
+                }
+                // 世界内背包/表情取证：GUI 里的立绘是正面，看不到背上的 3D 模型，
+                // 也看不出气泡锚点的高度。这里把女仆固定在玩家正前方，
+                // 先背对镜头拍三档背包，再转正面拍头顶气泡。
+                if (mc.player != null) {
+                    mc.player.rotationPitch = 0.0F;
+                    mc.player.setSneaking(false);
+                }
+                hideOtherMaids(mc);
+                if (maid != null) {
+                    maid.setBackpackLevel(1);
+                    maid.setEmote("");
+                }
+                pinMaid(mc, true);
+                if (tick > 35) {
+                    LOG.info("[autoshot] {} 前：level={} pos=({},{},{}) rot={}", "b01-backpack-small-back",
+                            maid == null ? -1 : maid.getBackpackLevel(),
+                            maid == null ? 0 : (int) maid.posX,
+                            maid == null ? 0 : (int) maid.posY,
+                            maid == null ? 0 : (int) maid.posZ,
+                            maid == null ? 0 : (int) maid.rotationYaw);
+                    pendingShot = "b01-backpack-small-back";
+                    next(21);
+                }
+            }
+            case 21 -> {
+                hideOtherMaids(mc);
+                pinMaid(mc, true);
+                if (maid != null) maid.setBackpackLevel(2);
+                if (tick > 35) {
+                    LOG.info("[autoshot] {} 前：level={} pos=({},{},{}) rot={}", "b02-backpack-middle-back",
+                            maid == null ? -1 : maid.getBackpackLevel(),
+                            maid == null ? 0 : (int) maid.posX,
+                            maid == null ? 0 : (int) maid.posY,
+                            maid == null ? 0 : (int) maid.posZ,
+                            maid == null ? 0 : (int) maid.rotationYaw);
+                    pendingShot = "b02-backpack-middle-back";
+                    next(22);
+                }
+            }
+            case 22 -> {
+                hideOtherMaids(mc);
+                pinMaid(mc, true);
+                if (maid != null) maid.setBackpackLevel(3);
+                if (tick > 35) {
+                    LOG.info("[autoshot] {} 前：level={} pos=({},{},{}) rot={}", "b03-backpack-big-back",
+                            maid == null ? -1 : maid.getBackpackLevel(),
+                            maid == null ? 0 : (int) maid.posX,
+                            maid == null ? 0 : (int) maid.posY,
+                            maid == null ? 0 : (int) maid.posZ,
+                            maid == null ? 0 : (int) maid.rotationYaw);
+                    pendingShot = "b03-backpack-big-back";
+                    next(23);
+                }
+            }
+            case 23 -> {
+                // 0 档：确认「没背包就没有模型」，排除背包模型一直画着的可能
+                pinMaid(mc, true);
+                if (maid != null) maid.setBackpackLevel(0);
+                if (tick > 35) {
+                    LOG.info("[autoshot] {} 前：level={} pos=({},{},{}) rot={}", "b04-backpack-none-back",
+                            maid == null ? -1 : maid.getBackpackLevel(),
+                            maid == null ? 0 : (int) maid.posX,
+                            maid == null ? 0 : (int) maid.posY,
+                            maid == null ? 0 : (int) maid.posZ,
+                            maid == null ? 0 : (int) maid.rotationYaw);
+                    pendingShot = "b04-backpack-none-back";
+                    next(24);
+                }
+            }
+            case 24 -> {
+                // 转正面 + 头顶气泡：验证锚点是否落在模型最高点之上
+                pinMaid(mc, false);
+                if (maid != null) {
+                    maid.setBackpackLevel(3);
+                    maid.setEmote(com.github.tartaricacid.touhoulittlemaid.emote.MaidEmote
+                            .encode("K", "(^_^)", maid.ticksExisted + 900));
+                }
+                if (tick > 45) {
+                    LOG.info("[autoshot] b05 前 emote='{}' level={}", maid == null ? "null" : maid.getEmote(),
+                            maid == null ? -1 : maid.getBackpackLevel());
+                    pendingShot = "b05-emote-overhead";
+                    next(25);
+                }
+            }
+            case 25 -> {
+                // 侧面 45°：同时看背包厚度与气泡侧向位置
+                pinMaid(mc, true);
+                if (mc.player != null) {
+                    mc.player.setPosition(mc.player.posX + 2.2D, mc.player.posY,
+                            mc.player.posZ - 1.6D);
+                    mc.player.rotationYaw = 205.0F;
+                    mc.player.prevRotationYaw = 205.0F;
+                }
+                if (maid != null && maid.ticksExisted % 20 == 0) {
+                    maid.setEmote(com.github.tartaricacid.touhoulittlemaid.emote.MaidEmote
+                            .encodeImage(7, maid.ticksExisted + 900));
+                }
+                if (tick > 45) {
+                    pendingShot = "b06-emote-side";
+                    next(26);
+                }
+            }
+            case 26 -> {
+                if (tick > 30) {
+                    LOG.info("[autoshot] 取证完成，关闭客户端");
+                    mc.shutdown();
+                }
+            }
+            default -> {
+                // 99 = 已出错
+            }
+        }
+    }
+
+    /**
+     * 明亮展台取证状态机（build195，{@link #SHOWCASE}）。
+     *
+     * <p>不跑 AI 自检、不碰 GUI（除最后一张背包图），全程正午 + γ1.5，
+     * 目标是给玩家交付「看得清」的验收图：多皮肤女仆合影、头顶表情、
+     * 三件 3D 家具特写、女仆主界面背包显示。
+     */
+
+    // ==================================================================
+    // build211：棋盘取证（TLM_SHOWCASE_BOARD=1）
+    // ==================================================================
+
+    /**
+     * 三张棋盘的单独取证流程。
+     *
+     * <p>为什么要单独一条路径：棋盘是 2 像素厚的面片 + 棋子 mesh，展台那套
+     * 「平视女仆」的机位只会把棋盘拍成一条细线。这里复用石台与正午光照，
+     * 只摆三张棋盘，相机改成俯视。
+     */
+    private void stepBoard(Minecraft mc) {
+        switch (phase) {
+            case 0 -> {
+                if (mc.currentScreen instanceof GuiMainMenu) {
+                    LOG.info("[autoshot-board] 主菜单就绪 → 加载存档 New World");
+                    next(1);
+                    mc.addScheduledTask(() -> mc.launchIntegratedServer("New World", "New World", null));
+                }
+            }
+            case 1 -> {
+                if (mc.world == null || mc.player == null) return;
+                if (mc.currentScreen != null) { mc.displayGuiScreen(null); return; }
+                if (tick <= 40) return;
+                mc.gameSettings.pauseOnLostFocus = false;
+                mc.gameSettings.gammaSetting = 1.5F;
+                mc.gameSettings.renderDistanceChunks = 4;
+                // 新世界会弹「WASD 移动」教学浮层，挡在截图右上角
+                mc.gameSettings.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+                mc.getToastGui().clear();
+                try {
+                    buildShowcaseStage(mc);
+                    // 展台会顺手摆三只女仆和家具，棋盘取证不要它们挡镜头
+                    for (EntityMaid m : showcaseMaids) {
+                        if (m != null) m.setDead();
+                    }
+                    showcaseMaids.clear();
+                    buildBoardStage(mc);
+                } catch (Throwable t) {
+                    LOG.error("[autoshot-board] 布场失败", t);
+                    mc.shutdown();
+                    return;
+                }
+                showcaseDone = true;
+                LOG.info("[autoshot-board] 棋盘布场就绪，开始取证");
+                next(2);
+            }
+            // 每个阶段进场的第一个 tick 换机位，等 20 tick 让插值稳定再拍 ——
+            // 截图在 RenderTick END 取帧，同一 tick 里既改相机又挂 pendingShot
+            // 会把「上一张的机位」拍成「下一张」。
+            case 2 -> {
+                mc.getToastGui().clear();
+                if (tick == 1) aimAt(stageBx, stageBy, stageBz - 2, 8.0D, 7.0D);
+                else if (tick > 25) { pendingShot = "board-01-overview"; next(3); }
+            }
+            case 3 -> {
+                mc.getToastGui().clear();
+                if (tick == 1) aimAt(stageBx - 4, stageBy, stageBz - 2, 2.6D, 2.6D);
+                else if (tick > 22) { pendingShot = "board-02-gomoku"; next(4); }
+            }
+            case 4 -> {
+                mc.getToastGui().clear();
+                if (tick == 1) aimAt(stageBx, stageBy, stageBz - 2, 2.6D, 2.6D);
+                else if (tick > 22) { pendingShot = "board-03-cchess"; next(5); }
+            }
+            case 5 -> {
+                mc.getToastGui().clear();
+                if (tick == 1) aimAt(stageBx + 4, stageBy, stageBz - 2, 2.6D, 2.6D);
+                else if (tick > 22) { pendingShot = "board-04-wchess"; next(6); }
+            }
+            case 6 -> {
+                if (tick > 40) {
+                    LOG.info("[autoshot-board] 棋盘取证完成，关闭客户端");
+                    mc.shutdown();
+                }
+            }
+            default -> { }
+        }
+    }
+
+    /**
+     * 把相机放到目标点斜上方 dist 格处俯视。
+     *
+     * @param dist   水平距离（沿 -Z）
+     * @param height 高出目标的高度
+     */
+    private void aimAt(double tx, double ty, double tz, double dist, double height) {
+        camX = tx;
+        camY = ty + height;
+        camZ = tz - dist;
+        // look(yaw=0) = (0, +1)，即朝 +Z：相机在 -Z 侧看过去正好对着目标
+        camYaw = 0.0F;
+        camPitch = (float) Math.toDegrees(Math.atan2(height, dist));
+    }
+
+    /**
+     * 摆三张棋盘。中国象棋/国际象棋的方块实体一构造就是完整起始局面，
+     * 不用额外灌数据；五子棋是空盘，这里塞几颗子好看出「棋子也是 mesh」。
+     */
+    private void buildBoardStage(Minecraft mc) {
+        net.minecraft.world.World world = mc.world;
+        if (world == null) return;
+        net.minecraft.block.Block[] blocks = {
+                com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.GOMOKU,
+                com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.CCHESS,
+                com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.WCHESS};
+        int[] offsets = {-4, 0, 4};
+        for (int i = 0; i < blocks.length; i++) {
+            net.minecraft.util.math.BlockPos pos =
+                    new net.minecraft.util.math.BlockPos(stageBx + offsets[i], stageBy, stageBz - 2);
+            world.setBlockState(pos, blocks[i].getDefaultState(), 3);
+            LOG.info("[autoshot-board] 放置棋盘 #{} {} -> {}  block={} te={} renderType={}",
+                    i, blocks[i].getRegistryName(), pos, world.getBlockState(pos).getBlock().getClass().getSimpleName(),
+                    world.getTileEntity(pos), world.getBlockState(pos).getRenderType());
+        }
+        // 五子棋：灌 6 颗子（走的是存档同一条 readFromNBT，不额外开测试入口）
+        net.minecraft.util.math.BlockPos gomokuPos =
+                new net.minecraft.util.math.BlockPos(stageBx - 4, stageBy, stageBz - 2);
+        net.minecraft.tileentity.TileEntity te = world.getTileEntity(gomokuPos);
+        if (te instanceof com.github.tartaricacid.touhoulittlemaid.block.TileEntityGomoku board) {
+            byte[] flat = new byte[15 * 15];
+            int[][] stones = {{7, 7}, {8, 8}, {6, 8}, {8, 6}, {9, 9}, {6, 6}};
+            for (int i = 0; i < stones.length; i++) {
+                flat[stones[i][1] * 15 + stones[i][0]] = (byte) (i % 2 == 0 ? 1 : 2);
+            }
+            net.minecraft.nbt.NBTTagCompound nbt = new net.minecraft.nbt.NBTTagCompound();
+            // 坐标必须写：TileEntity.readFromNBT 会用 tag 里的 x/y/z 覆盖 pos，
+            // 缺了就变成 (0,0,0) —— 渲染时被判成 300 格外直接剔除，看着像「棋盘不画」。
+            nbt.setInteger("x", gomokuPos.getX());
+            nbt.setInteger("y", gomokuPos.getY());
+            nbt.setInteger("z", gomokuPos.getZ());
+            nbt.setByteArray("ChessData", flat);
+            nbt.setInteger("LatestChessPoint", 9 * 15 + 9);
+            nbt.setBoolean("PlayerTurn", true);
+            nbt.setString("Outcome", "playing");
+            board.readFromNBT(nbt);
+            LOG.info("[autoshot-board] 五子棋灌入 {} 颗子", stones.length);
+        } else {
+            LOG.warn("[autoshot-board] 五子棋方块实体类型不符: {}", te);
+        }
+    }
+
+    private void stepShowcase(Minecraft mc) {
+        if (SHOWCASE_BOARD) {
+            stepBoard(mc);
+            return;
+        }
+        if (phase == 0) {
+            if (mc.currentScreen instanceof GuiMainMenu) {
+                LOG.info("[autoshot-showcase] 主菜单就绪 → 加载存档 New World");
+                next(1);
+                // 与已验证出图的 FURNITURE_ONLY 走同一条路径：加载已有存档，
+                // 新建世界时 tick40 玩家位置还在生成中，硬编码高空传送会被服务端
+                // spawn 同步覆盖，导致相机停在地表格不见展台。
+                mc.addScheduledTask(() -> mc.launchIntegratedServer("New World", "New World", null));
+            }
+            return;
+        }
+        if (phase == 1) {
+            if (mc.world == null || mc.player == null) return;
+            if (mc.currentScreen != null) { mc.displayGuiScreen(null); return; }
+            if (tick > 40) {
+                mc.gameSettings.pauseOnLostFocus = false;
+                mc.gameSettings.gammaSetting = 1.5F;
+                mc.gameSettings.renderDistanceChunks = 4;
+                // 新世界会弹「WASD 移动」教学浮层，挡在截图右上角
+                mc.gameSettings.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+                mc.getToastGui().clear();
+                try {
+                    buildShowcaseStage(mc);
+                    showcaseDone = true;
+                } catch (Throwable t) {
+                    LOG.error("[autoshot-showcase] 布场失败", t);
+                    mc.shutdown();
+                    return;
+                }
+                LOG.info("[autoshot-showcase] 展台就绪，开始取证");
+                next(2);
+            }
+            return;
+        }
+        // build200：GUI 必须在 phase 4（打开）与 phase 5（拍照）全程保留。
+        // 原条件 phase!=4 会在 phase 5 每帧把刚打开的 GUI 关掉，导致 showcase-03
+        // 拍到的是世界画面而非女仆主界面立绘。phase 6 起恢复关闭，进入家具取景。
+        // build200-final：GUI 关闭必须等 showcase-03 截图真正保存（pendingShot 被
+        // RenderTick END 消费）之后。截图在 RenderTick END 取帧缓冲，若 phase 6 的
+        // ClientTick 先把 GUI 关了，截图就是「世界画面 + 热键栏」而非立绘。
+        // pendingShot != null 时保持 GUI，待截图保存清空后再统一关闭。
+        if (mc.currentScreen != null && phase != 4 && phase != 5 && pendingShot == null) {
+            mc.displayGuiScreen(null);
+        }
+        // 集成服务端每 tick 会用权威位置把客户端玩家拉回出生点，导致相机钻进展台
+        // 地板/墙里。展台就绪后每个 tick 重新钳制到相机点（拍照那几帧尤其关键）。
+        if (showcaseDone && phase >= 2 && mc.player != null) {
+            pinCamera(mc);
+            pinShowcaseMaids();
+        }
+        if (CATALOG_SHOTS && phase == 2) {
+            if (pendingShot != null) return;
+            if (catalogIds == null) {
+                MaidModelCatalog catalog = MaidModelCatalog.get();
+                boolean custom = "1".equals(System.getenv("TLM_SHOWCASE_CUSTOM"));
+                catalogIds = custom ? catalog.customModelIds() : catalog.modelIds();
+                if (custom && !showcaseMaids.isEmpty()) checkBedrockPose(showcaseMaids.getFirst());
+                if (custom && catalogIds.isEmpty()) {
+                    LOG.error("[TLM/catalog] 未找到第三方模型，请检查 tlm_custom_pack");
+                    mc.shutdown();
+                    return;
+                }
+            }
+            if (catalogOffset >= catalogIds.size()) {
+                LOG.info("[TLM/catalog] finished models={}", catalogIds.size());
+                mc.shutdown();
+                return;
+            }
+            int count = Math.min(showcaseMaids.size(), catalogIds.size() - catalogOffset);
+            if (!catalogAssigned) {
+                catalogFrames = 0;
+                catalogAssigned = true;
+                for (int i = 0; i < showcaseMaids.size(); i++) {
+                    var model = showcaseMaids.get(i);
+                    model.setInvisible(i >= count);
+                    if (i < count) model.setModelId(catalogIds.get(catalogOffset + i));
+                    model.setEmote("");
+                }
+            }
+            return;
+        }
+        // 表情要每 tick 在客户端末段刷，避免服务端 MaidEmote.tick 覆盖
+        if (showcaseDone && (phase == 2 || phase == 3)) {
+            for (EntityMaid m : showcaseMaids) {
+                if (m != null && m.isEntityAlive()) {
+                    m.setEmote(com.github.tartaricacid.touhoulittlemaid.emote.MaidEmote
+                            .encode("K", phase == 2 ? "(^_^)" : "♪", m.ticksExisted + 2000));
+                }
+            }
+        }
+        switch (phase) {
+            case 2 -> {
+                if (tick > 25) { pendingShot = "showcase-01-maids"; next(3); }
+            }
+            case 3 -> {
+                if (tick > 25) { pendingShot = "showcase-02-emote"; next(4); }
+            }
+            case 4 -> {
+                if (tick > 15) {
+                    // 打开女仆主界面拍背包显示（三档锁格）
+                    try { openMaidGui(mc); } catch (Throwable t) {
+                        LOG.error("[autoshot-showcase] 打开女仆 GUI 失败", t);
+                    }
+                    // build226 换肤页取证：TLM_SKIN_GUI=1 时切到 SKIN 页，
+                    // 验证缩略图/大预览的 Bedrock 贴图绑定（白裙问题定位）。
+                    if ("1".equals(System.getenv("TLM_SKIN_GUI"))) {
+                        try {
+                            com.github.tartaricacid.touhoulittlemaid.client.MaidScreenFactory
+                                    .showTab(com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiTab.SKIN);
+                            LOG.info("[autoshot-showcase] 已切到换肤页 GuiMaidSkin");
+                            // TLM_SKIN_SEARCH：让缩略图列表只显示指定模型的皮肤（定位白裙问题）。
+                            String kw = System.getenv("TLM_SKIN_SEARCH");
+                            if (kw != null && !kw.isBlank()
+                                    && mc.currentScreen instanceof com.github.tartaricacid.touhoulittlemaid.client.GuiMaidSkin skin) {
+                                var sess = skin.session;
+                                sess.setSearchMode(true);
+                                sess.setSearchText(kw);
+                                // 本地展台实体没有服务器 ID。走真实的点选逻辑，避免预览退回默认模型。
+                                int index = sess.skinPageModels().indexOf(maid.getModelId());
+                                if (index >= 0) LOG.info("[autoshot-showcase] 选中皮肤 {}", sess.selectSkin(index));
+                                skin.initGui();
+                                LOG.info("[autoshot-showcase] 换肤页已按 '{}' 过滤缩略图", kw);
+                            }
+                        } catch (Throwable t) {
+                            LOG.error("[autoshot-showcase] 切换肤页失败", t);
+                        }
+                    }
+                    next(5);
+                }
+            }
+            case 5 -> {
+                if (tick > 40) {
+                    // 取证修正：GUI 必须保留到本帧 END 的截图保存之后。
+                    // 此前在这里立刻 displayGuiScreen(null)，同一帧 END 保存到的
+                    // 是「已关闭 GUI 的世界画面」，showcase-03 永远拍不到立绘。
+                    pendingShot = "1".equals(System.getenv("TLM_SKIN_GUI"))
+                            ? "showcase-03-skin" : "showcase-03-backpack";
+                    next(6);
+                }
+            }
+            case 6 -> {
+                // GUI 关闭交给顶部统一守卫（pendingShot==null 时才关），确保
+                // showcase-03 截图保存前 GUI 一直开着。这里只负责家具取景。
+                if (tick > 15 && pendingShot == null) { pendingShot = "showcase-04-furniture"; next(7); }
+            }
+            case 7 -> {
+                if (tick > 40) {
+                    LOG.info("[autoshot-showcase] 取证完成，关闭客户端");
+                    mc.shutdown();
+                }
+            }
+            default -> { }
+        }
+    }
+
+    /** 第三方展台专用。非零初始角能区分上游的直接赋值与初始角叠加。 */
+    private static void checkBedrockPose(EntityMaid maid) {
+        var model = com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockNativeModel.parse("""
+                {"geometry.model":{"bones":[
+                  {"name":"head","rotation":[10,20,30]},
+                  {"name":"headExtraA","rotation":[10,20,30]},
+                  {"name":"armLeftExtraA","rotation":[10,20,30]},
+                  {"name":"legRightExtraA","rotation":[10,20,30]},
+                  {"name":"armRight","rotation":[10,20,30]},
+                  {"name":"armRightVertical","rotation":[10,20,30]}
+                ]}}
+                """, "pose-check");
+        String base = "touhou_little_maid:animation/maid/default/";
+        var scripts = List.of(base + "head/default.js", base + "head/music_shake.js",
+                base + "head/extra.js", base + "arm/extra.js", base + "leg/extra.js", base + "arm/vertical.js");
+        for (float yaw : new float[]{37, -28}) {
+            BedrockAnimation.apply(model, maid, 0.5F, scripts, new BedrockAnimation.RenderFrame(0, 0.5F, yaw, 12));
+            var extra = model.byName.get("headExtraA");
+            var arm = model.byName.get("armLeftExtraA");
+            var leg = model.byName.get("legRightExtraA");
+            var vertical = model.byName.get("armRightVertical");
+            double error = Math.abs(model.byName.get("head").ry - Math.toRadians(yaw))
+                    + Math.abs(extra.rx - Math.toRadians(12)) + Math.abs(extra.ry - Math.toRadians(yaw))
+                    + Math.abs(arm.rx + 0.35F) + Math.abs(arm.ry)
+                    + Math.abs(leg.rx + 0.15F) + Math.abs(leg.ry) + Math.abs(leg.rz)
+                    + Math.abs(vertical.rx + Math.toRadians(10)) + Math.abs(vertical.rz + Math.toRadians(30));
+            if (!(error < 1e-5)) throw new AssertionError("Bedrock pose error=" + error);
+            LOG.info("[TLM/pose-check] PASS yaw={} error={}", yaw, error);
+        }
+    }
+
+    /** 本轮展台布下的女仆，供表情刷新与 GUI 取证复用。 */
+    private final java.util.List<EntityMaid> showcaseMaids = new java.util.ArrayList<>();
+
+    /**
+     * build200：每 tick 把展台女仆钉在布场坐标与朝向上。
+     *
+     * <p>服务端每 tick 会用权威位置/朝向同步覆盖客户端设置；且 MC 渲染用
+     * {@code prevPos + (pos-prevPos)*partialTick} 插值，只写 pos 会在半路画出来。
+     * 与 {@link #pinCamera(Minecraft)} 同理，pos 与 prevPos、朝向与 prev 朝向必须
+     * 一起钳制，截图那几帧才会稳定显示完整女仆。
+     */
+    private void pinShowcaseMaids() {
+        for (EntityMaid m : showcaseMaids) {
+            if (m == null) continue;
+            // build227 取证：TLM_SHOWCASE_WALK=1 时注入走路动画状态，复现实机动画态
+            // 的渲染（静态展台 limbSwingAmount 恒 0，测不出动画驱动的骨骼错乱）。
+            // 方案与 MaidV94Probe v121 走路验证一致。
+            if ("1".equals(System.getenv("TLM_SHOWCASE_WALK"))) {
+                m.onGround = true;
+                m.limbSwingAmount = 0.9F;
+                m.prevLimbSwingAmount = 0.9F;
+                m.limbSwing += 0.55F;
+            }
+            m.prevPosX = m.posX;
+            m.prevPosY = m.posY;
+            m.prevPosZ = m.posZ;
+            // build234 背面取证：TLM_SHOWCASE_BACK=1 让女仆背对相机（yaw=camYaw），
+            // 用于复现/排查背面视角的白色撕裂与内面穿透。默认仍面朝相机，玩法零影响。
+            boolean backMode = "1".equals(System.getenv("TLM_SHOWCASE_BACK"));
+            // build235 多角度取证：TLM_SHOWCASE_YAW 任意角度偏移（度），叠加在基础朝向上，
+            // 用于验证 cull FRONT 薄片在 45°/90°/135° 等中间视角有无盲区。默认 0，玩法零影响。
+            float y = camYaw + (backMode ? 0.0F : 180.0F);
+            String yawOffEnv = System.getenv("TLM_SHOWCASE_YAW");
+            if (yawOffEnv != null && !yawOffEnv.isEmpty()) {
+                try { y += Float.parseFloat(yawOffEnv); } catch (NumberFormatException ignored) {}
+            }
+            // 固定测试姿态，便于比较抬头时下颌、帽檐和头发的遮挡。
+            String pitchEnv = System.getenv("TLM_SHOWCASE_HEAD_PITCH");
+            if (pitchEnv != null) {
+                try {
+                    float pitch = Float.parseFloat(pitchEnv);
+                    if (Float.isFinite(pitch)) m.prevRotationPitch = m.rotationPitch = pitch;
+                } catch (NumberFormatException ignored) {}
+            }
+            m.rotationYaw = y;
+            m.rotationYawHead = y;
+            m.prevRotationYaw = y;
+            m.prevRotationYawHead = y;
+            m.renderYawOffset = y;
+            m.prevRenderYawOffset = y;
+            m.motionX = 0.0D;
+            m.motionY = 0.0D;
+            m.motionZ = 0.0D;
+        }
+    }
+
+    /** 展台相机点：每 tick 钳制玩家位置，对抗集成服务端的位置同步回拉。 */
+    private double camX, camY, camZ;
+
+    /** build211 棋盘取证：石台原点（世界坐标），用于摆放棋盘与计算俯视机位。 */
+    private int stageBx, stageBy, stageBz;
+    private float camYaw, camPitch;
+
+    /**
+     * 把相机钉在展台点。必须同时写 prevPos/prevRotation：MC 渲染实体位置用
+     * {@code prevPos + (pos - prevPos) * partialTick} 插值，只写 pos 时 prevPos
+     * 还是旧值，渲染帧会把相机插到半路（表现为「相机朝天/钻墙、看不到展台」）。
+     */
+    private void pinCamera(Minecraft mc) {
+        net.minecraft.entity.player.EntityPlayer p = mc.player;
+        if (p == null) return;
+        p.setPositionAndRotation(camX, camY, camZ, camYaw, camPitch);
+        p.prevPosX = camX;
+        p.prevPosY = camY;
+        p.prevPosZ = camZ;
+        p.prevRotationYaw = camYaw;
+        p.prevRotationPitch = camPitch;
+        // 服务端权威位置也要跟上，否则下一 tick 同步包会把客户端拉回出生点。
+        if (mc.getIntegratedServer() != null) {
+            for (net.minecraft.entity.player.EntityPlayerMP sp
+                    : mc.getIntegratedServer().getPlayerList().getPlayers()) {
+                sp.setPositionAndRotation(camX, camY, camZ, camYaw, camPitch);
+                sp.prevPosX = camX;
+                sp.prevPosY = camY;
+                sp.prevPosZ = camZ;
+                sp.prevRotationYaw = camYaw;
+                sp.prevRotationPitch = camPitch;
+            }
+        }
+    }
+
+    /**
+     * 明亮展台布景：高空正午石台 + 前排三件 3D 家具 + 中排多皮肤女仆静态陈列 +
+     * 玩家后退俯视。清掉大片空间确保无墙体遮挡，时间锁 6000（正午）、γ1.5。
+     */
+    private void buildShowcaseStage(Minecraft mc) {
+        net.minecraft.entity.player.EntityPlayer player = mc.player;
+        net.minecraft.world.World world = mc.world;
+        if (player == null || world == null) return;
+
+        // 与 placeFurnitureStage 完全同一套坐标：玩家当前朝向的前向量，
+        // 展台放在玩家正前方，玩家后退俯视。yaw 只算一次，前/右向量自洽。
+        // build231 取证：TLM_SHOWCASE_HAT=1 强制 yaw=0，消除存档玩家朝向漂移，
+        // 让 A/B 两次运行的机位/女仆位置逐像素一致（确定性对比的前提）。
+        boolean hatMode = "1".equals(System.getenv("TLM_SHOWCASE_HAT"));
+        float yaw = hatMode ? 0.0F : player.rotationYaw;
+        if (CATALOG_SHOTS) {
+            yaw = 0;
+            mc.gameSettings.hideGUI = true;
+        }
+        double fx = -net.minecraft.util.math.MathHelper.sin(yaw * 0.017453292F);
+        double fz = net.minecraft.util.math.MathHelper.cos(yaw * 0.017453292F);
+        double rx = fz, rz = -fx;
+        // 展台中心 = 玩家前方 5 格；高度抬到 max(100, 玩家+30) 避开地形遮挡
+        double cx = player.posX + fx * 5.0D;
+        double cz = player.posZ + fz * 5.0D;
+        int bx = net.minecraft.util.math.MathHelper.floor(cx);
+        int bz = net.minecraft.util.math.MathHelper.floor(cz);
+        // 比玩家高 12 格：避开地表树冠/洞穴遮挡，又不至于进云端吃雾效。
+        int by = net.minecraft.util.math.MathHelper.floor(player.posY) + 12;
+        this.stageBx = bx;
+        this.stageBy = by;
+        this.stageBz = bz;
+
+        // 清出 21×21×10 开阔空间 + 铺石台地面（15×11）
+        for (int dx = -10; dx <= 10; dx++) {
+            for (int dz = -10; dz <= 10; dz++) {
+                for (int dy = -2; dy <= 8; dy++) {
+                    world.setBlockToAir(new net.minecraft.util.math.BlockPos(bx + dx, by + dy, bz + dz));
+                }
+            }
+        }
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                world.setBlockState(new net.minecraft.util.math.BlockPos(bx + dx, by - 1, bz + dz),
+                        Blocks.STONE.getDefaultState(), 3);
+            }
+        }
+        // 背景墙放在展台【远离相机】的一侧（+forward）。相机在 -forward 侧朝
+        // +forward 看，必须保证「相机 → 女仆/家具 → 墙」的顺序；若墙放在
+        // -forward（相机与展台之间）会整面挡住镜头，只剩一堵白墙。
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dy = 0; dy <= 5; dy++) {
+                // build200：背景墙随家具后移到 forward=+6，始终留在女仆后方，
+                // 避免家具/墙挡住镜头；相机在 -forward 侧朝 +forward 看。
+                int wx = bx - (int) (rx * dx) + (int) (fx * 6.0D);
+                int wz = bz - (int) (rz * dx) + (int) (fz * 6.0D);
+                world.setBlockState(new net.minecraft.util.math.BlockPos(wx, by + dy, wz),
+                        Blocks.QUARTZ_BLOCK.getDefaultState(), 3);
+            }
+        }
+
+        // 三件 3D 家具横向排在展台（右向量），女仆再往后半格，避免遮挡
+        net.minecraft.block.Block[] furniture = {MaidBlocks.GARAGE_KIT,
+                MaidBlocks.PICNIC_BASKET, MaidBlocks.SNACK_CABINET};
+        for (int i = 0; !CATALOG_SHOTS && i < furniture.length; i++) {
+            // build200：家具改铺到女仆【后方】（离相机更远的 +forward 侧），
+            // 相机在 -forward 侧，forward 值越大离相机越远。原来家具在 forward=0、
+            // 女仆在 forward=+1.5，家具正好夹在相机与女仆之间，把女仆下半身挡住，
+            // 实机表现为「缺腿 / 缺裙摆」的假象。
+            int x = bx + (int) (fx * 3.2D) + (int) (rx * (i - 1) * 2.0D);
+            int z = bz + (int) (fz * 3.2D) + (int) (rz * (i - 1) * 2.0D);
+            world.setBlockState(new net.minecraft.util.math.BlockPos(x, by, z),
+                    furniture[i].getDefaultState(), 3);
+        }
+
+        showcaseMaids.clear();
+        java.util.List<String> ids = pickShowcaseSkins();
+        // build231 取证：hatMode 只放 1 个 Elaina 且横向居中，镜头正对帽顶花环，
+        // 避免三女仆横向排布让目标偏出画面中心。
+        int maidCount = hatMode ? 1 : 3;
+        for (int i = 0; i < maidCount; i++) {
+            EntityMaid m = EntityMaid.createTamed(world, player);
+            // 女仆站在家具后排（forward +1），横向三等分
+            // build200：女仆前移到 forward=+1.0，站到家具(+3.2)与墙(+6)之前，
+            // 保证镜头里女仆完整无遮挡。
+            // build231：hatMode 时横向偏移为 0（(i-(maidCount-1)/2.0)*2.2，单女仆即 0）。
+            double lateral = (i - (maidCount - 1) / 2.0D) * 2.2D;
+            m.setPosition(cx + fx * 1.0D + rx * lateral + 0.5D,
+                    by + 1.0D, cz + fz * 1.0D + rz * lateral + 0.5D);
+            m.setNoAI(true);
+            // build200 朝向修正：MC 的 rotationYaw=0 朝 +Z，look=(-sin,cos)。
+            // 相机在 -forward 侧、look 朝 +forward；女仆要面朝相机（朝 -forward），
+            // 即 look 与相机相反 → rotationYaw = yaw+180（原代码用 yaw，导致女仆背对镜头）。
+            m.rotationYaw = yaw + 180.0F;
+            // build200：渲染朝向三件套必须一起设，否则 renderYawOffset 残留 0 会让
+            // 身体/手臂按默认朝向摆，头部却朝相机，出现「扭头背身」的假象。
+            m.rotationYawHead = yaw + 180.0F;
+            m.prevRotationYaw = yaw + 180.0F;
+            m.prevRotationYawHead = yaw + 180.0F;
+            m.renderYawOffset = yaw + 180.0F;
+            m.prevRenderYawOffset = yaw + 180.0F;
+            if (i < ids.size()) m.setModelId(ids.get(i));
+            // build210 取证开关：让展台女仆坐下。坐姿是动画脚本独有的结果
+            // （leg 旋转 ±65° + 整体下沉 0.3 格），静态渲染绝对摆不出来，
+            // 用来验证「原生引擎真的在跑动画」而不是几何碰巧站得对。
+            if ("1".equals(System.getenv("TLM_SHOWCASE_SIT"))) m.setSitting(true);
+            world.spawnEntity(m);
+            showcaseMaids.add(m);
+            LOG.info("[autoshot-showcase] 女仆 #{} skin={} pos=({},{},{})",
+                    i, m.getModelId(), m.posX, m.posY, m.posZ);
+        }
+
+        // 正午 + 玩家退到展台前方（-forward）8 格、抬高 3 格俯视 20°
+        world.setWorldTime(6000L);
+        // 客户端 world 是 WorldClient，强转 WorldServer 会 CCE；走集成服务端设时间
+        if (mc.getIntegratedServer() != null && mc.getIntegratedServer().getWorld(0) != null) {
+            mc.getIntegratedServer().getWorld(0).setWorldTime(6000L);
+        }
+        player.capabilities.disableDamage = true;
+        // build227 取证：TLM_SHOWCASE_CLOSE=1 把相机拉到展台背后贴脸 2 格，
+        // 复现用户实机「第三人称贴脸跟随」视角（用户反馈的就是这个机位下错乱）。
+        boolean close = "1".equals(System.getenv("TLM_SHOWCASE_CLOSE"));
+        float dist = hatMode ? 1.7F : (close ? 2.0F : 6.0F);
+        double camHeight = hatMode ? 2.2D : (close ? 1.9D : 1.6D);
+        // build231b 取证：允许脚本覆盖相机距离/高度，拍「女仆完整全身 + 展台」全景。
+        // 默认行为不变（hatMode 仍是帽顶特写），只有显式设环境变量才生效。
+        String dEnv = System.getenv("TLM_SHOWCASE_DIST");
+        if (dEnv != null && !dEnv.isBlank()) {
+            try { dist = Float.parseFloat(dEnv); } catch (NumberFormatException ignored) {}
+        }
+        String hEnv = System.getenv("TLM_SHOWCASE_CAMY");
+        if (hEnv != null && !hEnv.isBlank()) {
+            try { camHeight = Double.parseDouble(hEnv); } catch (NumberFormatException ignored) {}
+        }
+        if (hatMode && !CATALOG_SHOTS) {
+            // 单人近景与实体共用半格偏移，保证衣物左右两侧的观察角相同。
+            cx += 0.5;
+            cz += 0.5;
+        }
+        if (CATALOG_SHOTS) {
+            cx += 0.5;
+            cz += 0.5;
+            dist = 2.25F;
+            camHeight = 0.55;
+            world.setWorldTime(6000L);
+        }
+        camX = cx - fx * dist;
+        camZ = cz - fz * dist;
+        // 相机与女仆眼睛同高、pitch=0 平视：准星正对女仆头部，彻底规避
+        // 「pitch 正负号在不同版本含义相反」导致的朝天/钻地问题。
+        camY = by + camHeight;
+        // build200 朝向修正（实机坐标实测）：
+        //   MC 中 rotationYaw=0 时 look=(0,+1) 朝 +Z，look(yaw)=(-sin(yaw),cos(yaw))。
+        //   相机站在展台 -forward 侧，要看展台必须朝 +forward = (fx,fz)。
+        //   令 look(camYaw)=(fx,fz)=(−sin yaw,cos yaw) ⇒ camYaw=yaw。
+        //   原代码 camYaw=yaw+180 使相机 look 与「相机→女仆」向量点积 -0.996（完全背对），
+        //   所以取证只拍到天空与展台背后的石墙，女仆一个都看不到。
+        camYaw = yaw;
+        camPitch = 0.0F;
+        player.setPositionAndRotation(camX, camY, camZ, camYaw, camPitch);
+        LOG.info("[autoshot-showcase] 布场完成: 正午, γ={}, 女仆={}, 家具={}, 相机=({},{},{}) yaw={}",
+                mc.gameSettings.gammaSetting, showcaseMaids.size(), furniture.length,
+                camX, camY, camZ, yaw);
+    }
+
+    /** 挑 3 个差异化的女仆皮肤：优先 geckolib 前缀，确定性排序避免每轮不同。 */
+    private java.util.List<String> pickShowcaseSkins() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        // 定向取证：TLM_SKIN_IDS=ns:id,ns:id,... 时强制使用指定皮肤（调试第三方包用）。
+        // 默认不设该变量时保持原有「优先 geckolib、首/中/尾」逻辑不变。
+        String forced = System.getenv("TLM_SKIN_IDS");
+        if (forced != null && !forced.isBlank()) {
+            for (String id : forced.split(",")) {
+                String trimmed = id.trim();
+                if (!trimmed.isEmpty()) out.add(trimmed);
+            }
+            LOG.info("[autoshot-showcase] 展台皮肤(强制指定) = {}", out);
+            return out;
+        }
+        try {
+            java.util.List<String> all = com.github.tartaricacid.touhoulittlemaid.client.MaidModelCatalog
+                    .get().modelIds();
+            java.util.List<String> gecko = all.stream()
+                    .filter(s -> s.startsWith("geckolib:"))
+                    .sorted()
+                    .toList();
+            java.util.List<String> pool = gecko.size() >= 3 ? gecko : all.stream().sorted().toList();
+            // 均匀取 3 个（首 / 中 / 尾），保证模型差异明显
+            int n = pool.size();
+            if (n > 0) out.add(pool.get(0));
+            if (n > 1) out.add(pool.get(n / 2));
+            if (n > 2) out.add(pool.get(n - 1));
+        } catch (Throwable t) {
+            LOG.warn("[autoshot-showcase] 取皮肤列表失败，使用默认皮肤: {}", t.toString());
+        }
+        LOG.info("[autoshot-showcase] 展台皮肤 = {}", out);
+        return out;
+    }
+
+    /**
+     * AI 取证：不打开任何 GUI（会暂停整合服务端），只等自检用例按 tick 走完。
+     *
+     * <p>时间轴按 {@code MaidAiSelfTest} 的预算算：7 个用例合计约 725 tick，
+     * 加上场地搭建与用例间隔，1400 tick（约 70 秒）足够。
+     */
+    private void stepAi(Minecraft mc) {
+        if (phase == 0) {
+            if (mc.currentScreen instanceof GuiMainMenu) {
+                LOG.info("[autoshot-ai] 主菜单就绪 → 新建干净存档（避免旧世界淹水/残留污染自检）");
+                next(1);
+                // 传 WorldSettings 强制新建世界：传 null 会去加载旧存档，
+                // 旧存档若被上轮自检的淹水场地/实体残留污染，初始条件不确定。
+                net.minecraft.world.WorldSettings settings = new net.minecraft.world.WorldSettings(
+                        20261124L,
+                        net.minecraft.world.GameType.CREATIVE,
+                        false,
+                        false,
+                        net.minecraft.world.WorldType.DEFAULT);
+                mc.addScheduledTask(() -> mc.launchIntegratedServer("New World", "New World", settings));
+            }
+            return;
+        }
+        if (phase == 1) {
+            if (mc.world == null || mc.player == null) return;
+            if (mc.currentScreen != null) {
+                mc.displayGuiScreen(null);
+                return;
+            }
+            if (tick > 40) {
+                tuneForHeadless(mc);
+                LOG.info("[autoshot-ai] 已进入世界 {}，等待自检", mc.world.getWorldInfo().getWorldName());
+                next(2);
+            }
+            return;
+        }
+        // 世界内：保持无 GUI，按 tick 拍照
+        if (mc.currentScreen != null) {
+            mc.displayGuiScreen(null);
+        }
+        switch (aiPhase) {
+            case 0 -> {
+                if (tick > 80) {
+                    pendingShot = "ai-01-spawn";
+                    aiPhase = 1;
+                    tick = 0;
+                }
+            }
+            case 1 -> {
+                // 自检从 7 个用例扩到 10 个（含找床、开门、自愈），
+                // 总预算约 1300 tick。给到 1600，留出世界加载与用例间隔的余量。
+                if (tick > 1600) {
+                    LOG.info("[autoshot-ai] GECKO swing plays={} samples={}",
+                            EntityMaid.SWING_HAND_PLAY_COUNT.get(), EntityMaid.SWING_PREDICATE_TICK.get());
+                    pendingShot = "ai-02-mid";
+                    aiPhase = 2;
+                    tick = 0;
+                }
+            }
+            case 3 -> {
+                // 家具特写拍完后等几帧再退出，给截图落盘时间
+                if (tick > 40) {
+                    LOG.info("[autoshot-furniture] 家具取证结束，关闭客户端");
+                    mc.shutdown();
+                }
+            }
+            default -> {
+                // 家具建模取证：自检跑完后，在玩家面前排开三个家具方块并拍特写。
+                // 验证 garage_kit / picnic_basket / snack_cabinet 的 Bedrock 3D 网格
+                // 真机可见（用户反馈「只有贴图、放出来没有建模」）。
+                if (FURNITURE_PROBE) {
+                    if (!furniturePlaced && tick > 20) {
+                        try {
+                            placeFurnitureStage(mc);
+                            furniturePlaced = true;
+                            tick = 0;
+                        } catch (Throwable t) {
+                            LOG.error("[autoshot-furniture] 布场失败", t);
+                            LOG.info("[autoshot-ai] 关闭客户端");
+                            mc.shutdown();
+                        }
+                    } else if (furniturePlaced && tick > 6) {
+                        pendingShot = "ai-03-furniture";
+                        furniturePlaced = false;  // 防止 repeat
+                        aiPhase = 3;
+                        tick = 0;
+                    }
+                    return;
+                }
+                if (tick > 900) {
+                    LOG.info("[autoshot-ai] AI 取证结束，关闭客户端");
+                    mc.shutdown();
+                }
+            }
+        }
+    }
+
+    /**
+     * 家具建模取证专用布场：在玩家正前方铺一座 3×5 的干燥石台，台上并排放
+     * garage_kit / picnic_basket / snack_cabinet，玩家后退俯视拍特写。
+     * 自检结束后调用，不影响 AI 用例；只在此探针开启时触发。
+     */
+    private void placeFurnitureStage(Minecraft mc) {
+        net.minecraft.entity.player.EntityPlayer player = mc.player;
+        net.minecraft.world.World world = mc.world;
+        if (player == null || world == null) return;
+
+        int bx = net.minecraft.util.math.MathHelper.floor(player.posX);
+        // 抬到高空开阔处：出生点地形复杂（洞穴/墙体遮挡），在 y=100 布场保证
+        // 视野无遮挡、天空光照充足，截图能清楚看到家具 3D 网格。
+        int by = Math.max(100, net.minecraft.util.math.MathHelper.floor(player.posY) + 30);
+        int bz = net.minecraft.util.math.MathHelper.floor(player.posZ);
+        // 玩家朝向正前方的水平方向
+        float yaw = player.rotationYaw;
+        // 清空大范围空间，确保无墙体遮挡
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -12; dz <= 12; dz++) {
+                for (int dy = -1; dy <= 7; dy++) {
+                    world.setBlockToAir(new net.minecraft.util.math.BlockPos(bx + dx, by + dy, bz + dz));
+                }
+            }
+        }
+        mc.gameSettings.gammaSetting = 1.5F;
+        double fx = -net.minecraft.util.math.MathHelper.sin(yaw * 0.017453292F);
+        double fz = net.minecraft.util.math.MathHelper.cos(yaw * 0.017453292F);
+
+        // 3 个方块放在玩家前方 4 格、横向 -2/0/2
+        net.minecraft.util.math.BlockPos[] spots = new net.minecraft.util.math.BlockPos[3];
+        double px = player.posX + fx * 4.0D;
+        double pz = player.posZ + fz * 4.0D;
+        double rx = fz;   // 右向量
+        double rz = -fx;
+        net.minecraft.block.Block[] blocks = {MaidBlocks.GARAGE_KIT,
+                MaidBlocks.PICNIC_BASKET, MaidBlocks.SNACK_CABINET};
+        for (int i = 0; i < 3; i++) {
+            int x = net.minecraft.util.math.MathHelper.floor(px + rx * (i - 1) * 2.0D);
+            int z = net.minecraft.util.math.MathHelper.floor(pz + rz * (i - 1) * 2.0D);
+            // 铺实心基座 + 清上方空间，保证干燥、家具不陷方块
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    world.setBlockState(new net.minecraft.util.math.BlockPos(x + dx, by - 1, z + dz),
+                            Blocks.STONE.getDefaultState(), 3);
+                    world.setBlockToAir(new net.minecraft.util.math.BlockPos(x + dx, by, z + dz));
+                    world.setBlockToAir(new net.minecraft.util.math.BlockPos(x + dx, by + 1, z + dz));
+                }
+            }
+            spots[i] = new net.minecraft.util.math.BlockPos(x, by, z);
+            world.setBlockState(spots[i], blocks[i].getDefaultState(), 3);
+        }
+        // 正午 + 玩家退到阵列前方 6 格、抬高 3 格俯视，保证能看清 3 个家具
+        world.setWorldTime(6000L);
+        double standX = px - fx * 6.0D;
+        double standZ = pz - fz * 6.0D;
+        player.setPositionAndRotation(standX, by + 3.0D, standZ, yaw, 20.0F);
+        LOG.info("[autoshot-furniture] 已布场 3 个家具: {} / {} / {}，玩家站位 ({},{},{})，时间={}",
+                spots[0], spots[1], spots[2], standX, by + 3.0D, standZ, world.getWorldTime());
+    }
+
+    /**
+     * 把渲染负担压到最低。
+     *
+     * <p>AI 自检完全不需要画面质量，但软件渲染（无 GPU 的 Xvfb）里视距和
+     * 平滑光照占了绝大部分 CPU。这里把视距降到 2 区块、关掉云雾与粒子，
+     * 让服务端 tick 拿到足够的时间片 —— 之前那些「用例超时、结果时好时坏」
+     * 有一部分就是渲染把服务端饿出来的。
+     */
+    private void tuneForHeadless(Minecraft mc) {
+        if (aiTuned) return;
+        aiTuned = true;
+        mc.gameSettings.renderDistanceChunks = 2;
+        mc.gameSettings.fancyGraphics = false;
+        mc.gameSettings.ambientOcclusion = 0;
+        mc.gameSettings.particleSetting = 2;
+        mc.gameSettings.clouds = 0;
+        mc.gameSettings.entityShadows = false;
+        mc.renderGlobal.loadRenderers();
+        LOG.info("[autoshot-ai] 画质已下调：视距=2 区块，粒子/云雾/阴影关闭");
+    }
+
+    private void next(int nextPhase) {
+        phase = nextPhase;
+        tick = 0;
+    }
+
+    /**
+     * {@code GuiContainerCreative#setCurrentCreativeTab} 私有，只能反射。
+     * r18：正式环境类名/方法名是 SRG（func_147050_b），字符串反射不会被 remap，
+     * 所以 MCP 名之后要再试 SRG 名。
+     */
+    private void selectTab(GuiContainerCreative gui, CreativeTabs tab) throws Exception {
+        Method m = null;
+        for (String name : new String[]{"setCurrentCreativeTab", "func_147050_b"}) {
+            try {
+                m = GuiContainerCreative.class.getDeclaredMethod(name, CreativeTabs.class);
+                break;
+            } catch (NoSuchMethodException ignored) {
+                // 试下一个名字
+            }
+        }
+        if (m == null) throw new NoSuchMethodException("setCurrentCreativeTab/func_147050_b");
+        m.setAccessible(true);
+        if (Modifier.isStatic(m.getModifiers())) {
+            m.invoke(null, tab);
+        } else {
+            m.invoke(gui, tab);
+        }
+    }
+
+    /** 统计当前页签实际装了多少物品（排查「注册 66 个但页签只显示 45 个」）。 */
+    private void logTabContents() {
+        try {
+            // r18：MCP 名 basicInventory / 运行时 SRG 名 field_147060_v 都试
+            Field bf = null;
+            for (String name : new String[]{"basicInventory", "field_147060_v"}) {
+                try {
+                    bf = GuiContainerCreative.class.getDeclaredField(name);
+                    break;
+                } catch (NoSuchFieldException ignored) {
+                    // 试下一个名字
+                }
+            }
+            if (bf == null) return;
+            bf.setAccessible(true);
+            Object inv = bf.get(null);
+            if (!(inv instanceof net.minecraft.inventory.InventoryBasic basic)) {
+                return;
+            }
+            int total = basic.getSizeInventory();
+            int filled = 0;
+            for (int i = 0; i < total; i++) {
+                if (!basic.getStackInSlot(i).isEmpty()) {
+                    filled++;
+                }
+            }
+            LOG.info("[autoshot] 页签容量={} 实际物品={} 需要滚动={}", total, filled, filled > 45);
+            dumpMissingFromTab();
+        } catch (Throwable t) {
+            LOG.warn("[autoshot] 统计页签物品失败: {}", t.toString());
+        }
+    }
+
+    /** 页签实际能显示哪些物品、哪些注册了却进不去（排查 66 注册 vs 45 显示）。 */
+    private void dumpMissingFromTab() {
+        try {
+            net.minecraft.util.NonNullList<net.minecraft.item.ItemStack> list =
+                    net.minecraft.util.NonNullList.create();
+            MaidsCreativeTab.INSTANCE.displayAllRelevantItems(list);
+            LOG.info("[autoshot] 页签可显示物品总数={}", list.size());
+
+            java.util.Set<String> shown = new java.util.HashSet<>();
+            for (net.minecraft.item.ItemStack s : list) {
+                net.minecraft.util.ResourceLocation rn = s.getItem().getRegistryName();
+                if (rn != null) {
+                    shown.add(rn.getPath());
+                }
+            }
+            int missing = 0;
+            for (net.minecraft.item.Item item : net.minecraftforge.fml.common.registry.ForgeRegistries.ITEMS) {
+                net.minecraft.util.ResourceLocation rn = item.getRegistryName();
+                if (rn == null || !rn.getNamespace().equals("touhou_little_maid")) {
+                    continue;
+                }
+                if (!shown.contains(rn.getPath())) {
+                    missing++;
+                    LOG.info("[autoshot] 未进入页签: {}", rn.getPath());
+                }
+            }
+            LOG.info("[autoshot] 注册但不在页签的物品数={}", missing);
+        } catch (Throwable t) {
+            LOG.warn("[autoshot] 统计缺失物品失败: {}", t.toString());
+        }
+    }
+
+    /**
+     * 取证期间把除 {@link #maid} 外的女仆全部设为不可见。
+     *
+     * <p>存档里另一只女仆可能站在镜头前把验证对象完全挡住（build186 的
+     * b03 就是这样：画面中央是另一只没背包的女仆，被误判成「模型没渲染」）。
+     * 客户端实体列表会随区块加载变化，所以每 tick 清一次，不能只做一次。
+     */
+    private void hideOtherMaids(Minecraft mc) {
+        if (mc.world == null || maid == null) return;
+        // 不能用 setInvisible：它写的是 dataManager 的 FLAGS，服务端每 tick
+        // 都会把客户端值覆盖回去（实测隐藏后画面里照样站着）。直接从客户端
+        // 世界移除，渲染层立刻不再遍历到它。
+        java.util.List<EntityMaid> others = mc.world.getEntities(EntityMaid.class,
+                e -> e != null && e != maid && e.isEntityAlive());
+        for (EntityMaid other : others) {
+            mc.world.removeEntity(other);
+        }
+    }
+
+    /**
+     * 把女仆钉在玩家正前方 3 格，并固定朝向。
+     *
+     * <p>背包模型只存在于女仆背后，GUI 的正面立绘拍不到；只有绕到世界里的
+     * 背面视角才能验证「模型是否渲染、是否贴在背上、高度是否正确」。
+     * 单人整合服务器的位置权威在服务端，客户端每 tick 设置一次才能保持
+     * 截图瞬间的姿态（女仆 AI 自己也会走动）。
+     *
+     * @param backToPlayer true = 女仆与玩家同向，镜头看到背面；false = 面对镜头
+     */
+    private void pinMaid(Minecraft mc, boolean backToPlayer) {
+        if (maid == null || mc.player == null || mc.world == null) return;
+
+        // 【不动玩家，只清出视线通道】
+        //
+        // 之前把玩家 setPosition 到空中摄像台，单人服务端反复拉回 + 掉落，
+        // 连续两轮拍到「You died」。玩家位置是全流程里最不该碰的状态。
+        // 现在保持玩家原地，只在他面朝的方向清一条 1×3 宽、5 格高的通道，
+        // 女仆站在通道尽头；地形是山就凿开山，是墙就凿穿墙。
+        float look = mc.player.rotationYaw;
+        double rad = Math.toRadians(look);
+        double dx = -Math.sin(rad);
+        double dz = Math.cos(rad);
+        net.minecraft.util.math.BlockPos base = mc.player.getPosition();
+
+        // 质量门禁 Critical（SpotBugs FL_FLOATS_AS_LOOP_COUNTERS）：改用整数计数器
+        // i=0..7，d=i*0.5，迭代次数固定 8 次，消除浮点累加的精度隐患。
+        for (int i = 0; i <= 7; i++) {
+            double d = i * 0.5D;
+            for (int lat = -1; lat <= 1; lat++) {
+                for (int dy = 0; dy <= 4; dy++) {
+                    int x = base.getX() + (int) Math.round(dx * d)
+                            + (int) Math.round(-dz * lat);
+                    int z = base.getZ() + (int) Math.round(dz * d)
+                            + (int) Math.round(dx * lat);
+                    mc.world.setBlockToAir(new net.minecraft.util.math.BlockPos(
+                            x, base.getY() + dy, z));
+                }
+            }
+        }
+
+        int mx = base.getX() + (int) Math.round(dx * 2.2D);
+        int mz = base.getZ() + (int) Math.round(dz * 2.2D);
+        for (int ax = -1; ax <= 1; ax++) {
+            for (int az = -1; az <= 1; az++) {
+                mc.world.setBlockState(new net.minecraft.util.math.BlockPos(
+                                mx + ax, base.getY() - 1, mz + az),
+                        net.minecraft.init.Blocks.STONE.getDefaultState());
+            }
+        }
+
+        // build195 根因修复：MC 渲染实体位置用 prevPos + (pos-prevPos)*partialTick
+        // 插值。旧版只 setPosition 写 pos，prevPos 仍是服务端上一 tick 的旧值，
+        // 插值把女仆画在「原地↔目标」半路，镜头里常常整个拍空（b01~b06 全是
+        // 树林、没有女仆）。必须把 prevPos 一并钉住，渲染帧才会用目标坐标。
+        maid.setPosition(mx + 0.5D, base.getY(), mz + 0.5D);
+        maid.prevPosX = maid.posX;
+        maid.prevPosY = maid.posY;
+        maid.prevPosZ = maid.posZ;
+        float yaw = look + (backToPlayer ? 0.0F : 180.0F);
+        maid.rotationYaw = yaw;
+        maid.rotationYawHead = yaw;
+        maid.renderYawOffset = yaw;
+        maid.prevRenderYawOffset = yaw;
+        maid.prevRotationYawHead = yaw;
+        maid.prevRotationYaw = yaw;
+        maid.motionX = 0.0D;
+        maid.motionY = 0.0D;
+        maid.motionZ = 0.0D;
+
+        // 通道里有水/岩浆或怪物时仍可能受伤，取证期间直接免伤 + 回满
+        mc.player.capabilities.disableDamage = true;
+        if (mc.player.getHealth() < 20.0F) mc.player.setHealth(20.0F);
+    }
+
+    /** 换背包等级并重建容器 —— 槽位数量变了，旧 Container 的 slots 列表必须重来。 */
+    private void setBackpackAndReopen(Minecraft mc, int level, String label) {
+        if (maid == null) return;
+        maid.setBackpackLevel(level);
+        LOG.info("[autoshot] 背包等级={}（{}）容量={} 格", level, label,
+                maid.getMaidInventory().getSizeInventory());
+        openMaidGui(mc);
+    }
+
+    /** 打开女仆主界面：优先用世界里已有的女仆，没有就现场生成一只。 */
+    private void openMaidGui(Minecraft mc) {
+        if (mc.world == null || mc.player == null) {
+            return;
+        }
+        mc.displayGuiScreen(null);
+
+        // 定向取证：优先用展台里的指定皮肤女仆（如 Elaina），确保 GUI 立绘渲染的是目标皮肤。
+        if ("1".equals(System.getenv("TLM_GUI_USE_SHOWCASE"))
+                && !showcaseMaids.isEmpty() && showcaseMaids.get(0) != null) {
+            maid = showcaseMaids.get(0);
+        }
+
+        if (maid == null || maid.isDead) {
+            List<EntityMaid> list = mc.world.getEntities(EntityMaid.class, e -> e.isEntityAlive());
+            if (!list.isEmpty()) {
+                maid = list.get(0);
+            } else {
+                EntityMaid spawned = EntityMaid.createTamed(mc.world, mc.player);
+                spawned.setPosition(mc.player.posX + 1.6D, mc.player.posY, mc.player.posZ);
+                mc.world.spawnEntity(spawned);
+                maid = spawned;
+                LOG.info("[autoshot] 世界内没有女仆，已现场生成一只");
+            }
+        }
+
+        // v42 取证：把任务清空，验证「未选择 → 自动回落空闲」并显示图标+名字
+        maid.setTaskId("");
+        // 取证专用：展台女仆在客户端本地 spawn，实体 ID 可能失效导致 GUI 立绘黑框；
+        // 直接把实体引用交给 GUI，绕开 getEntityByID（正常游戏恒 null，零影响）。
+        com.github.tartaricacid.touhoulittlemaid.client.GuiMaidMain.setAutoshotMaidRef(maid);
+        ContainerMaidBackpack container = new ContainerMaidBackpack(mc.player.inventory, maid);
+        mc.displayGuiScreen(new GuiMaidMain(MaidScreenFactory.newSession(maid.getEntityId()), container));
+        LOG.info("[autoshot] 女仆主界面已打开：entityId={} model={}",
+                maid.getEntityId(), maid.getModelId());
+    }
+
+}

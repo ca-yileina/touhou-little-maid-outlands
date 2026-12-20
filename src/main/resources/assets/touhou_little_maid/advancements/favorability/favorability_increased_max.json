@@ -1,0 +1,28 @@
+{
+  "parent": "touhou_little_maid:favorability/favorability_increased",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "favorability_increased_max"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.favorability.favorability_increased_max.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.favorability.favorability_increased_max.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:favorability_tool_full"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

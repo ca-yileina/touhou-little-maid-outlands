@@ -1,0 +1,61 @@
+# ---- Gradle / 构建产物 ----
+build/
+.gradle/
+out/
+bin/
+*.class
+*.jar.tmp
+
+# 只忽略构建出来的 jar，保留 libs/ 里编译期必需的 SauriaLib 前置
+/build/libs/
+*.log
+
+# ---- 运行实例（Gradle runClient / runServer 生成） ----
+run/
+runs/
+logs/
+crash-reports/
+saves/
+resourcepacks/
+shaderpacks/
+mods/
+config/
+
+# ---- IDE ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+*.launch
+
+# ---- 系统 / 临时 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp
+*.bak
+*.orig
+*.rej
+
+# ---- Python 工具缓存（tools/ 下的校验脚本） ----
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# ---- 校验脚本运行产物（每次跑校验会再生成，不入库） ----
+tools/v77_gui_input_check.json
+tools/.geo_backup_v*/
+tools/.texture_backup_v*/
+
+# ---- 本地产物 / 大截图（不入库，单独发） ----
+docs/离线渲染/
+DELIVERABLES/
+*.zip
+*.tar.gz
+!gradle/wrapper/gradle-wrapper.jar
+.qualitygate/

@@ -1,0 +1,43 @@
+{
+  "sortnum": 4,
+  "name": "多方块祭坛",
+  "icon": "minecraft:wool:14",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "text",
+      "text": "祭坛是本模组用于合成所需的多方块结构。$(br2)本手册列出了祭坛配方。合成还需要玩家的$(l:overview/power_point)Power 值$()。"
+    },
+    {
+      "type": "text",
+      "text": "祭坛结构$(br2)使用$(l:overview/gohei_and_danmaku)御币$()右击第四层中间偏左的红色羊毛正面，能够构建祭坛。"
+    },
+    {
+      "type": "image",
+      "title": "多方块祭坛",
+      "images": [
+        "touhou_little_maid:textures/book/altar.png"
+      ]
+    },
+    {
+      "type": "text",
+      "text": "手持材料右击六根柱子的顶端放入物品。潜行或空手右击柱顶可取出物品。$(br2)材料匹配且 Power 足够时自动合成。补足 Power 后可取下并重新放入最后一件材料。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_spawn_egg",
+      "title": "召唤女仆",
+      "text": "消耗：0.5 Power$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_spawn_egg",
+      "title": "复活女仆",
+      "text": "消耗：0.5 Power$(br2)$(li)touhou_little_maid:film$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+    },
+    {
+      "type": "text",
+      "text": "图中的材料为 1.12.2 可用的代表物品。安装 Farmer’s Future Delight 并启用竹子或木桶时，野餐篮或零食柜配方会使用该模组提供的对应材料。"
+    }
+  ]
+}

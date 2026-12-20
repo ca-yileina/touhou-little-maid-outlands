@@ -1,0 +1,23 @@
+{
+  "sortnum": 7,
+  "name": "原版修改（26.1.2）",
+  "icon": "minecraft:totem_of_undying",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "text",
+      "text": "史莱姆、经验球、附魔之瓶和不死图腾的外观修改属于 26.1.2。以下保留原手册的说明。"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/slime.png"
+      ],
+      "text": "我们把史莱姆模型修改成了油库里。"
+    },
+    {
+      "type": "text",
+      "text": "我们还修改了经验球、附魔之瓶和不死图腾的纹理。$(br2)这些都可以在配置文件中关闭。"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "parent": "touhou_little_maid:base/build_altar",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "kill_maid_fairy"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.base.kill_maid_fairy.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.base.kill_maid_fairy.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:fairy_spawn_egg"
+    }
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

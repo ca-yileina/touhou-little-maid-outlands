@@ -1,0 +1,26 @@
+{
+  "sortnum": 5,
+  "name": "女仆床",
+  "icon": "touhou_little_maid:pink_maid_bed",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:pink_maid_bed",
+      "text": "玩家可以睡觉，自然而然女仆也可以睡觉。在睡觉的日程中，女仆会找寻附近可到达的床，走到床边后躺下。"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/bed.png"
+      ],
+      "text": "26.1.2 界面对照。 睡在床上的女仆。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:pink_maid_bed",
+      "title": "祭坛配方",
+      "text": "消耗：0.2 Power$(br2)$(li)minecraft:wool:6$(br2)$(li)ore:plankWood,minecraft:planks"
+    }
+  ]
+}

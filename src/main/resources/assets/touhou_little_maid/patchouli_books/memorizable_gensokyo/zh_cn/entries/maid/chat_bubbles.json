@@ -1,0 +1,12 @@
+{
+  "sortnum": 2,
+  "name": "聊天气泡",
+  "icon": "minecraft:writable_book",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "女仆会偶尔显示一些随机的聊天气泡"
+    }
+  ]
+}

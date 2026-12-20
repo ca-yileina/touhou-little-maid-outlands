@@ -1,0 +1,12 @@
+{
+  "sortnum": 2,
+  "name": "Chat Bubbles",
+  "icon": "minecraft:writable_book",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "The maid occasionally displays several chat bubbles"
+    }
+  ]
+}

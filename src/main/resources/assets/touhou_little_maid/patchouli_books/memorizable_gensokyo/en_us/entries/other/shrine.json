@@ -1,0 +1,13 @@
+{
+  "sortnum": 14,
+  "name": "Shrine",
+  "icon": "touhou_little_maid:shrine",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:shrine",
+      "text": "A shrine revives the maid stored in a film. Insert the film, then use the shrine with an empty hand. This costs health in survival mode."
+    }
+  ]
+}

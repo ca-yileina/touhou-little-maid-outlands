@@ -1,0 +1,19 @@
+{
+  "sortnum": 10,
+  "name": "物品磁铁",
+  "icon": "touhou_little_maid:item_magnet_bauble",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:item_magnet_bauble",
+      "text": "能够拓展拾取范围的饰品$(br2)装备上此饰品后，女仆拾取物品、箭、经验球、P点的范围将大大增加"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:item_magnet_bauble",
+      "title": "祭坛配方",
+      "text": "消耗：0.2 Power$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot"
+    }
+  ]
+}

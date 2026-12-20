@@ -1,0 +1,16 @@
+{
+  "name": "补做一本手册",
+  "category": "port",
+  "icon": "minecraft:book",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "text",
+      "text": "遗失这本书后，可用一本普通书、一份红色染料和一份白色染料重新合成。1.12.2 的玫瑰红和骨粉都可用于这个配方。"
+    },
+    {
+      "type": "crafting",
+      "recipe": "touhou_little_maid:memorizable_gensokyo"
+    }
+  ]
+}

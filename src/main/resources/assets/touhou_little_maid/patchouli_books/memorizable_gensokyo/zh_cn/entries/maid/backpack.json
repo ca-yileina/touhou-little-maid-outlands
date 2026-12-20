@@ -1,0 +1,38 @@
+{
+  "sortnum": 7,
+  "name": "女仆背包",
+  "icon": "touhou_little_maid:maid_backpack_small",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_middle",
+      "text": "背包能够拓展女仆的物品栏。只需要手持背包右击女仆即可装备上对应的背包。背包拥有三种不同等级。$(br2)使用剪刀来移除女仆的背包。"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/backpack.png"
+      ],
+      "text": "装备了小背包的女仆"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_big",
+      "title": "祭坛配方",
+      "text": "消耗：0.3 Power$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)minecraft:wool:7"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_middle",
+      "title": "祭坛配方",
+      "text": "消耗：0.2 Power$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)minecraft:wool:6"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_small",
+      "title": "祭坛配方",
+      "text": "消耗：0.1 Power$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:wool:14"
+    }
+  ]
+}

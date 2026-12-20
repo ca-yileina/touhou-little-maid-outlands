@@ -1,0 +1,28 @@
+{
+  "sortnum": 1,
+  "name": "Maid Base",
+  "icon": "touhou_little_maid:maid_spawn_egg",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "There are many basic functions that maids are able to perform, such as:$(li)By default, the maid will actively pick up items, arrows and experience orbs around her. The main GUI has a button to switch pick up mode;$(li)By default, the maid will always follow the player."
+    },
+    {
+      "type": "text",
+      "text": "Sneak and right-click with an empty hand to make the maid wait in place. $(br2)Right-click with food to feed your maid."
+    },
+    {
+      "type": "text",
+      "text": "Use an empty glass bottle on a maid to bottle her collected experience. A maid can wear a skull and display it. Use a named name tag to give her a name."
+    },
+    {
+      "type": "text",
+      "text": "Right-click the maid with a saddle to carry her on your shoulders. Sneak to let her down."
+    },
+    {
+      "type": "text",
+      "text": "The number beside the green orb is the maid’s level. The bar shows progress. Use an empty bottle to exchange 12 points for one Bottle o’ Enchanting. Sneak to exchange several at once."
+    }
+  ]
+}

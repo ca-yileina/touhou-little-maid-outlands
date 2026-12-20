@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "minecraft:gold_ingot" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:redstone" },
+    { "item": "minecraft:dye", "data": 4 },
+    { "item": "minecraft:stick" },
+    { "item": "minecraft:book" }
+  ],
+  "result": {
+    "item": "touhou_little_maid:shrine",
+    "count": 1
+  }
+}

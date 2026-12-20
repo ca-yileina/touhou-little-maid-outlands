@@ -1,0 +1,12 @@
+{
+  "name": "Beehives and tools",
+  "category": "port",
+  "icon": "minecraft:glass_bottle",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "text",
+      "text": "Farmer’s Future Delight supplies beehives, crossbows and tridents. Tasks depend on the items enabled in your pack. For honey, give the maid glass bottles or equip shears. When using a crossbow, keep arrows in her inventory."
+    }
+  ]
+}

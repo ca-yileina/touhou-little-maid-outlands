@@ -1,0 +1,19 @@
+{
+  "sortnum": 5,
+  "name": "特殊的最后一格",
+  "icon": "minecraft:banner:1",
+  "category": "other",
+  "pages": [
+    {
+      "type": "text",
+      "text": "女仆背包最上方一栏的最后一格会有特殊显示效果：$(li)旗帜：女仆背上显示对应旗帜$(li)武器：女仆背上显示对应武器$(li)植物：女仆头顶显示对应植物"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/last_slot.png"
+      ],
+      "text": "旗帜的显示效果"
+    }
+  ]
+}

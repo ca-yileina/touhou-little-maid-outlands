@@ -1,0 +1,12 @@
+{
+  "name": "巫术学法杖",
+  "category": "port",
+  "icon": "minecraft:blaze_rod",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "text",
+      "text": "安装 Electroblob’s Wizardry 后，在奥术工作台给法杖绑定魔法飞弹并充能。确认魔法飞弹为当前法术，再将法杖放入女仆主手、选择远程攻击。施法会消耗法杖魔力。"
+    }
+  ]
+}

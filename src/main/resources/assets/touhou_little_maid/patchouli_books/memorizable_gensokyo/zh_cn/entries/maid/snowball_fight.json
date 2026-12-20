@@ -1,0 +1,16 @@
+{
+  "sortnum": 1,
+  "name": "打雪仗（26.1.2）",
+  "icon": "minecraft:snowball",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "女仆间的打雪仗玩法来自 26.1.2。以下保留上游说明。"
+    },
+    {
+      "type": "text",
+      "text": "当女仆在雪地中，并且处于空闲模式时，女仆就会朝玩家或者其他女仆丢雪球。"
+    }
+  ]
+}

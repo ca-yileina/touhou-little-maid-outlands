@@ -1,0 +1,22 @@
+{
+  "sortnum": 1,
+  "name": "World Spawn",
+  "icon": "touhou_little_maid:fairy_spawn_egg",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "text",
+      "text": "This mod adds one mob. $(br2)The loot dropped from of this mob are important crafting ingredients.$(br2)The chance of spawning hostile creatures in this mod can be modified in the configuration file. When set to 0, these monsters will be prohibited from spawning."
+    },
+    {
+      "type": "entity",
+      "entity": "touhou_little_maid:fairy",
+      "text": "Fairy maids spawn in biomes that allow zombies, except in excluded dimensions. They fly and shoot danmaku at players and iron golems.",
+      "anchor": "fairy"
+    },
+    {
+      "type": "text",
+      "text": "Maid cages in pillager outposts are a 26.1.2 feature. See $(l:maid/spawn_maid)Spawn Maid$() for the 1.12.2 routes."
+    }
+  ]
+}

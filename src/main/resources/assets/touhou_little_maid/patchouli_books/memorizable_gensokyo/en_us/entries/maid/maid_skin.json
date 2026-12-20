@@ -1,0 +1,27 @@
+{
+  "sortnum": 3,
+  "name": "Maid Skin",
+  "icon": "minecraft:writable_book",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "The maids' skin is completely customizable, you can easily change the maids' skin in game.$(br2)you can also add a third-party resource pack to further personalize the maid's skin."
+    },
+    {
+      "type": "text",
+      "text": "Use the $(l:https://blockbench.net/)Blockbench$(/l) software to easily create your own maid skin resource pack, and place the package in the $(#f00)tlm_custom_pack$() folder under the game directory."
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/skin.png"
+      ],
+      "text": "26.1.2 reference illustration. Click the button in the picture to open the maid skin GUI."
+    },
+    {
+      "type": "text",
+      "text": "In this port’s skin selector, choose a pack or search by character name or model ID. Built-in models ship with the mod. Compatible unencrypted model packs can be imported."
+    }
+  ]
+}

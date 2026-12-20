@@ -1,0 +1,12 @@
+{
+  "name": "SlashBlade",
+  "category": "port",
+  "icon": "minecraft:iron_sword",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "text",
+      "text": "With SlashBlade installed, equip a blade and select the melee task. With Yamato, the sheathed blade rests at the hip while idle and the blade follows the attacking hand in combat."
+    }
+  ]
+}

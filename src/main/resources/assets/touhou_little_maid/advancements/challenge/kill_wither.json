@@ -1,0 +1,28 @@
+{
+  "parent": "touhou_little_maid:challenge/kill_100",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "kill_wither"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.challenge.kill_wither.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.challenge.kill_wither.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:kill_wither"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

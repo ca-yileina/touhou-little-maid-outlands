@@ -1,0 +1,12 @@
+{
+  "sortnum": 2,
+  "name": "Command",
+  "icon": "minecraft:command_block",
+  "category": "other",
+  "pages": [
+    {
+      "type": "text",
+      "text": "$(#f00)/tlm$() is the mod’s command prefix. Enter /tlm for the subcommands. Use /tlm skin refresh to reload model packs and /tlm config list to list settings."
+    }
+  ]
+}

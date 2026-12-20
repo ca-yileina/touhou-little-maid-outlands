@@ -1,0 +1,16 @@
+{
+  "sortnum": 4,
+  "name": "Maid's Meal",
+  "icon": "minecraft:bread",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "A maid can eat while working or injured, improving favorability or restoring health. She takes work meals from her inventory and can also use food in either hand for healing."
+    },
+    {
+      "type": "text",
+      "text": "During the idle schedule, a maid in Home mode can eat from a nearby picnic basket or snack cabinet stocked with food."
+    }
+  ]
+}

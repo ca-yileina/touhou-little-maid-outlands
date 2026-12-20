@@ -1,0 +1,13 @@
+{
+  "sortnum": 10,
+  "name": "Favorability Tool",
+  "icon": "touhou_little_maid:favorability_tool_full",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:favorability_tool_full",
+      "text": "Right click on a maid to change the maid's favorability. Creative mode only."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "sortnum": 15,
+  "name": "扫帚",
+  "icon": "touhou_little_maid:broom",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:broom",
+      "text": "扫帚是一个便携的交通工具，但是需要你和女仆共同来使用。$(br2)通过鼠标来控制扫帚拉升或者下降，WASD控制前后左右移动。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:broom",
+      "title": "祭坛配方",
+      "text": "消耗：0.2 Power$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:hay_block$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:ender_eye"
+    }
+  ]
+}

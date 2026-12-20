@@ -1,0 +1,19 @@
+{
+  "sortnum": 2,
+  "name": "Maid Home",
+  "icon": "minecraft:compass",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "Enabling Home mode records the current position. In this port the default activity radius around that point is eight blocks."
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/home.png"
+      ],
+      "text": "26.1.2 reference illustration. You can use the compass to see the maid's home position"
+    }
+  ]
+}

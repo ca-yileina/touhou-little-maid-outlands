@@ -1,0 +1,12 @@
+{
+  "name": "Fishing",
+  "category": "port",
+  "icon": "minecraft:fishing_rod",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "text",
+      "text": "Equip a fishing rod, select the fishing task and take the maid to water with an accessible bank. She casts, waits for a bite, then reels in.$(br2)With Farmer’s Future Delight 1.6.1, treasure requires open water. Choose a shore beside a sufficiently wide, deep and unobstructed pool of water sources."
+    }
+  ]
+}

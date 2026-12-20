@@ -1,0 +1,23 @@
+{
+  "sortnum": 1,
+  "name": "Maid Task Area",
+  "icon": "touhou_little_maid:kappa_compass",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:kappa_compass",
+      "text": "The Kappa Compass records locations. This port stores up to three points and applies the first work point as the maid’s Home center."
+    },
+    {
+      "type": "text",
+      "text": "Use the compass on a block to mark the position, then on the maid to apply it. She stays near it when Home mode is enabled."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:kappa_compass",
+      "title": "Altar Recipe",
+      "text": "Power: 0.1 Power$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone"
+    }
+  ]
+}

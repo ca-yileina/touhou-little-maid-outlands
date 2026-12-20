@@ -1,0 +1,31 @@
+{
+  "sortnum": 13,
+  "name": "Fox Scroll",
+  "icon": "touhou_little_maid:red_fox_scroll",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:red_fox_scroll",
+      "text": "Use to find a maid or their tombstone."
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/fox_scroll.png"
+      ]
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:red_fox_scroll",
+      "title": "Altar Recipe",
+      "text": "Power: 0.1 Power$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:white_fox_scroll",
+      "title": "Altar Recipe",
+      "text": "Power: 0.1 Power$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    }
+  ]
+}

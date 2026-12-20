@@ -1,0 +1,12 @@
+{
+  "name": "蜂巢与高版本工具",
+  "category": "port",
+  "icon": "minecraft:glass_bottle",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "text",
+      "text": "安装 Farmer’s Future Delight 后，可视实际注册的物品使用采蜜、弩和三叉戟任务。给采蜜的女仆准备玻璃瓶，或把剪刀放进主手。使用弩时把箭放入女仆的背包。"
+    }
+  ]
+}

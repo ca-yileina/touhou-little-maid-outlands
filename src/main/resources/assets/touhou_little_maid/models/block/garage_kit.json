@@ -1,0 +1,7 @@
+{
+  "_comment": "此方块本身不渲染：3D 建模由 RenderBedrockFurniture TESR 从上游 26.1.2 Bedrock geo 绘制（tools/gen_bedrock_furniture.py）。空 elements 防止 cube_all 底色与网格重叠。",
+  "textures": {
+    "particle": "touhou_little_maid:block/garage_kit"
+  },
+  "elements": []
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Wizardry wands",
+  "category": "port",
+  "icon": "minecraft:blaze_rod",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "text",
+      "text": "With Electroblob’s Wizardry installed, use an arcane workbench to bind Magic Missile and charge the wand. Select the spell, put the wand in the maid’s main hand and choose ranged attack. Casting consumes wand mana."
+    }
+  ]
+}

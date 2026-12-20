@@ -1,0 +1,55 @@
+{
+	"pack_name": "{maid_pack.the_journey_of_elaina.name}",
+	"author": ["Prasyb"],
+	"description": ["{maid_pack.the_journey_of_elaina.desc.1}", "{maid_pack.the_journey_of_elaina.desc.2}", "{maid_pack.the_journey_of_elaina.desc.3}"],
+	"date": "2020-8-9",
+	"icon": "the_journey_of_elaina:textures/maid_icon.png",
+	"version": "1.3.1",
+	"model_list": [
+		{
+			"model_id": "the_journey_of_elaina:elaina_casual_1",
+			"description": ["{model.the_journey_of_elaina.elaina_casual_1.desc}"],
+			"animation": ["touhou_little_maid:animation/maid/default/head/default.js", "touhou_little_maid:animation/maid/default/head/beg.js", "touhou_little_maid:animation/maid/default/head/music_shake.js", "touhou_little_maid:animation/maid/default/arm/default.js", "touhou_little_maid:animation/maid/default/arm/swing.js", "touhou_little_maid:animation/maid/default/leg/default.js", "touhou_little_maid:animation/maid/default/sit/default.js", "touhou_little_maid:animation/maid/default/head/blink.js", "touhou_little_maid:animation/maid/default/sit/skirt_rotation.js", "touhou_little_maid:animation/maid/default/armor/default.js", "touhou_little_maid:animation/maid/default/armor/reverse.js"]
+		},
+		{
+			"model_id": "the_journey_of_elaina:elaina",
+			"description": ["{model.the_journey_of_elaina.elaina.desc}"],
+			"animation": ["touhou_little_maid:animation/maid/default/head/default.js", "touhou_little_maid:animation/maid/default/head/beg.js", "touhou_little_maid:animation/maid/default/head/music_shake.js", "touhou_little_maid:animation/maid/default/arm/default.js", "touhou_little_maid:animation/maid/default/arm/swing.js", "touhou_little_maid:animation/maid/default/leg/default.js", "touhou_little_maid:animation/maid/default/sit/default.js", "touhou_little_maid:animation/maid/default/head/blink.js", "touhou_little_maid:animation/maid/default/sit/skirt_rotation.js", "touhou_little_maid:animation/maid/default/armor/default.js"]
+		},
+		{
+			"model_id": "the_journey_of_elaina:elaina_casual_2",
+			"description": ["{model.the_journey_of_elaina.elaina_casual_2.desc}"],
+			"animation": ["touhou_little_maid:animation/maid/default/head/default.js", "touhou_little_maid:animation/maid/default/head/beg.js", "touhou_little_maid:animation/maid/default/head/music_shake.js", "touhou_little_maid:animation/maid/default/arm/default.js", "touhou_little_maid:animation/maid/default/arm/swing.js", "touhou_little_maid:animation/maid/default/leg/default.js", "touhou_little_maid:animation/maid/default/sit/default.js", "touhou_little_maid:animation/maid/default/head/blink.js", "touhou_little_maid:animation/maid/default/sit/skirt_rotation.js"]
+		},
+		{
+			"model_id": "the_journey_of_elaina:miss_broom",
+			"description": ["{model.the_journey_of_elaina.miss_broom.desc}"],
+			"animation": ["touhou_little_maid:animation/maid/default/head/default.js", "touhou_little_maid:animation/maid/default/head/beg.js", "touhou_little_maid:animation/maid/default/head/music_shake.js", "touhou_little_maid:animation/maid/default/arm/default.js", "touhou_little_maid:animation/maid/default/arm/swing.js", "touhou_little_maid:animation/maid/default/leg/default.js", "touhou_little_maid:animation/maid/default/sit/default.js", "touhou_little_maid:animation/maid/default/head/blink.js"]
+		},
+		{
+			"model_id": "the_journey_of_elaina:saya",
+			"description": ["{model.the_journey_of_elaina.saya.desc}"],
+			"animation": ["touhou_little_maid:animation/maid/default/head/default.js", "touhou_little_maid:animation/maid/default/head/beg.js", "touhou_little_maid:animation/maid/default/head/music_shake.js", "touhou_little_maid:animation/maid/default/arm/default.js", "touhou_little_maid:animation/maid/default/arm/swing.js", "touhou_little_maid:animation/maid/default/leg/default.js", "touhou_little_maid:animation/maid/default/sit/default.js", "touhou_little_maid:animation/maid/default/head/blink.js"]
+		},
+		{
+			"model_id": "the_journey_of_elaina:amnesia",
+			"description": ["{model.the_journey_of_elaina.amnesia.desc}"],
+			"animation": ["touhou_little_maid:animation/maid/default/head/default.js", "touhou_little_maid:animation/maid/default/head/beg.js", "touhou_little_maid:animation/maid/default/head/music_shake.js", "touhou_little_maid:animation/maid/default/arm/default.js", "touhou_little_maid:animation/maid/default/arm/swing.js", "touhou_little_maid:animation/maid/default/leg/default.js", "touhou_little_maid:animation/maid/default/sit/default.js", "touhou_little_maid:animation/maid/default/head/blink.js", "touhou_little_maid:animation/maid/default/sit/skirt_rotation.js", "touhou_little_maid:animation/maid/default/armor/default.js"]
+		},
+		{
+			"model_id": "the_journey_of_elaina:aviria",
+			"description": ["{model.the_journey_of_elaina.aviria.desc}"],
+			"animation": ["touhou_little_maid:animation/maid/default/head/default.js", "touhou_little_maid:animation/maid/default/head/beg.js", "touhou_little_maid:animation/maid/default/head/music_shake.js", "touhou_little_maid:animation/maid/default/arm/default.js", "touhou_little_maid:animation/maid/default/arm/swing.js", "touhou_little_maid:animation/maid/default/leg/default.js", "touhou_little_maid:animation/maid/default/sit/default.js", "touhou_little_maid:animation/maid/default/head/blink.js", "touhou_little_maid:animation/maid/default/sit/skirt_rotation.js", "touhou_little_maid:animation/maid/default/armor/default.js"]
+		},
+		{
+			"model_id": "the_journey_of_elaina:elaina_maid",
+			"description": ["{model.the_journey_of_elaina.elaina_maid.desc}"],
+			"animation": ["touhou_little_maid:animation/maid/default/head/default.js", "touhou_little_maid:animation/maid/default/head/beg.js", "touhou_little_maid:animation/maid/default/head/music_shake.js", "touhou_little_maid:animation/maid/default/arm/default.js", "touhou_little_maid:animation/maid/default/arm/swing.js", "touhou_little_maid:animation/maid/default/leg/default.js", "touhou_little_maid:animation/maid/default/sit/default.js", "touhou_little_maid:animation/maid/default/head/blink.js", "touhou_little_maid:animation/maid/default/sit/skirt_rotation.js"]
+		},
+		{
+			"model_id": "the_journey_of_elaina:aviria_maid",
+			"description": ["{model.the_journey_of_elaina.aviria_maid.desc}"],
+			"animation": ["touhou_little_maid:animation/maid/default/head/default.js", "touhou_little_maid:animation/maid/default/head/beg.js", "touhou_little_maid:animation/maid/default/head/music_shake.js", "touhou_little_maid:animation/maid/default/arm/default.js", "touhou_little_maid:animation/maid/default/arm/swing.js", "touhou_little_maid:animation/maid/default/leg/default.js", "touhou_little_maid:animation/maid/default/sit/default.js", "touhou_little_maid:animation/maid/default/head/blink.js", "touhou_little_maid:animation/maid/default/sit/skirt_rotation.js"]
+		}
+	]
+}

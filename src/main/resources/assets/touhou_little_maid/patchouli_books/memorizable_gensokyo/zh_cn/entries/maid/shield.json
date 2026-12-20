@@ -1,0 +1,12 @@
+{
+  "name": "弓与盾",
+  "category": "port",
+  "icon": "minecraft:shield",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "text",
+      "text": "把盾牌放进副手，近战时女仆可以举盾格挡。远程攻击任务可使用主手弓，箭放在背包中。只要有弹药，副手装备盾牌的弓手仍能开弓。"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "sortnum": 4,
+  "name": "Favorability",
+  "icon": "touhou_little_maid:favorability_tool_add",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "text",
+      "text": "Higher favorability will increase the maid's health and attack.$(br2)improving maid favorability:$(li)When the maid is in idle schedule, she will play with the keyboard, computer, bookshelf or gomoku.$(li)Maid sleeping.$(br2)Reducing maid favorability:$(li)Death of the maid."
+    }
+  ]
+}

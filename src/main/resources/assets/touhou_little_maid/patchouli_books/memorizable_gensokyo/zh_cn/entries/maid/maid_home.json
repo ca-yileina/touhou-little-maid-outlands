@@ -1,0 +1,19 @@
+{
+  "sortnum": 2,
+  "name": "女仆Home",
+  "icon": "minecraft:compass",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "启用 Home 模式后，女仆会记住当前坐标。1.12.2 移植默认在以基点为中心的 8 格范围内活动。"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/home.png"
+      ],
+      "text": "26.1.2 界面对照。 你可以使用指南针来看到女仆的Home坐标"
+    }
+  ]
+}

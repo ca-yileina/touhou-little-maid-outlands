@@ -1,0 +1,37 @@
+{
+  "sortnum": 12,
+  "name": "Gomoku",
+  "icon": "touhou_little_maid:gomoku",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:gomoku",
+      "text": "You can play Gomoku, Chinese chess or Western chess with your maid. Select the board-games task, let her take a seat and right-click the board empty-handed to play. Winning can improve favorability."
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/gomoku.png"
+      ]
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:cchess",
+      "title": "Altar Recipe",
+      "text": "Power: 0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:wchess",
+      "title": "Altar Recipe",
+      "text": "Power: 0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemEmerald,minecraft:emerald"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:gomoku",
+      "title": "Altar Recipe",
+      "text": "Power: 0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    }
+  ]
+}

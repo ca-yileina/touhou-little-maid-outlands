@@ -1,0 +1,27 @@
+{
+  "parent": "touhou_little_maid:maid_base/pickup_maid",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "clear_maid_effects"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.maid_base.clear_maid_effects.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.maid_base.clear_maid_effects.description"
+    },
+    "icon": {
+      "item": "minecraft:milk_bucket"
+    }
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

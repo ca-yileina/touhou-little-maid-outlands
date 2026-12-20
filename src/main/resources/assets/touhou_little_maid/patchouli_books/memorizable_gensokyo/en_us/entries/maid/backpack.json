@@ -1,0 +1,38 @@
+{
+  "sortnum": 7,
+  "name": "Backpack",
+  "icon": "touhou_little_maid:maid_backpack_small",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_middle",
+      "text": "The backpack can be used to expand the inventory of the maid. It can be applied by holding the backpack and right-clicking on the maid. The backpack has three levels. $(br2)Use shears to remove the maid's backpack."
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/backpack.png"
+      ],
+      "text": "Maid with a small backpack."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_big",
+      "title": "Altar Recipe",
+      "text": "Power: 0.3 Power$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)minecraft:wool:7"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_middle",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)minecraft:wool:6"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_small",
+      "title": "Altar Recipe",
+      "text": "Power: 0.1 Power$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:wool:14"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "sortnum": 10,
+  "name": "Model Switcher",
+  "icon": "touhou_little_maid:model_switcher",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:model_switcher",
+      "text": "Used in creative mode, mainly designed for servers, can be used to display maid models"
+    },
+    {
+      "type": "text",
+      "text": "Use a Model Switcher to open the GUI of your nearest maid within eight blocks. The 26.1.2 version also offers binding and redstone cycling."
+    }
+  ]
+}

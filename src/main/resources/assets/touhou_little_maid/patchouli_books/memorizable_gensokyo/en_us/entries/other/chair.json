@@ -1,0 +1,21 @@
+{
+  "sortnum": 1,
+  "name": "Custom Cushion",
+  "icon": "touhou_little_maid:chair",
+  "category": "other",
+  "pages": [
+    {
+      "type": "crafting",
+      "recipe": "touhou_little_maid:chair",
+      "text": "Use a cushion on a block to place it. Right-click to sit. Sneak-right-click to choose its model."
+    },
+    {
+      "type": "text",
+      "text": "Sneak-left-click with editing permission to recover a cushion. Riders dismount first. When doEntityDrops is on, the drop keeps the current model."
+    },
+    {
+      "type": "text",
+      "text": "Some models allow a nearby maid to sit. Sneak-right-click the maid to make her get up. The port ships 63 models. Importing extra cushion packs is a newer-version feature."
+    }
+  ]
+}

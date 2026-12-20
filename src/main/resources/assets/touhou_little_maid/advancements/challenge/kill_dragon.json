@@ -1,0 +1,28 @@
+{
+  "parent": "touhou_little_maid:challenge/kill_wither",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "kill_dragon"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.challenge.kill_dragon.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.challenge.kill_dragon.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:kill_dragon"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

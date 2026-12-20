@@ -1,0 +1,19 @@
+{
+  "sortnum": 5,
+  "name": "手办",
+  "icon": "touhou_little_maid:garage_kit",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:garage_kit",
+      "text": "手办在 1.12.2 中可作为置物方块使用。火烤雕像制成手办的方法属于 26.1.2。"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/garage_kit.png"
+      ]
+    }
+  ]
+}

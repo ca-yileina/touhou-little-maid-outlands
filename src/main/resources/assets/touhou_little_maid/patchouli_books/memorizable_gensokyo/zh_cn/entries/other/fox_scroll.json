@@ -1,0 +1,31 @@
+{
+  "sortnum": 13,
+  "name": "狐狸卷轴",
+  "icon": "touhou_little_maid:red_fox_scroll",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:red_fox_scroll",
+      "text": "用来寻找女仆或者女仆墓碑。"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/fox_scroll.png"
+      ]
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:red_fox_scroll",
+      "title": "祭坛配方",
+      "text": "消耗：0.1 Power$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:white_fox_scroll",
+      "title": "祭坛配方",
+      "text": "消耗：0.1 Power$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    }
+  ]
+}

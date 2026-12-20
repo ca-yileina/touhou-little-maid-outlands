@@ -1,0 +1,25 @@
+{
+  "sortnum": 6,
+  "name": "Download Custom Model",
+  "icon": "minecraft:book",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/download_model.png"
+      ],
+      "text": "26.1.2 reference illustration. You can find the model pack download button at the bottom of the maid GUI."
+    },
+    {
+      "type": "link",
+      "text": "Click it to open the download GUI & choose to download the model packs that you like.$(br2)The model packs are all made by other players. If you also want to publish your custom model pack, you can click the button below to join our Discord group and submit your model pack.",
+      "url": "https://discord.gg/re4xQtb",
+      "link_text": "Discord Link"
+    },
+    {
+      "type": "text",
+      "text": "In this port, browse bundled models in the skin selector or import a compatible unencrypted pack. The download interface shown above is a 26.1.2 reference."
+    }
+  ]
+}

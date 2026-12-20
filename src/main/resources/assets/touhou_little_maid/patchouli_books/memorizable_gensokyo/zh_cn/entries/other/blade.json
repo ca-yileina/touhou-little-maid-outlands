@@ -1,0 +1,12 @@
+{
+  "name": "拔刀剑联动",
+  "category": "port",
+  "icon": "minecraft:iron_sword",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "text",
+      "text": "安装 SlashBlade 后，将拔刀剑交给女仆并选择近战任务。以魔剑「阎魔刀」为例，待机时刀佩在腰间，攻击时刀身随手挥动。"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "sortnum": 10,
+  "name": "模型切换器",
+  "icon": "touhou_little_maid:model_switcher",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:model_switcher",
+      "text": "用于创造模式，主要面向服务器设计，可以用于展示女仆模型。"
+    },
+    {
+      "type": "text",
+      "text": "在拥有的女仆附近使用模型切换器，可打开 8 格范围内最近一位女仆的界面。高版本还有绑定单一女仆和红石切换功能。"
+    }
+  ]
+}

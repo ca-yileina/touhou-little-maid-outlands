@@ -1,0 +1,35 @@
+// 离线构建用的 Gradle init 脚本：把本地已缓存的 maven 仓库临时加入解析路径，
+// 便于在无外网时复现构建。路径全部来自环境变量，不再硬编码任何机器绝对路径 ——
+// clone 到别处也不会泄露/依赖本机目录。
+//
+// 用法（本机离线复现，可选）：
+//   export TLM_PINNED_LIBS=/abs/path/to/pinned-libs
+//   export TLM_UNIMINED_MAVEN=/abs/path/to/.gradle/caches/unimined/maven
+//   gradle --offline --no-daemon --init-script tools/offline-gradle-init.gradle clean jar test
+//
+// 若这两个环境变量未设置、或指向的目录不存在，则不注入任何仓库，
+// 构建正常走 build.gradle 里配置的在线 maven（首次联网即可）。
+
+def repoUrls = []
+['TLM_PINNED_LIBS', 'TLM_UNIMINED_MAVEN'].each { k ->
+    def v = System.getenv(k)
+    if (v && new File(v).isDirectory()) {
+        repoUrls << new File(v).toURI().toString()   // -> file:/... 合法 maven URL
+    }
+}
+
+if (!repoUrls.isEmpty()) {
+    settingsEvaluated { settings ->
+        settings.pluginManagement.repositories { h ->
+            repoUrls.each { u -> h.maven { url = u; metadataSources { artifact() } } }
+        }
+    }
+    allprojects { proj ->
+        proj.repositories { h ->
+            repoUrls.each { u -> h.maven { url = u; metadataSources { artifact() } } }
+        }
+        proj.buildscript.repositories { h ->
+            repoUrls.each { u -> h.maven { url = u; metadataSources { artifact() } } }
+        }
+    }
+}

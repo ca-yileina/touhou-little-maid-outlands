@@ -1,0 +1,70 @@
+{
+  "components": [
+    {
+      "type": "header",
+      "text": "#heading",
+      "x": 58,
+      "y": 7
+    },
+    {
+      "type": "separator",
+      "x": 0,
+      "y": 21
+    },
+    {
+      "type": "item",
+      "item": "#input1",
+      "framed": true,
+      "x": 17,
+      "y": 88
+    },
+    {
+      "type": "item",
+      "item": "#input2",
+      "framed": true,
+      "x": 17,
+      "y": 61
+    },
+    {
+      "type": "item",
+      "item": "#input3",
+      "framed": true,
+      "x": 42,
+      "y": 41
+    },
+    {
+      "type": "item",
+      "item": "#input4",
+      "framed": true,
+      "x": 66,
+      "y": 41
+    },
+    {
+      "type": "item",
+      "item": "#input5",
+      "framed": true,
+      "x": 91,
+      "y": 61
+    },
+    {
+      "type": "item",
+      "item": "#input6",
+      "framed": true,
+      "x": 91,
+      "y": 88
+    },
+    {
+      "type": "header",
+      "text": "#power",
+      "x": 58,
+      "y": 78
+    },
+    {
+      "type": "item",
+      "item": "#result",
+      "framed": true,
+      "x": 50,
+      "y": 119
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "sortnum": 3,
+  "name": "Gohei And Danmaku",
+  "icon": "touhou_little_maid:hakurei_gohei",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:hakurei_gohei",
+      "link_recipe": true,
+      "text": "The Gohei is a melee weapon. A maid carrying it shoots danmaku on the danmaku task. The port provides Gohei enchantments including Impeding, Speedy and Multishot."
+    },
+    {
+      "type": "crafting",
+      "recipe": "touhou_little_maid:hakurei_gohei",
+      "recipe2": "touhou_little_maid:sanae_gohei",
+      "text": "The gohei also is an important tool for building a multi-block altar."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:hakurei_gohei",
+      "title": "Altar Recipe",
+      "text": "Power: 0.15 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:sanae_gohei",
+      "title": "Altar Recipe",
+      "text": "Power: 0.15 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper"
+    }
+  ]
+}

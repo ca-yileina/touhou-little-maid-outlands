@@ -1,0 +1,22 @@
+{
+  "sortnum": 1,
+  "name": "世界生成",
+  "icon": "touhou_little_maid:fairy_spawn_egg",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "text",
+      "text": "这个模组添加了一种怪物。$(br2)怪物的掉落物是重要的合成材料。$(br2)本模组敌对性生物的生成几率均可在配置文件中进行修改，设置为0时可以禁止这些怪物生成。"
+    },
+    {
+      "type": "entity",
+      "entity": "touhou_little_maid:fairy",
+      "text": "妖精女仆会在允许生成僵尸的群系中生成，黑名单维度除外。她们会飞行并向玩家或铁傀儡发射弹幕。",
+      "anchor": "fairy"
+    },
+    {
+      "type": "text",
+      "text": "26.1.2 的掠夺者前哨站笼子是高版本特色。1.12.2 请参考$(l:maid/spawn_maid)生成女仆$()。"
+    }
+  ]
+}

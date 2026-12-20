@@ -1,0 +1,12 @@
+{
+  "name": "Farming",
+  "category": "port",
+  "icon": "minecraft:iron_hoe",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "text",
+      "text": "Select farming in the task menu. Prepare farmland and put seeds in her inventory. She can harvest a mature crop with an empty hand. With a hoe, she harvests it and uses seeds to replant if available. Sugar cane and cocoa have their own tasks."
+    }
+  ]
+}

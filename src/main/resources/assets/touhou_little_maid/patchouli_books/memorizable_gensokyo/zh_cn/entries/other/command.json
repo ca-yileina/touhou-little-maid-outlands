@@ -1,0 +1,12 @@
+{
+  "sortnum": 2,
+  "name": "指令",
+  "icon": "minecraft:command_block",
+  "category": "other",
+  "pages": [
+    {
+      "type": "text",
+      "text": "$(#f00)/tlm$() 是本模组的指令入口。$(br2)输入 /tlm 可查看子命令。使用 /tlm skin refresh 重载模型包，/tlm config list 查看可调设置。"
+    }
+  ]
+}

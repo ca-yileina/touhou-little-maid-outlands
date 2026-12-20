@@ -1,0 +1,19 @@
+{
+  "sortnum": 8,
+  "name": "女仆声音",
+  "icon": "minecraft:jukebox",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "你可以制作自定义的声音资源包来替换或者拓展女仆的音效。"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/sound.png"
+      ],
+      "text": "26.1.2 界面对照。 点击图中按钮打开女仆声音切换界面。"
+    }
+  ]
+}

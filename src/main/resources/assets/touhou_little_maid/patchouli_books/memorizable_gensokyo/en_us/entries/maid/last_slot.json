@@ -1,0 +1,19 @@
+{
+  "sortnum": 5,
+  "name": "Special Last Slot",
+  "icon": "minecraft:banner:1",
+  "category": "other",
+  "pages": [
+    {
+      "type": "text",
+      "text": "The last slot in the top row of the maid's inventory will have a special display effect:$(li)Banner: The corresponding Banner is displayed on the maid's back$(li)Weapon: The corresponding weapon is displayed on the maid's back$(li)Plants: The corresponding plants are displayed above the maid's head"
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/last_slot.png"
+      ],
+      "text": "Banner display effect"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "__comment": "v96：床本体由 RenderMaidBed TESR 画上游 Bedrock 网格，block model 必须为空以避免长方体遮挡。",
+  "textures": {
+    "particle": "minecraft:blocks/planks_oak"
+  },
+  "elements": []
+}

@@ -1,0 +1,28 @@
+{
+  "parent": "touhou_little_maid:favorability/maid_picnic_eat",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "win_gomoku"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.favorability.win_gomoku.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.favorability.win_gomoku.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:gomoku"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "__comment": "祭坛本体由 RenderMaidAltar TESR 绘制，block model 必须为空以避免紫黑缺失方块/长方体遮挡。仿 maid_bed_tesr_empty。",
+  "textures": {
+    "particle": "touhou_little_maid:block/shrine"
+  },
+  "elements": []
+}

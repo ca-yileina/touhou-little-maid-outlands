@@ -1,0 +1,19 @@
+{
+  "sortnum": 5,
+  "name": "Garage Kit",
+  "icon": "touhou_little_maid:garage_kit",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:garage_kit",
+      "text": "In the 1.12.2 port, the garage kit is a storage block. Baking statues to make one is a 26.1.2 feature."
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/garage_kit.png"
+      ]
+    }
+  ]
+}

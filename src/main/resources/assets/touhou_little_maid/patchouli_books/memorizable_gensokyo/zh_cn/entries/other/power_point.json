@@ -1,0 +1,13 @@
+{
+  "sortnum": 4,
+  "name": "P点",
+  "icon": "touhou_little_maid:power_point",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:power_point",
+      "text": "右击丢出物品形态的 P 点，可拾取掉落的实体 P 点。"
+    }
+  ]
+}

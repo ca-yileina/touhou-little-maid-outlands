@@ -1,0 +1,23 @@
+{
+  "sortnum": 7,
+  "name": "Vanilla Changes (26.1.2)",
+  "icon": "minecraft:totem_of_undying",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "text",
+      "text": "Slime, experience orb, enchanting bottle and totem appearance changes are 26.1.2 features. The following pages describe the upstream behavior."
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/slime.png"
+      ],
+      "text": "We modified the slime model to the yukkuri."
+    },
+    {
+      "type": "text",
+      "text": "We also changed the textures of Experience Orbs, Bottle 'O Enchanting, and Totem of Undying. $(br2)These can all be turned off in the configuration file."
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "result": {
+    "item": "patchouli:guide_book",
+    "data": 0,
+    "nbt": {
+      "patchouli:book": "touhou_little_maid:memorizable_gensokyo"
+    }
+  },
+  "ingredients": [
+    {
+      "type": "forge:ore_dict",
+      "ore": "dyeWhite"
+    },
+    {
+      "type": "forge:ore_dict",
+      "ore": "dyeRed"
+    },
+    {
+      "item": "minecraft:book"
+    }
+  ],
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "patchouli"
+    }
+  ]
+}

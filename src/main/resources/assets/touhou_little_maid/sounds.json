@@ -1,0 +1,1638 @@
+{
+  "maid.mode.idle": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.attack": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.range_attack": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.danmaku_attack": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.farm": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.feed": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.shears": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.milk": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.torch": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.feed_animal": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.extinguishing": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.snow": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.break": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.furnace": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.brewing": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.ai.find_target": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.ai.hurt": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.ai.hurt_fire": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.ai.hurt_player": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.ai.tamed": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.ai.item_get": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.ai.death": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.ai.game_win": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.ai.game_lost": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.environment.hot": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.environment.cold": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.environment.rain": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.environment.snow": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.environment.morning": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.environment.night": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:maid/empty"
+      }
+    ]
+  },
+  "maid.mode.idle.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle16"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle17"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle18"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle19"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle20"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle21"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle22"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle23"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle24"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle25"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle26"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle27"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle28"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle29"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle30"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle31"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle32"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle33"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle34"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle35"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle36"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle37"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle38"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle39"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle40"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle41"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle42"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle43"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle44"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle45"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle46"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle47"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle48"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle49"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle50"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle51"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle52"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle53"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle54"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle55"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle56"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle57"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle58"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle59"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle60"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle61"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle62"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle63"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle64"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle65"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle66"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle67"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle68"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle69"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle70"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle71"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle72"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle73"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle74"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle75"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle76"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle77"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle78"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/idle9"
+      }
+    ]
+  },
+  "maid.mode.attack.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/attack9"
+      }
+    ]
+  },
+  "maid.mode.range_attack.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack16"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack17"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack18"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack19"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack20"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack21"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack22"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack23"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack24"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack25"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack26"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack27"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack28"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack29"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/range_attack9"
+      }
+    ]
+  },
+  "maid.mode.farm.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/farm1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/farm2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/farm3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/farm4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/farm5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/farm6"
+      }
+    ]
+  },
+  "maid.mode.feed.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/feed9"
+      }
+    ]
+  },
+  "maid.mode.torch.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch17"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch18"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch19"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch20"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch21"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch22"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch23"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch24"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch25"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch26"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch27"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch28"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch29"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/torch9"
+      }
+    ]
+  },
+  "maid.mode.furnace.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace16"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace17"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace18"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace19"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace20"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace21"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace22"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace23"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/mode/furnace9"
+      }
+    ]
+  },
+  "maid.ai.find_target.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target16"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target17"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target18"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/find_target9"
+      }
+    ]
+  },
+  "maid.ai.hurt.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt9"
+      }
+    ]
+  },
+  "maid.ai.hurt_fire.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/hurt_fire9"
+      }
+    ]
+  },
+  "maid.ai.tamed.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/tamed9"
+      }
+    ]
+  },
+  "maid.ai.item_get.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/item_get9"
+      }
+    ]
+  },
+  "maid.ai.death.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death16"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death17"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death18"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death19"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death20"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death21"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death22"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death23"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death24"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death25"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/ai/death9"
+      }
+    ]
+  },
+  "maid.environment.morning.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning16"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning17"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning18"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning19"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning20"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning21"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning22"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning23"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/morning9"
+      }
+    ]
+  },
+  "maid.environment.night.littlemaid_peco": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night1"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night10"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night11"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night12"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night13"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night14"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night15"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night16"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night17"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night18"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night2"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night3"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night4"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night5"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night6"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night7"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night8"
+      },
+      {
+        "name": "touhou_little_maid:littlemaid_peco/maid/environment/night9"
+      }
+    ]
+  },
+  "maid.mode.idle.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle1"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle10"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle11"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle12"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle13"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle14"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle15"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle16"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle17"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle18"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle19"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle2"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle20"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle21"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle22"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle23"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle24"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle25"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle26"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle27"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle28"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle29"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle3"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle30"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle31"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle32"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle33"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle34"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle35"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle36"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle37"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle38"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle39"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle4"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle5"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle6"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle7"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle8"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/idle9"
+      }
+    ]
+  },
+  "maid.mode.attack.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/attack1"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/attack2"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/attack3"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/attack4"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/attack5"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/attack6"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/attack7"
+      }
+    ]
+  },
+  "maid.mode.feed.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/feed1"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/feed2"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/feed3"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/feed4"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/feed5"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/feed6"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/mode/feed7"
+      }
+    ]
+  },
+  "maid.ai.find_target.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/find_target1"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/find_target2"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/find_target3"
+      }
+    ]
+  },
+  "maid.ai.hurt.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt1"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt2"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt3"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt4"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt5"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt6"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt7"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt8"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt9"
+      }
+    ]
+  },
+  "maid.ai.hurt_player.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt_player1"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt_player2"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt_player3"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt_player4"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt_player5"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt_player6"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/hurt_player7"
+      }
+    ]
+  },
+  "maid.ai.tamed.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/tamed1"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/tamed2"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/tamed3"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/tamed4"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/tamed5"
+      }
+    ]
+  },
+  "maid.ai.item_get.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/item_get1"
+      }
+    ]
+  },
+  "maid.ai.death.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/death1"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/ai/death2"
+      }
+    ]
+  },
+  "maid.environment.morning.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/environment/morning1"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/environment/morning2"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/environment/morning3"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/environment/morning4"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/environment/morning5"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/environment/morning6"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/environment/morning7"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/environment/morning8"
+      }
+    ]
+  },
+  "maid.environment.night.touhou_little_maid": {
+    "category": "neutral",
+    "sounds": [
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/environment/night1"
+      },
+      {
+        "name": "touhou_little_maid:touhou_little_maid/maid/environment/night2"
+      }
+    ]
+  }
+}

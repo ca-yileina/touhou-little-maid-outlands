@@ -1,0 +1,28 @@
+{
+  "parent": "touhou_little_maid:favorability/win_cchess",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "win_wchess"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.favorability.win_wchess.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.favorability.win_wchess.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:wchess"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

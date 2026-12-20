@@ -1,0 +1,27 @@
+{
+  "parent": "touhou_little_maid:base/craft_chair",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "change_chair_model"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.base.change_chair_model.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.base.change_chair_model.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:change_chair_model"
+    }
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

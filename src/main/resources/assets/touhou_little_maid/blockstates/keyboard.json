@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "touhou_little_maid:keyboard"
+    },
+    "facing=east": {
+      "model": "touhou_little_maid:keyboard",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "touhou_little_maid:keyboard",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "touhou_little_maid:keyboard",
+      "y": 270
+    }
+  }
+}

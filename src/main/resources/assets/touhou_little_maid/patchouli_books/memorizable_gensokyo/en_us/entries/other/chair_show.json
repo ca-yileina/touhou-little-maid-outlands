@@ -1,0 +1,17 @@
+{
+  "sortnum": 2,
+  "name": "Chair Hitbox Displayer",
+  "icon": "touhou_little_maid:chair_show",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:chair_show",
+      "text": "Crouch while holding this item to show the collision box of chairs."
+    },
+    {
+      "type": "crafting",
+      "recipe": "touhou_little_maid:chair_show"
+    }
+  ]
+}

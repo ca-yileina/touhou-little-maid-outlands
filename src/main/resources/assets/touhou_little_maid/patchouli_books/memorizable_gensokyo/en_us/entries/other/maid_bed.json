@@ -1,0 +1,26 @@
+{
+  "sortnum": 5,
+  "name": "Maid Bed",
+  "icon": "touhou_little_maid:pink_maid_bed",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:pink_maid_bed",
+      "text": "Maids can sleep just like players. During the sleep schedule, your maid looks for a reachable bed nearby, walks over and lies down."
+    },
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/bed.png"
+      ],
+      "text": "26.1.2 reference illustration. Maid sleeping in bed."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:pink_maid_bed",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)minecraft:wool:6$(br2)$(li)ore:plankWood,minecraft:planks"
+    }
+  ]
+}

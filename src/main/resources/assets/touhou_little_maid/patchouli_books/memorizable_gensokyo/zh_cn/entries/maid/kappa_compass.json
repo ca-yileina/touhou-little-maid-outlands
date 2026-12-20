@@ -1,0 +1,23 @@
+{
+  "sortnum": 1,
+  "name": "女仆任务范围",
+  "icon": "touhou_little_maid:kappa_compass",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:kappa_compass",
+      "text": "河童的罗盘是一件记录地点的工具。1.12.2 移植可保存三个坐标，应用到女仆时使用第一个工作点作为 Home 中心。"
+    },
+    {
+      "type": "text",
+      "text": "手持罗盘右击方块标记坐标，再右击女仆写入。启用 Home 模式后，女仆会在该地点附近活动。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:kappa_compass",
+      "title": "祭坛配方",
+      "text": "消耗：0.1 Power$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone"
+    }
+  ]
+}

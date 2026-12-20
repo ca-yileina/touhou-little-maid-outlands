@@ -1,0 +1,305 @@
+package com.github.tartaricacid.touhoulittlemaid.block;
+
+import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.play.server.SPacketUpdateTileEntity;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
+
+import javax.annotation.Nullable;
+
+/**
+ * <b>祭坛核心方块实体</b>—— 对齐 26.1 {@code blockentity/BlockEntityAltar}。
+ *
+ * <p>两者最关键的区别是<b>替身范围</b>：上游把整座 8×6×8 结构里的 38 个方块全部
+ * 换成不可见的 {@code altar} 方块，每个都带一个 TE；本项目只放<b>一个</b>核心方块
+ * （结构中央上方、空气位置），其余 37 个方块保持玩家搭的原木与羊毛不动。
+ *
+ * <p>这样做的原因：
+ * <ul>
+ *   <li>上游的视觉完全由 {@code AltarRenderer} 里的 220 个 bedrock 立方体提供，
+ *       方块本身是透明的。1.12.2 没有 GeckoLib，照搬那套模型风险极高
+ *       （无 GL 环境无法验证），而「保留玩家搭的原木柱 + 鸟居」本身就已经是
+ *       祭坛该有的样子，观感不比「一片空气」差。</li>
+ *   <li>38 个 TE 的拆除/还原逻辑容易漏，单核心 + 结构校验更容易保证正确：
+ *       任何一块被拆，结构校验立刻失败，整体拆除。</li>
+ * </ul>
+ *
+ * <p>代价：本项目的祭坛不会像上游那样把地形「吃掉」，所以拆除时也不需要还原
+ * 原方块 —— 少了一个必然会出 bug 的环节。
+ */
+public class TileEntityMaidAltar extends TileEntity {
+
+    /** 6 个可放置位（对齐上游「六个橡木柱子的顶端」）。 */
+    public static final int SLOTS = 6;
+
+    private static final String TAG_ITEMS = "Items";
+    private static final String TAG_FACING = "Facing";
+    private static final String TAG_SLOT = "Slot";
+
+    private final ItemStack[] items = new ItemStack[SLOTS];
+
+    /** 结构原点（8×6×8 包围盒的最小角），绝对坐标。 */
+    private BlockPos origin = BlockPos.ORIGIN;
+
+    /** 水平朝向索引，对齐 {@code EnumFacing.getHorizontalIndex()}。 */
+    private int horizontalIndex;
+
+    public TileEntityMaidAltar() {
+        java.util.Arrays.fill(this.items, ItemStack.EMPTY);
+    }
+
+    public void configure(BlockPos origin, int horizontalIndex) {
+        this.origin = origin;
+        this.horizontalIndex = horizontalIndex;
+        // 放置时方块刚被 setBlockState 建出来，客户端此刻还没有这个 TE 的数据。
+        // 不发这一包，客户端 origin 会一直是 (0,0,0)，TESR 算出的物品坐标
+        // 会偏移到世界原点附近（远离本体 → 被区块剔除 → 看起来「什么都没放」）。
+        syncToClient();
+    }
+
+    /**
+     * 标脏 + 立刻把 TE 数据推给客户端。
+     *
+     * <p>{@code markDirty()} 只保证「存档会写盘」，<b>不</b>触发网络同步；
+     * 1.12.2 的 {@link TileEntity#getUpdatePacket()} 默认返回 {@code null}，
+     * 所以只标脏的话客户端永远收不到变化 —— 祭坛上的物品、朝向、原点
+     * 都只存在于服务端内存里。
+     *
+     * <p>flags = 3 = {@code BLOCK_UPDATE | NOTIFY_CLIENTS}。
+     */
+    private void syncToClient() {
+        this.markDirty();
+        if (this.world == null || this.world.isRemote) return;
+        IBlockState state = this.world.getBlockState(this.pos);
+        this.world.notifyBlockUpdate(this.pos, state, state, 3);
+    }
+
+    public BlockPos getOrigin() {
+        return this.origin;
+    }
+
+    public int getHorizontalIndex() {
+        return this.horizontalIndex;
+    }
+
+    public MaidAltarStructure.Layout getLayout() {
+        return MaidAltarStructure.of(this.horizontalIndex);
+    }
+
+    // ------------------------------------------------------------------
+    // 物品槽
+    // ------------------------------------------------------------------
+
+    public ItemStack getItem(int slot) {
+        return slot >= 0 && slot < SLOTS ? this.items[slot] : ItemStack.EMPTY;
+    }
+
+    public ItemStack setItem(int slot, ItemStack stack) {
+        if (slot < 0 || slot >= SLOTS) {
+            return stack;
+        }
+        ItemStack old = this.items[slot];
+        this.items[slot] = stack;
+        syncToClient();
+        return old;
+    }
+
+    /** 已放置的物品数量。 */
+    public int itemCount() {
+        int n = 0;
+        for (ItemStack stack : this.items) {
+            if (!stack.isEmpty()) n++;
+        }
+        return n;
+    }
+
+    public boolean isEmpty() {
+        return itemCount() == 0;
+    }
+
+    /** 第一个空槽，满了返回 -1。 */
+    public int firstEmptySlot() {
+        for (int i = 0; i < SLOTS; i++) {
+            if (this.items[i].isEmpty()) return i;
+        }
+        return -1;
+    }
+
+    /** 缓存最近一次匹配到的配方，供合成用。 */
+    public AltarRecipes.Entry currentRecipe() {
+        return com.github.tartaricacid.touhoulittlemaid.crafting.AltarCrafting.match(this.items);
+    }
+
+    /** 清空所有槽（合成成功后调用）。 */
+    public void clearItems() {
+        java.util.Arrays.fill(this.items, ItemStack.EMPTY);
+        // 必须同步：否则合成成功后客户端仍显示 6 件材料挂在柱子上，
+        // 而服务端已经清空 —— 玩家会看到「材料还在但点不动」。
+        syncToClient();
+    }
+
+    // ------------------------------------------------------------------
+    // 结构坐标
+    // ------------------------------------------------------------------
+
+    /** 6 个可放置位的绝对坐标，顺序与 {@link #items} 一一对应。 */
+    public BlockPos[] topPositions() {
+        MaidAltarStructure.Cell[] tops = getLayout().itemTops();
+        BlockPos[] out = new BlockPos[tops.length];
+        for (int i = 0; i < tops.length; i++) {
+            MaidAltarStructure.Cell cell = tops[i];
+            out[i] = this.origin.add(cell.x(), cell.y(), cell.z());
+        }
+        return out;
+    }
+
+    /** 合成产物生成点：结构原点 + (3, 2, 3)，与上游 {@code getCentrePos(...).above(2)} 一致。 */
+    public BlockPos resultPos() {
+        return this.origin.add(
+                MaidAltarStructure.CENTRE_DX,
+                MaidAltarStructure.CENTRE_DY,
+                MaidAltarStructure.CENTRE_DZ);
+    }
+
+    /** 该绝对坐标是否是本祭坛的某个可放置位；是则返回槽位下标，否则 -1。 */
+    public int slotAt(BlockPos pos) {
+        BlockPos[] tops = topPositions();
+        for (int i = 0; i < tops.length; i++) {
+            if (tops[i].equals(pos)) return i;
+        }
+        return -1;
+    }
+
+    /** 该绝对坐标是否落在本祭坛的结构内（用于拆除判定）。 */
+    public boolean containsStructurePos(BlockPos pos) {
+        MaidAltarStructure.Layout layout = getLayout();
+        if (pos.getY() < this.origin.getY() || pos.getY() > this.origin.getY() + 5) {
+            return false;
+        }
+        for (MaidAltarStructure.Cell cell : layout.cells()) {
+            if (this.origin.add(cell.x(), cell.y(), cell.z()).equals(pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------
+    // NBT
+    // ------------------------------------------------------------------
+
+    @Override
+    public NBTTagCompound writeToNBT(NBTTagCompound compound) {
+        super.writeToNBT(compound);
+        compound.setInteger("OriginX", this.origin.getX());
+        compound.setInteger("OriginY", this.origin.getY());
+        compound.setInteger("OriginZ", this.origin.getZ());
+        compound.setInteger(TAG_FACING, this.horizontalIndex);
+
+        NBTTagList list = new NBTTagList();
+        for (int i = 0; i < SLOTS; i++) {
+            if (this.items[i].isEmpty()) continue;
+            NBTTagCompound entry = new NBTTagCompound();
+            entry.setByte(TAG_SLOT, (byte) i);
+            this.items[i].writeToNBT(entry);
+            list.appendTag(entry);
+        }
+        compound.setTag(TAG_ITEMS, list);
+        return compound;
+    }
+
+    @Override
+    public void readFromNBT(NBTTagCompound compound) {
+        super.readFromNBT(compound);
+        if (compound.hasKey("OriginX") && compound.hasKey("OriginY") && compound.hasKey("OriginZ")) {
+            this.origin = new BlockPos(
+                    compound.getInteger("OriginX"),
+                    compound.getInteger("OriginY"),
+                    compound.getInteger("OriginZ"));
+        } else {
+            // 兜底：核心方块恒在 origin + (CENTRE_DX, CORE_DY, CENTRE_DZ)，
+            // 缺 origin 时按这个关系反推，而不是留在 (0,0,0) —— 后者会让
+            // TESR 把物品画到世界原点附近，比不画更糟。
+            this.origin = this.pos.add(
+                    -MaidAltarStructure.CENTRE_DX, -MaidAltarStructure.CORE_DY,
+                    -MaidAltarStructure.CENTRE_DZ);
+        }
+        this.horizontalIndex = compound.getInteger(TAG_FACING);
+
+        java.util.Arrays.fill(this.items, ItemStack.EMPTY);
+        NBTTagList list = compound.getTagList(TAG_ITEMS, 10);
+        for (int i = 0; i < list.tagCount(); i++) {
+            NBTTagCompound entry = list.getCompoundTagAt(i);
+            int slot = entry.getByte(TAG_SLOT) & 0xFF;
+            if (slot < SLOTS) {
+                this.items[slot] = new ItemStack(entry);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 客户端同步
+    // ------------------------------------------------------------------
+
+    /** 区块加载 / 首次进入视野时发给客户端。缺了它，客户端 TE 连 origin 都没有。 */
+    @Override
+    public NBTTagCompound getUpdateTag() {
+        return this.writeToNBT(new NBTTagCompound());
+    }
+
+    /**
+     * 单个 TE 的增量同步包。基类默认返回 {@code null}（= 不同步），
+     * 必须覆写；否则 {@link #syncToClient()} 里的 notifyBlockUpdate 发不出任何东西。
+     *
+     * <p>第二个参数不是「随便一个序号」：客户端
+     * {@code NetHandlerPlayClient#handleUpdateTileEntity} 拿它当<b>原版 TE 类型 ID</b>
+     * 做分支（1=刷怪笼 2=命令方块 3=信标 4=头颅 5=花盆 6=旗帜 7=结构方块
+     * 8=末地网关 9=告示牌 10=潜影盒 11=床）。命中且类型相符时客户端直接
+     * {@code readFromNBT}；都不命中才走 {@code onDataPacket}。
+     * 自定义 TE 传 {@code 0}：既不冒用原版类型的语义，也稳定落到
+     * {@code onDataPacket} 分支。
+     */
+    @Nullable
+    @Override
+    public SPacketUpdateTileEntity getUpdatePacket() {
+        return new SPacketUpdateTileEntity(this.pos, 0, this.getUpdateTag());
+    }
+
+    @Override
+    public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity packet) {
+        this.readFromNBT(packet.getNbtCompound());
+    }
+
+    /**
+     * 渲染包围盒必须覆盖整座结构。
+     *
+     * <p>{@code TileEntity#getRenderBoundingBox()} 的默认实现<b>不是</b>无限大：
+     * 它取方块的碰撞盒（对满方块就是 1×1×1），只有信标/结构方块等少数例外。
+     * 而祭坛的物品悬在原点 + (0..7, 0..6, 0..7) 的柱顶上方 1.15 格 ——
+     * 站在祭坛外看时，本体那个 1×1×1 的盒子早就不在视锥里，TESR 整个被剔除，
+     * 表现为「物品时隐时现」。
+     */
+    @Override
+    public AxisAlignedBB getRenderBoundingBox() {
+        return new AxisAlignedBB(
+                this.origin.getX() - 1.0D, this.origin.getY() - 0.5D, this.origin.getZ() - 1.0D,
+                this.origin.getX() + 8.0D, this.origin.getY() + 7.0D, this.origin.getZ() + 8.0D);
+    }
+
+    /**
+     * 1.12.2 的默认实现会在任何方块状态变化时重建 TE，这里只关心「方块类型换了」。
+     * 不覆写会导致祭坛在邻居更新时丢失物品。
+     */
+    @Override
+    public boolean shouldRefresh(net.minecraft.world.World world, BlockPos pos,
+                                 net.minecraft.block.state.IBlockState oldState,
+                                 net.minecraft.block.state.IBlockState newState) {
+        return oldState.getBlock() != newState.getBlock();
+    }
+}

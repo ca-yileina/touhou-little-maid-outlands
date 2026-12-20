@@ -1,0 +1,12 @@
+{
+  "name": "钓鱼",
+  "category": "port",
+  "icon": "minecraft:fishing_rod",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "text",
+      "text": "给女仆装备钓鱼竿，选择钓鱼任务，并带她到有可达岸边的水域。她会抛出鱼漂，等鱼咬钩后收竿。$(br2)安装 Farmer’s Future Delight 1.6.1 后，只有满足其开放水域规则，才有机会钓到宝藏。请在岸边准备足够宽、深且无遮挡的水源。"
+    }
+  ]
+}

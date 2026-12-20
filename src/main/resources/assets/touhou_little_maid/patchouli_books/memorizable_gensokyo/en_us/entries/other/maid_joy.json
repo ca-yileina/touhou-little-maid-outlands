@@ -1,0 +1,31 @@
+{
+  "sortnum": 11,
+  "name": "Maid's Joy",
+  "icon": "touhou_little_maid:keyboard",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:keyboard",
+      "text": "Several recreational items that a maid will play on during her idle schedule, which can increase her favorability. Includes the Keyboard, Bookshelf, and Computer."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:computer",
+      "title": "Altar Recipe",
+      "text": "Power: 0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)minecraft:noteblock$(br2)$(li)minecraft:lever$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:keyboard",
+      "title": "Altar Recipe",
+      "text": "Power: 0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)minecraft:noteblock$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:bookshelf",
+      "title": "Altar Recipe",
+      "text": "Power: 0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)minecraft:book$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    }
+  ]
+}

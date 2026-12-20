@@ -1,0 +1,64 @@
+{
+  "sortnum": 4,
+  "name": "Maid Bauble",
+  "icon": "touhou_little_maid:ultramarine_orb_elixir",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "This mod provides several baubles that can be triggered to protect maids under certain conditions. They need to be place in the bauble inventory.$(li)Ultramarine Orb Elixir: Can be used 6 times to avoid a maid's death."
+    },
+    {
+      "type": "text",
+      "text": "$(li)Protect Bauble: When the maid receives the corresponding damage, the damage event is canceled.$(li)Nimble Fabric: When a maid equipped with this bauble is hit by a projectile, she will teleport like an enderman."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:nimble_fabric",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)ore:enderpearl,minecraft:ender_pearl$(br2)$(li)ore:wool,minecraft:wool"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:ultramarine_orb_elixir",
+      "title": "Altar Recipe",
+      "text": "Power: 0.3 Power$(br2)$(li)ore:gemEmerald,minecraft:emerald$(br2)$(li)ore:enderpearl,minecraft:ender_pearl$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dyeCyan,minecraft:dye:6"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:drown_protect_bauble",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeLime,minecraft:dye:10$(br2)$(li)ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish:0$(br2)$(li)ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish:0$(br2)$(li)ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish:0$(br2)$(li)ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish:0"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:explosion_protect_bauble",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeOrange,minecraft:dye:14$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:fall_protect_bauble",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeYellow,minecraft:dye:11$(br2)$(li)ore:feather,minecraft:feather$(br2)$(li)ore:feather,minecraft:feather$(br2)$(li)ore:feather,minecraft:feather$(br2)$(li)ore:feather,minecraft:feather"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:fire_protect_bauble",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:magic_protect_bauble",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:projectile_protect_bauble",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeBlue,minecraft:dye:4$(br2)$(li)minecraft:shield$(br2)$(li)minecraft:shield$(br2)$(li)minecraft:shield$(br2)$(li)minecraft:shield"
+    }
+  ]
+}

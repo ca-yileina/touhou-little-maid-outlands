@@ -1,0 +1,13 @@
+{
+  "sortnum": 14,
+  "name": "神龛",
+  "icon": "touhou_little_maid:shrine",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:shrine",
+      "text": "神龛能复活胶片中的女仆。先放入胶片，再空手右击；生存模式会消耗生命值。"
+    }
+  ]
+}

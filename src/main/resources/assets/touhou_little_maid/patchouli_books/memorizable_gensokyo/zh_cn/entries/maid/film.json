@@ -1,0 +1,19 @@
+{
+  "sortnum": 5,
+  "name": "胶片",
+  "icon": "touhou_little_maid:film",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:film",
+      "text": "女仆会在死后掉落胶片，胶片可在祭坛中合成来复活女仆。$(br2)胶片不会被火焰或熔岩烧毁。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_spawn_egg",
+      "title": "复活女仆",
+      "text": "消耗：0.5 Power$(br2)$(li)touhou_little_maid:film$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+    }
+  ]
+}

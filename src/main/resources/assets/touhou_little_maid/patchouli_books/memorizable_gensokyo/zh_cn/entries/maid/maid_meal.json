@@ -1,0 +1,16 @@
+{
+  "sortnum": 4,
+  "name": "女仆用餐",
+  "icon": "minecraft:bread",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "女仆可以在工作或受伤时进食，提升好感或恢复生命。工作时她从背包取食物，疗伤时还会查看双手中的食物。"
+    },
+    {
+      "type": "text",
+      "text": "启用 Home 模式的女仆会在空闲日程寻找装有食物的野餐篮或零食柜进食。"
+    }
+  ]
+}

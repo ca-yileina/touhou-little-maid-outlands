@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "minecraft:chest"
+    },
+    {
+      "item": "minecraft:wool",
+      "data": 4
+    },
+    {
+      "item": "minecraft:planks",
+      "data": 0
+    }
+  ],
+  "result": {
+    "item": "touhou_little_maid:picnic_basket",
+    "count": 1
+  }
+}

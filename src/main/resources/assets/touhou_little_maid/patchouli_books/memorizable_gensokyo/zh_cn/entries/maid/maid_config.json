@@ -1,0 +1,12 @@
+{
+  "sortnum": 5,
+  "name": "女仆配置",
+  "icon": "minecraft:writable_book",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "女仆界面内的配置只影响当前女仆，可调整背包与背部物品显示、拾取、声音、聊天气泡、开门、开栅栏门及爬梯。全局设置可翻页浏览。"
+    }
+  ]
+}

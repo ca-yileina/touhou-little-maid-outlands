@@ -1,0 +1,27 @@
+{
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "switch_task"
+      }
+    }
+  },
+  "display": {
+    "background": "touhou_little_maid:textures/gui/advancements/backgrounds/maid.png",
+    "title": {
+      "translate": "advancements.touhou_little_maid.maid_base.switch_task.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.maid_base.switch_task.description"
+    },
+    "icon": {
+      "item": "minecraft:feather"
+    }
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "sortnum": 10,
+  "name": "仆人铃",
+  "icon": "touhou_little_maid:servant_bell",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:servant_bell",
+      "text": "手持仆从铃右击，可召回 32 格范围内、已加载且归你所有的女仆。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:servant_bell",
+      "title": "祭坛配方",
+      "text": "消耗：0.2 Power$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:nuggetGold,minecraft:gold_nugget$(br2)$(li)ore:nuggetGold,minecraft:gold_nugget$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick"
+    }
+  ]
+}

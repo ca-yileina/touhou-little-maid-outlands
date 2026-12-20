@@ -1,0 +1,12 @@
+{
+  "sortnum": 5,
+  "name": "Maid Config",
+  "icon": "minecraft:writable_book",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "The individual settings apply to the current maid. They cover backpack and back-item display, pickup, sounds, chat bubbles, doors, gates and ladders. The global settings menu has multiple pages."
+    }
+  ]
+}

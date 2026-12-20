@@ -1,0 +1,191 @@
+# AI 交接说明 · 当前 r33（2026-12-20）
+
+> 这是当前唯一权威的接手入口。
+>
+> build 265 后按日期和修订号迭代，详见 `PROJECT-FACTS.json` 的 `validation.release_history` 和 `工程/CHANGELOG.md`。
+>
+> `00-先看我.md` / `01-现状与未完成事项.md` / `02-AI接手指南.md` / `03-当前主要问题清单.md` 主体写于 build 253/264，仍保留长期背景和已证伪清单，但其中的版本号、测试数字、待办状态以本文和 `PROJECT-FACTS.json`（含 `release_history`）、`工程/CHANGELOG.md` 为准。
+
+## 0. 当前交付（r34）速查
+
+- **r34（当前）· 撤销 r33 原版纹理覆盖（纠错）**：彻查**完整上游源码**（`参考-上游26.1.2/`，解自 26.1.2 sources jar）后确认——**上游 26.1.2 不替换原版 `experience_orb/experience_bottle/totem` 纹理**（snapshot jar 内 `assets/minecraft` png=0、无 `ReplaceXP*` 配置/代码、无 items 模型覆盖、无 orb 渲染 mixin）。那个好看的红球是 TLM 自有 **P 点实体 `EntityPowerPoint`**，我们 `RenderPowerPoint` 已**逐参数对齐上游**、`entity/power_point.png` **与上游逐字节相同**。r33 把原版绿经验球染红属**非上游行为**，r34 已删除该覆盖与 `verify_vanilla_texture_override.py`，恢复原版=上游。jar 回退到 **`fa09589bb14c…`（与 r32 逐字节一致）**，class major 69；JUnit **162/162**；verify_all **179/7/2**（较 r33 少 1=撤纹理门禁；7 项缺 PIL/numpy）。
+  - 上一版遗留的门禁断裂（删精简参考树致 7 个上游锚定门禁红）仍由软链垫片修复：`upstream-26.1.2-reference→参考-上游26.1.2`、`…/src/main/java/com→com`。
+  - **未启动客户端**：P 点红球观感需真机确认。
+- 历史 r10–r33 见 `PROJECT-FACTS.json` `release_history` 与 `工程/CHANGELOG.md`（r33 已标〔勿用·被 r34 撤销〕）。
+- 历史 r10–r32 见 `PROJECT-FACTS.json` `release_history` 与 `工程/CHANGELOG.md`。
+- **旧（r26）· 苦力怕对齐上游**：攻击女仆 `isCombatTask→endBlastDodge` 不后撤、正面死磕（对齐上游 `IAttackTask.enablePanic=false`，把爆炸锁在女仆处而非基地）；引信后撤仅非攻击女仆；保留 `CreeperAvoidMaidGoal`（上游有）。
+- **r25 · 苦力怕补刀接回**：r24 让女仆一见引信只会撤退、摘掉了 `canFinish`，结果半血苦力怕也跑掉→难打死且跑去炸基地地形。r25 恢复 `MaidCreeperFuse.canFinish` 并在 `MaidBrainAi` 引爆分支先判「能一刀带走就 `setAttackTarget` 砍死（不挂起），否则才撤」，加 `blastFuseSeenTick` 引信计时。叠加 r20「苦力怕躲女仆」→ 既清得掉又不易死、少炸地形。主 jar `2acadcc9dacb8bd34c71eed7bd1571b1d4ec1f25bad02494a68f8ab9efb6f0fa`，JUnit 150/150，verify_all 本机 173/7/2。
+
+- 攻击女仆在苦力怕引信点燃时中止追击和蓄力，冲刺撤离并等待威胁解除。恢复挥臂计时，分开混合主副手的举物动作。（注：此为 r24 行为，r25 已在保留撤离的同时接回补刀）
+- JDK 25 离线构建成功，JUnit 150/150。全量检查 180 项通过、0 项失败、2 项跳过。隔离客户端 49 项自检全部通过，新增 5 项在 r23 通过 1 项，r24 通过 5 项。
+- 固定爆心的普通和高压测试均满血存活且没有传送。原生 BEDROCK 路径测了两个第三方模型，详见安装包验证目录的战斗与动画对照.md。未验证狭窄死角、多只同时引爆、第三方 GECKO 包或正式联机环境。
+- 主 jar SHA-256 为 `74e7eefad9b61f14805978c149c3d70e3579c37c19a9c031cdec680e1e83653c`，class major 69。
+
+- **r23** 修复清路后旧路径恢复、换目标沿用旧路线和斜行漏查岩浆块，优化跟随传送落点、卡住判断及重复寻路。
+- JDK 25 离线构建成功，JUnit 150/150。全量检查 180 项通过、0 项失败、2 项跳过。隔离客户端 44 项 AI 自检，r22 通过 39 项，r23 全部通过。
+- 同一地面路线失败后每 5 tick 可重试一次，连续请求最多多等 4 tick，换目标或移动到另一格立即重试。水面传送需要头部可呼吸。实测记录见安装包验证目录的寻路对照.md。未测试正式 HMCL、多人联机和大量女仆并发。
+- 主 jar SHA-256 为 `59bb6697e649e891cdaaeb822970bab153dff990e7eb8f4642a153a343c280bb`，class major 69。
+
+- **r22** 对照上游 BEDROCK 渲染，修复隐藏实体仍显示、附加骨骼角度和无条件摇头，改用渲染帧姿态。补强直走风险检查、近战射程边界和连续挥击。
+- JDK 25 离线构建成功，JUnit 148/148。全量检查 180 项通过、0 项失败、2 项跳过。隔离硬件客户端 AI 自检 38/38，两个第三方 BEDROCK 包共 22 个模型完成三组展台截图。
+- 直接编译上游读取器与几何类，使用轻量游戏接口适配器。两种姿态共 158,424 个第三方顶点，UV 差 0，坐标最大分量差 3.49e-6 格。详见工程 tools/bedrock_diff/r22.md 和安装包验证目录。Elaina 坐姿长裙可见腿部，原因待核对。尚未验证正式 HMCL 实例、上游同镜头画面或第三方 GECKO 包。
+- 主 jar SHA-256 为 `e66c2a1aac3e4aa43be605ead85b2f8c016e42adbf42048bce19fb1baa1ca3fa`，class major 69。
+
+- **r21** 补全猪和兔子的诱饵，修复豹猫在换人跟随和小幅转身时误受惊的问题。
+
+- **r20**：恢复上游「苦力怕躲女仆」`CreeperAvoidMaidGoal`（EntityAIAvoidEntity<EntityMaid>,6/1.0/1.2）+ `MaidWorldEvents` 注册。诊断确认女仆大脑无 tick 延迟（近战 5 tick<上游 20 tick），上游几乎不炸靠的是苦力怕主动避让——r17 删了它才导致攻击女仆常同归于尽。女仆 8 格恐慌与 `MaidCreeperFuse`（仅非攻击女仆）保留。
+
+- **r19 改动**（详见 `工程/CHANGELOG.md` r19，门禁 `tools/verify_r19_fixes.py` 33 项）：
+  - **GECKO 转头**（`client/MaidGeoBatch.java`、`client/GeoRenderMaid.java`）：对齐上游 `GeckoMaidEntity.codeAnimation`，绘制时把 `headPitch`/`netHeadYaw`（取负：`-xRot` / `-相对头偏航`）临时叠加到 HEAD locator 骨骼（`Head`/`Head<数字>`）的 rotationX/Y，转完立即还原。此前 27 个内置 GECKO 模型待机/行走头全程朝前。
+  - **GECKO Molang 头部变量轴/符号**（`client/MaidGeoModel.updateMolangContext`）：`query.head_x_rotation`/`query.head_y_rotation` 对轴，四变量取负对齐上游 `QueryBinding`/`YSMBinding`/`AnimatableEntity`（旧实现 `+pitch/+yaw` 且轴互换 → 头发/裙摆随视线动画反相）。
+  - **`ysm.input_vertical/horizontal` 改位移投影**（同上）：`posX-prevPosX/posZ-prevPosZ` 对插值头部偏航投影（旧读 `moveForward/moveStrafing` 客户端恒 0）。
+  - **无几何 BEDROCK/legacy 皮肤回退**（`client/MaidModelCatalog.java`）：按模型类型回退，BEDROCK 用首个内置 BEDROCK 几何（`defaultBedrockGeo`），不再统一回退 GECKO winefox 几何导致错位。
+  - **GECKO GUI 预览适配**（`client/MaidPreview.java`、`client/MaidModelBounds.java`、`MaidGeoBatch`）：提交顶点时按 modelId 记录最高点/水平半径，`PreviewSizing.fit` 不再按 `(0,0)` 处理；高个模型预览不再裁头。
+  - **表情气泡脱离模型缩放**（`client/GeoRenderMaid.java`）：两条路径都先弹矩阵再画，世界锚点 `y + s * anchor`；`tools/render/Probe.java` 期望同步（4.1125 / 3.4625）。
+  - **坏几何兜底缓存**（`client/MaidGeoModel.java`）：`cachedFallback` 写入 `MODEL_CACHE`，`builtinGeoModel` 缓存 `nullModelFallback`，不再每帧重读盘解析。
+  - **零缩放塌缩骨骼整棵子树跳过**（`MaidGeoBatch.collapsed`/`visitBone`）：动画 scale=0 隐藏的装饰件不再把气泡锚点顶高（如 `winefox_magical` 的 `witchcap3`）。
+  - **AI 修复 11 条**：家模式回家改 `withinHome` 3D 同判据（`HomeGoal.outside`）；偷吃 `ApproachMemory<BlockPos>` 防不可达死锁；在家餐贴脸（`d<=REACH_SQ`）跳过 `canReach`；直走零进展自停改滚动窗口（每 30 tick 有进展就重置锚点）；偷吃/HomeMeal/OnHomeMeal 移除重复 `addMaidExperience(1)`（`applyJoy` 内部已加）；投射物被动举盾只对 `"attack"` 任务生效；`MaidTemptGoal.startExecuting` 记录起始 pitch/yaw；`HazardGoal.stop` 清路径 + 停直走；着火找水过滤 `withinHome + canReach`；引爆规避兜底距离 `max(6, clearRadius - current + 0.5)`；主人换乘载具先下旧车（`MaidVehicleFollow`）。
+  - 测试：`MaidGeoBatchTest` +2（共 145/26 类）；门禁新增 `verify_r19_fixes`（33），更新 `verify_blast_dodge_r16`（45）、`verify_render_anchor`（22）、`verify_render_dispatch`（stub）与 `Probe.java`。
+- **r18 改动**（详见 `工程/CHANGELOG.md` r18）：捡箭 SRG 反射（`inGround`/`field_70254_i`、`getArrowStack`/`func_184550_j`）；交互语音按 `soundFreq` 概率抑制（`MaidSoundCatalog.passesFrequency` + `MaidSoundPlayer`，环境音不重复抑制、`playPreview` 不过滤，节流按 `(女仆, 事件键)`）；`AutoShot` 反射补 SRG 名；测试 `SoundFreqTest`（3）、门禁 `verify_r18_fixes`（18）。
+- **r17 已并入的三项上游对齐**（详见 `工程/CHANGELOG.md` r17）：
+  - 寻路层家园边界同判据：`MaidWalkNodeProcessor.java:126` 家园屏蔽 `>` → `>=`，与 r15 `withinHome` 严格 `<` 及上游 `MaidNodeEvaluator:91` 同判据；`verify_home_scope.py` 加 `[A2]` 组 16→18。
+  - 寻路层补查脚下(x,y-1,z)危险方块：`MaidWalkNodeProcessor.java:160` 附近；女仆站岩浆块/仙人掌顶不再主动踩上去（镜像上游 y-1 DAMAGING 传播）。运行时 `MaidPerception.checkHazard` / `MaidMovement.escapeHazard` 已补 down()，仅此前寻路层遗漏。
+  - 弹幕 `DANMAKU_SCAN_RADIUS` 16 → 64（对齐上游 `MaidConfig.DANMAKU_RANGE`=64）+ multishot 自机狙档 `inaccuracy *= 5` 还原满散布；`verify_r17_audit_fixes.py`（7 项）固化。
+- **r17 苦力怕战斗修正（重点）**： 引爆规避 +  原本对**所有**女仆硬挂起+剔除点燃目标 → 近战攻击女仆根本打不死苦力怕、还抛下岗位逃命（推翻 r7 攻击不恐慌设计，用户反馈「战斗越改越烂」）。修正： 引爆规避加 ， 删 isUntouchable 剔除；引爆规避**只对非攻击女仆自保**，攻击女仆正面作战。 同步契约 43→45。
+- **有意不做**：garage_kit 拾取成就 —— `verify_achievement_hooks.py` 契约明确 `PICKUP_GARAGE_KIT` 属"占位方块玩家拿不到"的有意未埋点集合（同 `ALL_NETHERITE_EQUIPMENT / CHANGE_MAID_SOUND / TAMED_MAID_FROM_STRUCTURE / REBORN_MAID`），子代理审计曾误报为 bug，撤回。
+- **r17 改动**，详见 `工程/CHANGELOG.md` 的 r17 条目：
+  - **移除「苦力怕躲女仆」**：删除 `entity/ai/CreeperAvoidMaidGoal.java`、`event/MaidWorldEvents.java` 及主类注册。那是原版苦力怕躲猫/豹猫的逻辑（`EntityCreeper` 构造器 `EntityAIAvoidEntity<EntityOcelot>(6.0F, 1.0D, 1.2D)`）被移植到女仆身上；用户确认不要。**苦力怕回到原版：只躲猫/豹猫**。女仆自己的苦力怕应对保留（8 格恐慌逃跑 + r16 引信规避 `MaidCreeperFuse`）。
+  - **动物跟随拿着诱饵的女仆**（新 `entity/ai/MaidTemptGoal.java`、`event/MaidAnimalEvents.java`、纯判定 `ai/TemptFollow.java`，`TemptFollowTest` 3 用例）：对齐上游 `EntityJoinWorldEvent.onAnimalJoinWorld`。1.12.2 在服务端实体加入世界时找动物已有的 `EntityAITempt`，反射读速度/诱饵物品/受惊标记（MCP 与 SRG 名都试），同优先级补挂 `MaidTemptGoal`；原版 `EntityAITempt` 保留（玩家引诱不变）。
+  - **自愈进食门控对齐上游**：`MaidGoals.HealGoal.canUse` 补 `if (!maid.taskEnableEating()) return false;`（上游 `MaidHealSelfTask` 同款），避免禁用进食的任务借 `HealGoal.start()` 直接吃背包食物。
+- **未闭环**：正式 HMCL 环境仍需确认。P0「部分 GECKO 模型只显示一部分」已闭合两条静态可证路径（r15 换肤竞态、r16 作者纯色面），仍无真机案例；若真机仍有缺件，需要具体模型名 + 截图。
+
+## 1. 当前交付物与工作区
+
+> 当前交付为 TLM-2.0.0-outlands-2026-12-19-r24，使用 r23 作最近回退点。源码编辑入口沿用 r7 目录。
+
+工作区根：`${WORKSPACE}`
+
+| 路径 | 内容 |
+|---|---|
+| `02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/` | 当前完整源码 + `参考-上游26.1.2/`（上游权威参照）+ 交接文档 |
+| `02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/工程/` | 真正参与 Gradle 构建的工程目录（无 git 仓库，改前备份） |
+| `02-源码包/TLM-2.0.0-outlands-2026-12-19-r24-src.zip` | 当前源码快照（只含 `工程/` + `r24说明.txt`）；SHA-256 见同名 `.zip.sha256` |
+| `03-安装包/TLM-2.0.0-outlands-2026-12-19-r24/` | **当前可安装交付包**（`mods/` + `LICENSE.md` + `安装说明.txt` + `验证/r24-*.log` + `SHA256SUMS.txt`） |
+| `03-安装包/TLM-2.0.0-outlands-2026-12-19-r24/mods/touhou_little_maid-2.0.0-outlands.jar` | **当前主模组 jar**；SHA-256 `74e7eefad9b61f14805978c149c3d70e3579c37c19a9c031cdec680e1e83653c` |
+| r23、r22、r21、r20、r19、r18、`…-r17/`、`…-r16/`、`…-r15/` | 回退包（r18 jar `99aa3cbb…`、r17 `8e8ebbda…`、r16 `d7d1aeef…`、r15 `c8ed9308…`），各对应同名 `-src.zip`；更早 r7–r14 包已清理 |
+| `03-安装包/…/mods/SauriaLib-3.2.0-outlands-test.jar` | 必需前置（modid `geckolib3`），缺它主模组不加载 |
+| `TLM-check.edDUUK/pinned-libs/` | 离线构建的本地 Maven 仓库，**不要删**；离线 init 脚本依赖它 |
+| `01-交接包/TLM-2.0.0-outlands-2026-12-15-r7-handoff/`（或同名 `.zip`） | 本文档及验证/事实副本，便于单独交给下一个 AI |
+
+已清理的冗余：旧 build 253 / 255 / 264 交付包与源码接手包、旧 `jdk25.tar.gz`（JDK 已解压在 `${JDK25_HOME}`，无需保留压缩包）；2026-12-19 整理又删了 r7–r14 安装包、r10–r14 源码快照，并清掉 `工程/build`、`.gradle`、`__pycache__`（工作区 944 MB → 293 MB；源码树当时重新与 `…-r16-src.zip` 逐文件一致）。不要重新引入大体积旧包。
+
+## 2. 环境与构建
+
+- JDK 25（Java 25.0.5.1+2）：`${JDK25_HOME}`（不在默认 `PATH` 上；`javap` / `javac` 也是这里的）
+- Gradle 9.9.2：`${GRADLE_BIN}`
+- 离线 init 脚本：`02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/工程/tools/offline-gradle-init.gradle`（本地仓库 `pinned-libs` + `~/.gradle/caches/unimined/maven`，含 `metadataSources { artifact() }`，否则离线解析 cleanmix/mixinextras 会失败）
+- 构建命令（在 `工程/` 下）：
+
+```bash
+export JAVA_HOME=${JDK25_HOME}
+export PATH=$JAVA_HOME/bin:$PATH      # 两条分开写；写在同一条 export 里 $JAVA_HOME 还是旧值
+${GRADLE_BIN} \
+  --offline --no-daemon --rerun-tasks \
+  --init-script tools/offline-gradle-init.gradle jar test
+```
+
+产物：`工程/build/libs/touhou_little_maid-2.0.0-outlands.jar`（class major 69）。
+
+> 若 Gradle 报 `No cached version ... for offline mode`，先确认 init 脚本的 `metadataSources { artifact() }` 生效；若报 LWJGL 元数据冲突，检查 `~/.gradle/caches/modules-2/metadata-*/descriptors/org.lwjgl` 是否被旧缓存污染（历史上移走该目录后恢复）。不要删除 `TLM-check.edDUUK/pinned-libs`。
+
+## 3. 当前验证状态（r24）
+
+JDK 25 离线构建成功，JUnit 150/150。全量检查 180 项通过、0 项失败、2 项跳过。隔离客户端 49 项自检全部通过，新增 5 项在 r23 通过 1 项，r24 通过 5 项。安装包的验证目录包含构建、JUnit、全量检查和新旧对照日志。跳过的两项分别缺少 v72 历史基线和 v95 运行日志。
+
+本次用 Python 3.14.4 的独立环境补齐贴图检查依赖，未修改系统 Python。先按第 2 节配置 JDK，再在工程目录运行以下命令。
+
+```bash
+python3 -m venv /tmp/tlm-check-env
+/tmp/tlm-check-env/bin/python -m pip install Pillow==13.0.0 numpy==2.5.5
+export PATH=/tmp/tlm-check-env/bin:$PATH
+python3 tools/verify_all.py
+```
+
+## 4. build 265 已完成的改动（详见 `工程/CHANGELOG.md`）
+
+1. **女仆 AI 对齐上游**：水中行为（`MaidWater` 正交层、`WATER_SWIMMING`）；按上游重做苦力怕处理（8 格威胁记忆、家园半径逃跑、同乘载具规则；其中「苦力怕躲女仆」`CreeperAvoidMaidGoal` 已在 r17 按用户要求移除）；REST/Joy 分层；进食黑名单与任务 `enableEating`；雪球主/副手；引雷三叉戟 6 格内不掷、远程射程 48/64/64/48；家模式岗位中心与越界清理；`isRideable` 载具门控。
+2. **Patchouli 手册联动**：主界面第 0 位「任务手册」按钮；`OpenPatchouliBookEvent` + 零硬依赖反射打开默认手册；缺 Patchouli 提示页与首次登录聊天提示；创造栏/配方修复（`memorizable_gensokyo` Forge 1.12.2 格式）；78 页 `altar_recipe` → `spotlight`、2 页内联 `multiblock` → `text`。
+3. **装备背包渲染**：
+   - 原生 BEDROCK 无定位骨骼分支：恢复上游 `translate(0, -0.5, 0.25)`（旧误写 `+0.45` 把三档背包推到脚底/地下）。
+   - GECKO 分支：改用 `BackpackLocator` 骨骼链矩阵挂载，不忽略定位骨骼。
+   - **最新一轮（真机截图反馈）**：上一版 GECKO 背包纵向换算误写为 `translate(0, -1, 0.25)`，比上游低 8px（0.5 格，世界约 0.325 格）。已按上游 `translate(0, 1, 0.25) + rotate Z 180°` 作用于 `simplebedrockmodel` y-down 网格（`y_v = 24px - y_json`）换算为本地 y-up 网格的 `translate(0, -0.5, 0.25)`；`BackpackLocator` 骨骼链/无 locator 行为/BEDROCK 路径不变。winefox 大包落点由 13..28.4px 修正为 21..36.4px。
+4. **运行时 bug 修复（2026-12-17/18）**：创造模式放扫帚不再消耗物品（`placeBroom` 创造门控）；P 点 HUD 登录时补初始同步（重进显示 0 已修，`MaidPower.syncToClient` 提前同步）；岩浆退避修复（`HazardGoal.stop` 取 max，不覆盖 tick 的 40tick 判定）。以上均有专项门禁覆盖（见第 3 节）。
+
+## 4.5 r9–r14 增量改动（女仆 AI 主线，逐版日志见 `PROJECT-FACTS.json` → `release_history`）
+
+1. **r10 · 本地 Brain 等价层**：`ai/MaidBrainEngine` 活动状态机 v49，把上游 26.1 Brain「按日程切 Activity + 恐慌抢占」本地化；此前 `BrainWiring26` 的 41 条行为/12 记忆/4 传感器无人执行、真正行为写死在 `MaidBrainAi` if/else，现交由 `entity/ai/MaidGoalScheduler` 执行。待机注视按权重随机选主人/其它女仆/狼/猫/鹦鹉或发呆（`IdleLookChoicesTest`），闭环 `04` 清单 §3.2。
+2. **r11 · 接近记忆**：`ai/ApproachMemory` 按实际追踪帧数判断接近进展，目标键用不可变坐标/UUID、不持有世界/实体引用；覆盖九类工作任务与拾取。
+3. **r12 · 多女仆目标预约**：`ai/TargetClaims` 单世界服务端主线程，每只女仆只预约一个目标、续期按时间排序。
+4. **r13 · 战斗记忆**：`ai/CombatMemory` 战斗事件按来源实体年龄计时、追击预算只在执行战斗帧内推进；威胁切换、追击退出、骑乘战斗、射线友军检查。
+5. **r14 · 挡线换敌 + 骑乘动作 + 纹理状态恢复**：`ai/ShotMemory` 首次被友军挡线后才定期复查、据此换敌；`entity/RidePose` 只选资源中存在的骑乘动作、无则回落基础动作；`client/MaidRenderState` 进出装备层保存/恢复 texture2D/blend/alpha/offset 并归一化 quad 绕序。
+
+**证据层级**：以上均为编译 / JUnit / 静态契约 / 行为仿真门禁证据，**全部未启动客户端**。
+
+## 4.6 r15–r19 增量改动
+
+1. **r15 · 近战触及 / 家园边界 / 换肤竞态**：`MaidCombatLogic.MELEE_REACH` 3.0 → 2.0（上游 `InitAttribute.java:77` 女仆 `ENTITY_INTERACTION_RANGE`=2），近战判定与 `MaidPerception.withinHome` 改严格 `<`；`SkinTextureBinder.invalidate()` 延迟删除前过滤已重绑的同名纹理（闭合「后台失效 + 渲染线程同名重绑」竞态，是模型灰白/缺件的一条可复现路径）。
+2. **r16 · 女仆引爆规避**（`entity/ai/MaidCreeperFuse.java` + `ai/BlastSense.java`，接线在 `MaidBrainAi.updateTask` 2.55 层）：1.12.2 的 `EntityAICreeperSwell` 只看苦力怕自己的目标（通常是玩家）是否贴近 3 格，女仆贴脸挥剑会被一起炸死（实机日志两次「女仆被爬行者炸死了」）；上游 26.1 只做了「苦力怕躲女仆」。现在引信点燃（`getCreeperState()==1`）且女仆在杀伤圈内（普通 6 格 / 高压 12 格，留 1 格余量）时挂起调度器、放下举盾/拉弓、离开坐姿，背离冲量 + 1.3 倍速撤离到圈外；引信结束或出圈即恢复。
+   - **能秒杀就不跑**：近战任务、工作时段、够得着、看得见、冷却就绪、一刀致死、引信剩余 ≥ 4 tick 时把目标切到这只苦力怕交给正常战斗结算。
+   - **索敌**不再锁定引信点燃中的苦力怕（`MaidCombatLogic.scanVisible`）。
+   - **撤离不受家模式围栏约束**：`MaidMovement.moveTo` 在家模式下拒绝一切指向家园外的目标（含直走兜底），守家女仆会被拦在杀伤圈里；新入口 `moveToEscape` 只跳过围栏，与 `moveTo` 共用 `moveToUnchecked`（先寻路、失败才直走、零进展自停）。撤离期间跳过目标仲裁与 `enforceHomeBoundary`；结束后 HOME 目标领回岗位。
+3. **r16 · 护主加权**（`ai/TargetScore.java`）：此刻正把主人 / 同主人女仆当攻击目标的怪在 `scanVisible` 评分里 −9，敌对加权 −4 不变。
+4. **r16 · 工作任务对齐上游**（`tools/verify_task_parity_r16.py` 逐条附上游证据）：去掉误加的 `mobGriefing` 整体门控（上游零引用；改为逐格 `Block.canEntityDestroy` + `LivingDestroyBlockEvent`，新 `entity/task/MaidBlockAccess.java`）；扫雪没铲子也清雪（上游 `TaskSnow.harvest`）；收割 / 播种 / 清雪后挥主手；割草补 `Blocks.DEADBUSH`；无弹药魔法箭 `pickupStatus = DISALLOWED`（原为无限刷箭）；弹幕大扇 16 → 32 发。
+5. **r16 · GECKO 纯色面渲染修复**（`client/MaidGeoBatch.java`、`client/GeoCompat.java`）：同一个 `uv_size:[0,0]` 写法在上游两条渲染链里语义相反 —— BEDROCK（simplebedrockmodel `BedrockCubePerFace.fillUV`）设 `emptyFacesMask` 跳过；GECKO（vendored geckolib3 `GeoMesh.Builder.addCube`）只要 `FaceUv` 非 null 就照画。r15 的 `MaidGeoBatch.emit` 把所有「四角同 UV」的面当缺面占位丢掉：内置 `assets/geckolib/geo` 有 1985 个作者纯色面，444 个落在不透明像素上（`winefox_tactics` 424，`winefox` / `winefox_blue` / `winefox_matured` / `winefox_nine_tailed` 各 2–4 个，是弓的背面等）。现在 `isFillFace` 只隐藏「uv 与 uv_size 都在原点」的占位；`GeoCompat.settleFlatFaces` 把 GECKO 模型的作者零尺寸面采样点挪到像素中心、把 BEDROCK 来源的改写成占位（与原生引擎一致）。新规则对 GECKO 模型只会多画面、不会少画面。**`04` 清单 §5 第 2 条的 `uv_size=0`「已证伪」只对 BEDROCK 成立。**
+
+6. **r17 · 移除苦力怕躲女仆 + 动物跟随拿食物的女仆 + 自愈进食门控**：删 `CreeperAvoidMaidGoal` / `MaidWorldEvents` 及注册（原版猫对苦力怕的逻辑不再移植到女仆；苦力怕只躲猫/豹猫；女仆的恐慌逃离与 `MaidCreeperFuse` 保留）。新 `entity/ai/MaidTemptGoal.java` + `event/MaidAnimalEvents.java` + `ai/TemptFollow.java`：动物跟随拿着诱饵的女仆（对齐上游 `EntityJoinWorldEvent.onAnimalJoinWorld`）。`MaidGoals.HealGoal.canUse` 补 `taskEnableEating()` 门控（上游 `MaidHealSelfTask` 同款）。
+
+7. **r18 · 捡箭反射修复 + 语音频率抑制**：`MaidItemPickup` 的 `inGround` / `getArrowStack` 反射补 SRG 名（`field_70254_i` / `func_184550_j`）；`MaidSoundCatalog.passesFrequency` + `MaidSoundPlayer.play` 对非环境音按 `soundFreq` 概率抑制（0% 静音），节流改为按 `(女仆, 事件键)` 计时；`AutoShot` 页签反射补 SRG 名。
+
+8. **r19 · 渲染管线对齐 + AI 审阅修复**：GECKO 模型按上游 `GeckoMaidEntity.codeAnimation` 给 HEAD locator 骨骼叠加 `-xRot`/`-相对头偏航`（此前头全程固定朝前）；`updateMolangContext` 的 `query.head_x/y_rotation` 对轴、四头部变量取负对齐上游，`ysm.input_*` 改位移投影（旧读恒 0 的 `moveForward/moveStrafing`）；无几何 BEDROCK 皮肤按类型回退 `defaultBedrockGeo`（不再错用 GECKO winefox 几何）；GECKO GUI 预览用顶点记录的真实包围盒参与 `PreviewSizing.fit`；表情气泡脱离模型缩放矩阵（世界锚点 `y + s*anchor`）；坏几何兜底写入 `MODEL_CACHE`；零缩放塌缩骨骼整棵子树跳过不计入最高点。AI：家模式 `HomeGoal.outside` 用 `withinHome` 3D；偷吃 `ApproachMemory<BlockPos>` 防不可达死锁；在家餐贴脸跳过 `canReach`；直走零进展滚动窗口；去重三处经验；被动举盾仅 `"attack"` 任务；`MaidTemptGoal` 起始记录 pitch/yaw；`HazardGoal.stop` 清路径；着火找水判 `withinHome+canReach`；引爆兜底距离 `max(6, clearRadius - current + 0.5)`；换乘载具先下旧车。
+
+**证据层级**：以上均为编译 / JUnit / 静态契约 / 行为仿真门禁证据，**全部未启动客户端**。
+
+## 4.7 r21 动物跟随
+
+- 补全猪和兔子的诱饵，修复豹猫在换人跟随和小幅转身时误受惊的问题。保留玩家引诱和 r20 的苦力怕避让。
+- 上游 26.1.2 的 `onAnimalJoinWorld` 读取首个 `TemptGoal`。本机 1.12.2 字节码显示 `EntityPig` 用两条 `EntityAITempt` 分别登记钓竿和食物，`EntityRabbit` 用三条分别登记胡萝卜、金胡萝卜和蒲公英。`MaidAnimalEvents` 遍历全部规则，仅合并优先级、速度与受惊标记相同的诱饵。合并后只需一次目标搜索。
+- `MaidTemptGoal` 换目标时重新记录位置和朝向。保留本地 1.12.2 的转向受惊规则，偏航按最短角差判断，179° 到 −179° 只转了 2°。同一目标突然移动仍会触发受惊。
+- `tools/verify_animal_follow.py` 用游戏接口替身运行真实事件与目标代码。12 项中 r20 失败 5 项，r21 全部通过。新增 `TemptFollowTest` 角度边界用例。
+- JDK 25 离线构建成功，JUnit 146/146。全量检查 180 项通过、0 项失败、2 项跳过。未启动客户端。主 jar SHA-256 `768ac790ea6a4236c6bb42bb3c2f6575ccd0bf953e4fb705ba236ed316785f1e`。
+
+## 5. 仍未解决 / 接手后下一步
+
+1. **P0：部分 GECKO 模型只显示一部分（build 254 遗留）** — 已闭合两条静态可证的路径（r15 换肤延迟删除竞态、r16 作者纯色面被丢弃），但都没有真机复现对照。下一步是向用户拿具体案例：截图、模型 id / 资源包名、`latest.log` 中 `[TLM/dispatch]` / `[TLM/gecko]` / `[TLM/native]` / `[TLM/uv]` 行与 GPU 驱动信息；拿到之前不要再凭猜测改渲染代码（v88/v94/v203 的盲改都把问题弄得更糟，见第 6 节）。
+2. **真机确认（全部待做）**：build 265 的背包位置、水中手感、苦力怕避让/恐慌、作息/进食/雪球/战斗/家模式、手册按钮与 Patchouli 书页显示；r10–r14 的 Brain 活动切换、待机注视、接近记忆、目标预约、战斗时限、挡线换敌、骑乘姿态、纹理状态恢复；r15 的近战触及 −1 格、家园边界一格差；r16 的引爆规避（时机、`/summon creeper ~ ~ ~ {ignited:1b}`、把女仆改名 `AI-` 开头可看 `[TLM/ai] state=DODGE`）、护主优先级、关 `doMobGriefing` 后农活 / 扫雪照常、winefox 系列补回的纯色面观感；r17 的动物跟随拿诱饵的女仆（牛/羊/鸡/兔等）、r20 恢复苦力怕避让后的战斗手感；r18 的落地箭拾取、语音频率 0% 静音 / 50% 概率出声；r19 的 GECKO 模型转头/头发裙摆动画、无几何皮肤外观、GECKO 预览不裁头、聊天气泡缩放与高度、以及 AI 各条（家模式竖直回家、偷吃/在家餐、远程举盾、受惊动物起始不吓跑、换乘载具等）。不要在报告中写成已通过。
+3. **已知有意保留的本地差异**（详见 `03-当前主要问题清单.md` 顶部列表）：小号非硬传送、远程无箭矢回落、妖精视线/40tick 放弃、扫帚手感参数、信标简化、近战不强制 ATTACK_DAMAGE、剪毛自动吸取、椅子判定等，不要当成 bug 盲改。
+4. 改动流程：先确认编辑树 = 最新 `…-rN-src.zip`（`diff -rq`，排除 `工程/build` 与 `工程/.gradle`）→ 跑 `python3 tools/verify_all.py` 记录基线 → 改代码并补专项门禁 → 构建 / JUnit / 全量门禁 → 更新 `CHANGELOG.md` / `PROJECT-FACTS.json` / 本文（三份同步）/ `04-上游对比与完善清单.md` / `提示词-给下一位AI.md` / `00-工作区导览.md` / 包内 `SHA256SUMS.txt` → 重新生成源码 zip。**没有 git 仓库，改前先备份。**
+
+## 6. 常见坑（已踩过）
+
+- 硬约束：JDK 25、class major 69、Outlands/Cleanroom；JDK 8 / `--release 8` 都不可用。
+- r20 已恢复上游苦力怕避让，r17 的移除说明仅作历史记录。
+- GECKO 永不走原生引擎：`RenderMaidNative` 对 GECKO 不支持；分派入口 `GeoRenderMaid`。
+- **上游参照目录有四部分**：`参考-上游26.1.2/src/main/java`（TLM 源码 + vendored `geckolib3`）、`com/`（`simplebedrockmodel` 库源码）、`data/`、`assets/`（明显裁剪）。查「上游怎么做」必须全树 grep：`BedrockCubePerFace.emptyFacesMask` 只在 `com/` 与 `src/main/java/…/simplebedrockmodel/` 下，只搜 TLM 包会得出「上游没有」的错误结论。
+- **`uv_size:[0,0]` 在两条上游渲染链里语义相反**（BEDROCK 跳过、GECKO 照画）。改任何一侧面处理前先分清模型类型，见 `tools/verify_flat_face_r16.py`。
+- 单测类路径上没有 Minecraft 类，也没有 log4j：带 MC 类型字段的 SauriaLib 类（如 `GeoQuad`）在 JUnit 里构造不了，纯逻辑要抽成不依赖它们的方法（`MaidGeoBatch.isFillFace(GeoVertex[])`、`GeoCompat` 的 logger 用延迟 holder）。
+- `LayerMaidEquipment` 的矩阵链来源是 SauriaLib `GeoBone`，与上游 `GeoModelStateExtractor` 的绝对 pivot/镜像语义不同；背包/手持物 y-up 符号必须按本地空间推导，不能直接照抄上游 y-down 数字。
+- 背包网格加载路径不同：本地 `BackpackModels` 用 SauriaLib `GeoModelLoader`（y-up、x 镜像）；上游 `SimpleBedrockEntityModel` 是 vanilla y-down、未镜像，所以上游 `Z180 + translate(0,1,0.25)` 对应本地 `translate(0,-0.5,0.25)` 且不能旋转。
+- `参考-Java8Forge版/` 是更早的本地快照，不是官方 Forge，也不作为基准；已随旧交接包清理，判断标准始终是 `参考-上游26.1.2/`。
+- 玩家可见文本必须 `TextComponentTranslation` + `zh_cn.lang`/`en_us.lang` 双语键；改完跑 `python3 tools/verify_lang_coverage.py`。
+- 哈希不要手抄进文档：写完用脚本对 `03-安装包/*/SHA256SUMS.txt` 逐个核对（r16 文档同步时手抄漏过一位）。
+
+## 7. 关键文件地图
+
+- 渲染分派：`client/GeoRenderMaid.java`、`client/RenderMaidNative.java`、`client/NativeEquipmentLayer.java`
+- 装备/背包：`client/LayerMaidEquipment.java`（GECKO/GEO）、`client/NativeEquipmentLayer.java`（BEDROCK 原生）、`client/MaidGeoBatch.java`、`client/MaidRenderState.java`
+- 模型/目录：`client/MaidGeoModel.java`、`client/GeoCompat.java`、`client/MaidModelCatalog.java`；原生引擎 `client/bedrock/BedrockNativeModel.java`（逐行复刻上游 simplebedrockmodel）
+- 资源：`src/main/resources/assets/geckolib/`（37MB 模型/动画，不可删）、`assets/touhou_little_maid/`
+- AI：`entity/ai/`、`entity/task/`、`playbook/MaidConfigData26.java`；r9–r19 新增/主改：`sound/MaidSoundCatalog.java`、`client/MaidSoundPlayer.java`、`client/AutoShot.java`、`entity/task/MaidItemPickup.java`、`ai/MaidBrainEngine.java`、`ai/ApproachMemory.java`、`ai/TargetClaims.java`、`ai/CombatMemory.java`、`ai/ShotMemory.java`、`ai/BlastSense.java`、`ai/TargetScore.java`、`ai/TemptFollow.java`、`entity/RidePose.java`、`entity/MaidBrainAi.java`、`entity/ai/MaidGoalScheduler.java`、`entity/ai/MaidCreeperFuse.java`、`entity/ai/MaidTemptGoal.java`、`entity/ai/MaidMovement.java`、`entity/ai/MaidCombatLogic.java`、`entity/task/MaidBlockAccess.java`、`event/MaidAnimalEvents.java`
+- 手册：`api/event/client/OpenPatchouliBookEvent.java`、`compat/patchouli/`、`client/gui/PatchouliWarningScreen.java`、`client/event/PlayerLoggedInNotice.java`
+- 门禁：`tools/verify_all.py`、`tools/verify_*`；r16 专项 `verify_blast_dodge_r16.py` / `verify_task_parity_r16.py` / `verify_flat_face_r16.py`；r17 `verify_ai_r17.py` / `verify_r17_audit_fixes.py`；r18 `verify_r18_fixes.py`；r19 `verify_r19_fixes.py`
+- 上游参照：`参考-上游26.1.2/`（版本 26.1.2）；历史变更：`工程/CHANGELOG.md`

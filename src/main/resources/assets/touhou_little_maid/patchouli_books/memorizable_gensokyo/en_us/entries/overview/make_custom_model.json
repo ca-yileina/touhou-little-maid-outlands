@@ -1,0 +1,18 @@
+{
+  "sortnum": 5,
+  "name": "Make Custom Model",
+  "icon": "minecraft:book",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "text",
+      "text": "Making a custom model pack is very simple. All you need is Blockbench, which is a free and open source software that is easy to use. $(br2)The custom model also supports Bedrock Edition animations, as well as a rich set of molang variables."
+    },
+    {
+      "type": "link",
+      "text": "I specially designed a plugin for making model packs with Blockbench, visit the link below to learn how to install the plugin.",
+      "url": "http://page.cfpa.team/TLM-Utils-Plugins/",
+      "link_text": "Open Link"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north,half=lower": {
+      "model": "touhou_little_maid:maid_beacon_down"
+    },
+    "facing=south,half=lower": {
+      "model": "touhou_little_maid:maid_beacon_down"
+    },
+    "facing=west,half=lower": {
+      "model": "touhou_little_maid:maid_beacon_down"
+    },
+    "facing=east,half=lower": {
+      "model": "touhou_little_maid:maid_beacon_down"
+    },
+    "facing=north,half=upper": {
+      "model": "touhou_little_maid:maid_beacon_up"
+    },
+    "facing=south,half=upper": {
+      "model": "touhou_little_maid:maid_beacon_up"
+    },
+    "facing=west,half=upper": {
+      "model": "touhou_little_maid:maid_beacon_up"
+    },
+    "facing=east,half=upper": {
+      "model": "touhou_little_maid:maid_beacon_up"
+    }
+  }
+}

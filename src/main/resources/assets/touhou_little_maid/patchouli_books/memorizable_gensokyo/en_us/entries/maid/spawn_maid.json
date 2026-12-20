@@ -1,0 +1,22 @@
+{
+  "sortnum": 0,
+  "name": "Spawn Maid",
+  "icon": "touhou_little_maid:hakurei_gohei",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "text",
+      "text": "Use the $(l:overview/multiblocks_altar)multiblock altar$() to summon a maid who is already yours."
+    },
+    {
+      "type": "text",
+      "text": "By default a new player also receives a Smart Slab. Use it on the ground to summon a maid. In creative mode you can use a maid spawn egg. $(br2)Right-click your maid with an empty hand to open her menu."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_spawn_egg",
+      "title": "Summon Maid",
+      "text": "Power: 0.5 Power$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "sortnum": 9,
+  "name": "Chisel & Statues",
+  "icon": "touhou_little_maid:chisel",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:chisel",
+      "text": "Right-click a clay block with a chisel to make statues of different sizes. Currently supports 1x1x1, 1x1x2, 2x2x4, 3x3x6 sizes."
+    },
+    {
+      "type": "text",
+      "text": "The player needs to hold a photo of the maid in their offhand, with the mainhand holding the chisel, then right-click the lower left corner of the multi-block structure to engrave the maid in the photo."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:chisel",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:dyeYellow,minecraft:dye:11$(br2)$(li)ore:dyeRed,minecraft:dye:1"
+    }
+  ]
+}

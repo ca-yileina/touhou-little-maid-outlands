@@ -1,0 +1,19 @@
+{
+  "sortnum": 15,
+  "name": "Broom",
+  "icon": "touhou_little_maid:broom",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:broom",
+      "text": "The broom is a portable vehicle, but it requires the player and the maid to use it together.$(br2)Use the mouse to control the direction up or down, and WASD to control the movement forward, backward, left, and right."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:broom",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:hay_block$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:ender_eye"
+    }
+  ]
+}

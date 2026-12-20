@@ -1,0 +1,17 @@
+{
+  "sortnum": 2,
+  "name": "Power Point",
+  "icon": "touhou_little_maid:power_point",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:power_point",
+      "text": "The power point is an important resource for this mod, which can be obtained by killing the $(l:overview/world_spawn#fairy)maid fairy$().$(br2)Can be used for $(l:overview/multiblocks_altar)altar$() crafting."
+    },
+    {
+      "type": "text",
+      "text": "A maid first uses collected power points to mend gear. The remainder converts to maid experience at a 4-to-1 ratio."
+    }
+  ]
+}

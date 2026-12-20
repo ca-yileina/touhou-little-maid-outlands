@@ -1,0 +1,32 @@
+{
+  "sortnum": 3,
+  "name": "御币与弹幕",
+  "icon": "touhou_little_maid:hakurei_gohei",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:hakurei_gohei",
+      "link_recipe": true,
+      "text": "御币可用作近战武器。持御币的女仆会在弹幕模式下发射弹幕。御币可附加本移植提供的阻滞、迅捷、多重射击等魔咒。"
+    },
+    {
+      "type": "crafting",
+      "recipe": "touhou_little_maid:hakurei_gohei",
+      "recipe2": "touhou_little_maid:sanae_gohei",
+      "text": "御币还是构建多方块祭坛的重要工具。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:hakurei_gohei",
+      "title": "祭坛配方",
+      "text": "消耗：0.15 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:sanae_gohei",
+      "title": "祭坛配方",
+      "text": "消耗：0.15 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper"
+    }
+  ]
+}

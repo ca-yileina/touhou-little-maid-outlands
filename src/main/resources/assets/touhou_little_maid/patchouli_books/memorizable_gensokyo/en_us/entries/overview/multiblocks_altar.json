@@ -1,0 +1,43 @@
+{
+  "sortnum": 4,
+  "name": "Multi-Block Altar",
+  "icon": "minecraft:wool:14",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "text",
+      "text": "The altar is the multiblock structure used for crafting in this mod. $(br2)The book lists altar recipes. Crafting also takes the player’s $(l:overview/power_point)power$()."
+    },
+    {
+      "type": "text",
+      "text": "Altar Structure$(br2)Use the $(l:overview/gohei_and_danmaku)gohei$() to right click on the red wool located 4 blocks high in the center left, to build the altar."
+    },
+    {
+      "type": "image",
+      "title": "Multi-Block Altar",
+      "images": [
+        "touhou_little_maid:textures/book/altar.png"
+      ]
+    },
+    {
+      "type": "text",
+      "text": "Place ingredients on the six pillar tops. Sneak or use an empty hand to remove one. $(br2)Crafting starts when the ingredients match and you have enough Power. If you need more Power, remove and replace the last ingredient once ready."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_spawn_egg",
+      "title": "Summon Maid",
+      "text": "Power: 0.5 Power$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_spawn_egg",
+      "title": "Revive Maid",
+      "text": "Power: 0.5 Power$(br2)$(li)touhou_little_maid:film$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+    },
+    {
+      "type": "text",
+      "text": "The diagrams show 1.12.2 ingredients. Farmer’s Future Delight bamboo or barrels take the place of sugar cane or a chest in the picnic basket or snack cabinet recipes when they are available."
+    }
+  ]
+}

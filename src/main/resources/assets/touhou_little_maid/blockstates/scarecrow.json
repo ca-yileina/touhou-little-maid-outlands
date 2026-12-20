@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,half=lower": {
+      "model": "touhou_little_maid:scarecrow_lower",
+      "y": 180
+    },
+    "facing=south,half=lower": {
+      "model": "touhou_little_maid:scarecrow_lower"
+    },
+    "facing=west,half=lower": {
+      "model": "touhou_little_maid:scarecrow_lower",
+      "y": 90
+    },
+    "facing=east,half=lower": {
+      "model": "touhou_little_maid:scarecrow_lower",
+      "y": 270
+    },
+    "facing=north,half=upper": {
+      "model": "touhou_little_maid:scarecrow_upper",
+      "y": 180
+    },
+    "facing=south,half=upper": {
+      "model": "touhou_little_maid:scarecrow_upper"
+    },
+    "facing=west,half=upper": {
+      "model": "touhou_little_maid:scarecrow_upper",
+      "y": 90
+    },
+    "facing=east,half=upper": {
+      "model": "touhou_little_maid:scarecrow_upper",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "sortnum": 6,
+  "name": "下载自定义模型",
+  "icon": "minecraft:book",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "image",
+      "images": [
+        "touhou_little_maid:textures/book/download_model.png"
+      ],
+      "text": "26.1.2 界面对照。 你可以在女仆GUI下找到模型包下载按钮。"
+    },
+    {
+      "type": "link",
+      "text": "点击即可打开下载界面，选择并下载你喜欢的模型包。$(br2)这些模型包全部由玩家制作。如果你也想发布自己的模型包，你可以点击下方链接加入我们的Discord群组来提交你的模型包。",
+      "url": "https://discord.gg/re4xQtb",
+      "link_text": "Discord链接"
+    },
+    {
+      "type": "text",
+      "text": "本移植版可在换肤页浏览内置模型，并导入兼容的明文模型包。图中的高版本下载入口仅作对照。"
+    }
+  ]
+}

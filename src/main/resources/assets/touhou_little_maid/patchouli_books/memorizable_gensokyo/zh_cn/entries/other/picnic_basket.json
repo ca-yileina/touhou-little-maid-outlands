@@ -1,0 +1,19 @@
+{
+  "sortnum": 15,
+  "name": "野餐篮",
+  "icon": "touhou_little_maid:picnic_basket",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:picnic_basket",
+      "text": "野餐篮可以存放食物。放置后右击打开，将食物放入。附近空闲的 Home 模式女仆可以来取用。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:picnic_basket",
+      "title": "祭坛配方",
+      "text": "消耗：0.2 Power$(br2)$(li)ore:chestWood,minecraft:chest$(br2)$(li)minecraft:reeds$(br2)$(li)minecraft:reeds$(br2)$(li)minecraft:reeds$(br2)$(li)minecraft:reeds$(br2)$(li)ore:carpet,minecraft:carpet"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "sortnum": 4,
+  "name": "Shrine Lamp",
+  "icon": "touhou_little_maid:maid_beacon",
+  "category": "other",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_beacon",
+      "text": "The shrine lamp decorates a room and protects nearby maids. The 1.12.2 lamp grants Resistance to maids within 12 blocks and heals them periodically."
+    },
+    {
+      "type": "text",
+      "text": "Storing and collecting power points and choosing effects in a menu are features of the 26.1.2 lamp."
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_beacon",
+      "title": "Altar Recipe",
+      "text": "Power: 0.2 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:obsidian,minecraft:obsidian"
+    }
+  ]
+}

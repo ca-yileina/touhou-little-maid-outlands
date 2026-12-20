@@ -1,0 +1,31 @@
+{
+  "parent": "touhou_little_maid:challenge/kill_100",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "kill_slime_300"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.challenge.kill_slime_300.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.challenge.kill_slime_300.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:kill_slime_300"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ],
+  "rewards": {
+    "experience": 50
+  }
+}

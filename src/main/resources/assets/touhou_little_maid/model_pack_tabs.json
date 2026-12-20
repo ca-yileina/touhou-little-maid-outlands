@@ -1,0 +1,92 @@
+[
+  {
+    "pack_name": "{pack.touhou_little_maid.maid.name}",
+    "author": [
+      "Succinum",
+      "Pajinyi",
+      "Hoishi",
+      "ZeniCrow",
+      "Paulzzh",
+      "Tian_mi",
+      "CrystalizedSun",
+      "FumoLover"
+    ],
+    "description": [
+      "{pack.touhou_little_maid.maid.desc}"
+    ],
+    "version": "1.0.0",
+    "date": "2019-07-14",
+    "icon": "touhou_little_maid:textures/maid_icon.png",
+    "namespace": "touhou_little_maid"
+  },
+  {
+    "pack_name": "{pack.touhou_little_maid_old.maid.name}",
+    "author": [
+      "Hoishi",
+      "Succinum",
+      "Pajinyi",
+      "ZeniCrow",
+      "FumoLover"
+    ],
+    "description": [
+      "{pack.touhou_little_maid_old.maid.desc}"
+    ],
+    "version": "1.0.0",
+    "date": "2021-01-17",
+    "icon": "touhou_little_maid_old:textures/maid_icon.png",
+    "namespace": "touhou_little_maid_old"
+  },
+  {
+    "pack_name": "{maid_pack.geckolib.name}",
+    "version": "1.0.0",
+    "author": [
+      "Very Many Authors"
+    ],
+    "description": [
+      "{maid_pack.geckolib.desc}"
+    ],
+    "date": "2023-10-10",
+    "icon": "geckolib:textures/maid_icon.png",
+    "namespace": "geckolib"
+  },
+  {
+    "pack_name": "{maid_pack.authors_and_credits.name}",
+    "author": [
+      "TartaricAcid"
+    ],
+    "description": [
+      "{maid_pack.authors_and_credits.desc}"
+    ],
+    "date": "2021-11-10",
+    "icon": "authors_and_credits:textures/maid_icon.png",
+    "version": "1.0.0",
+    "namespace": "authors_and_credits"
+  },
+  {
+    "pack_name": "{maid_pack.touhou_little_maid_seihou.name}",
+    "version": "1.0.0",
+    "icon": "touhou_little_maid_seihou:textures/maid_icon.png",
+    "description": [
+      "{maid_pack.touhou_little_maid_seihou.desc}"
+    ],
+    "author": [
+      "TartaricAcid",
+      "CrystalizedSun"
+    ],
+    "date": "2025-05-04",
+    "namespace": "touhou_little_maid_seihou"
+  },
+  {
+    "pack_name": "{maid_pack.minecraft_15th.name}",
+    "version": "1.0.0",
+    "author": [
+      "CrystalizedSun"
+    ],
+    "date": "2024-07-01",
+    "icon": "minecraft_15th:textures/maid_icon.png",
+    "description": [
+      "{maid_pack.minecraft_15th.desc}"
+    ],
+    "namespace": "minecraft_15th"
+  }
+]

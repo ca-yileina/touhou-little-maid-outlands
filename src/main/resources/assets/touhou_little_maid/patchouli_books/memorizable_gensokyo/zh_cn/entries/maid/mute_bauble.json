@@ -1,0 +1,19 @@
+{
+  "sortnum": 11,
+  "name": "禁言饰品",
+  "icon": "touhou_little_maid:mute_bauble",
+  "category": "maid",
+  "pages": [
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:mute_bauble",
+      "text": "装备上此饰品后，女仆会变得十分安静。"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:mute_bauble",
+      "title": "祭坛配方",
+      "text": "消耗：0.2 Power$(br2)$(li)ore:wool,minecraft:wool$(br2)$(li)minecraft:clay_ball"
+    }
+  ]
+}

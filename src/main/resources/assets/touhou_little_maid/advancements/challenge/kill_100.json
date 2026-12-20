@@ -1,0 +1,31 @@
+{
+  "parent": "touhou_little_maid:challenge/any_equipment",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "kill_100"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.challenge.kill_100.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.challenge.kill_100.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:kill_100"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ],
+  "rewards": {
+    "experience": 50
+  }
+}
