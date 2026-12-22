@@ -2,9 +2,9 @@
 
 > 这是当前唯一权威的接手入口。
 >
-> build 265 后按日期和修订号迭代，详见 `PROJECT-FACTS.json` 的 `validation.release_history` 和 `工程/CHANGELOG.md`。
+> build 265 后按日期和修订号迭代，当前为 r39（2026-12-22），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
 >
-> `00-先看我.md` / `01-现状与未完成事项.md` / `02-AI接手指南.md` / `03-当前主要问题清单.md` 主体写于 build 253/264，仍保留长期背景和已证伪清单，但其中的版本号、测试数字、待办状态以本文和 `PROJECT-FACTS.json`（含 `release_history`）、`工程/CHANGELOG.md` 为准。
+> `00-先看我.md` / `01-现状与未完成事项.md` / `02-AI接手指南.md` / `03-当前主要问题清单.md` 仅保存在完整归档工作区，主体写于 build 253/264，长期背景和已证伪清单仍有参考价值；其中版本号、测试数字、待办状态以本文、`CHANGELOG.md` 与 `PROJECT-FACTS.json` 为准。
 
 ## 0. 当前交付（r39）速查
 
@@ -82,59 +82,51 @@
   - **自愈进食门控对齐上游**：`MaidGoals.HealGoal.canUse` 补 `if (!maid.taskEnableEating()) return false;`（上游 `MaidHealSelfTask` 同款），避免禁用进食的任务借 `HealGoal.start()` 直接吃背包食物。
 - **未闭环**：正式 HMCL 环境仍需确认。P0「部分 GECKO 模型只显示一部分」已闭合两条静态可证路径（r15 换肤竞态、r16 作者纯色面），仍无真机案例；若真机仍有缺件，需要具体模型名 + 截图。
 
-## 1. 当前交付物与工作区
+## 1. 当前交付物与仓库
 
-> 当前交付为 TLM-2.0.0-outlands-2026-12-19-r24，使用 r23 作最近回退点。源码编辑入口沿用 r7 目录。
+> 当前交付为 **r39（2026-12-22）**，回退点为 r38。源码已同步到 GitHub 仓库，本地归档同时保留完整源码快照与安装包。
 
-工作区根：`${WORKSPACE}`
-
-| 路径 | 内容 |
-|---|---|
-| `02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/` | 当前完整源码 + `参考-上游26.1.2/`（上游权威参照）+ 交接文档 |
-| `02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/工程/` | 真正参与 Gradle 构建的工程目录（无 git 仓库，改前备份） |
-| `02-源码包/TLM-2.0.0-outlands-2026-12-19-r24-src.zip` | 当前源码快照（只含 `工程/` + `r24说明.txt`）；SHA-256 见同名 `.zip.sha256` |
-| `03-安装包/TLM-2.0.0-outlands-2026-12-19-r24/` | **当前可安装交付包**（`mods/` + `LICENSE.md` + `安装说明.txt` + `验证/r24-*.log` + `SHA256SUMS.txt`） |
-| `03-安装包/TLM-2.0.0-outlands-2026-12-19-r24/mods/touhou_little_maid-2.0.0-outlands.jar` | **当前主模组 jar**；SHA-256 `74e7eefad9b61f14805978c149c3d70e3579c37c19a9c031cdec680e1e83653c` |
-| r23、r22、r21、r20、r19、r18、`…-r17/`、`…-r16/`、`…-r15/` | 回退包（r18 jar `99aa3cbb…`、r17 `8e8ebbda…`、r16 `d7d1aeef…`、r15 `c8ed9308…`），各对应同名 `-src.zip`；更早 r7–r14 包已清理 |
-| `03-安装包/…/mods/SauriaLib-3.2.0-outlands-test.jar` | 必需前置（modid `geckolib3`），缺它主模组不加载 |
-| `TLM-check.edDUUK/pinned-libs/` | 离线构建的本地 Maven 仓库，**不要删**；离线 init 脚本依赖它 |
-| `01-交接包/TLM-2.0.0-outlands-2026-12-15-r7-handoff/`（或同名 `.zip`） | 本文档及验证/事实副本，便于单独交给下一个 AI |
-
-已清理的冗余：旧 build 253 / 255 / 264 交付包与源码接手包、旧 `jdk25.tar.gz`（JDK 已解压在 `${JDK25_HOME}`，无需保留压缩包）；2026-12-19 整理又删了 r7–r14 安装包、r10–r14 源码快照，并清掉 `工程/build`、`.gradle`、`__pycache__`（工作区 944 MB → 293 MB；源码树当时重新与 `…-r16-src.zip` 逐文件一致）。不要重新引入大体积旧包。
+- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，`main` 分支）。当前源码对应 r39，含 MIT 许可、CI 修复与更新后的 README/交接口径。
+- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9`（class major 69）。
+- **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`，缺它主模组不加载；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
+- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-22-r39-src.zip`（顶层 `工程/` + `r39说明.txt`；SHA-256 见同名 `.zip.sha256`，`b5110e44…`）。
+- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-22-r39/`（`mods/` 两个 jar + `LICENSE.md` + `安装说明.txt` + `验证/` + `SHA256SUMS.txt`，并归档同名 `.zip`）；r38/r37/r36/r35/r34/r31 保留为回退点。
+- **完整归档源码树**：`02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/`（目录名 r7 为历史原因，内容已同步 r39；附 `参考-上游26.1.2/` 与 `参考-上游26.1.2-完整jar/`，不进源码 zip）。
+- **离线依赖**：`TLM-check.edDUUK/pinned-libs/` 与 `~/.gradle/caches/unimined/maven`，构建必需，勿删。
+- **CI 产物**：GitHub Actions 每次 push 自动构建，Artifacts 下载 `TLM-2.0.0-outlands-<sha>`。
 
 ## 2. 环境与构建
 
-- JDK 25（Java 25.0.5.1+2）：`${JDK25_HOME}`（不在默认 `PATH` 上；`javap` / `javac` 也是这里的）
-- Gradle 9.9.2：`${GRADLE_BIN}`
-- 离线 init 脚本：`02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/工程/tools/offline-gradle-init.gradle`（本地仓库 `pinned-libs` + `~/.gradle/caches/unimined/maven`，含 `metadataSources { artifact() }`，否则离线解析 cleanmix/mixinextras 会失败）
-- 构建命令（在 `工程/` 下）：
+- JDK 25（Java 25.0.5.1+2）：原归档环境 `/home/Gold/Music/tools/jdk-25.0.5.1+2`（不在默认 `PATH` 上，`javap` / `javac` 也在该目录）。
+- Gradle：仓库用 Gradle 9.8.2 Wrapper（CI 走 Wrapper）；本机缓存有 `/home/Gold/.gradle/wrapper/dists/gradle-9.9.2-bin/*/gradle-9.9.2/bin/gradle`，离线构建常直接用它。
+- 离线 init 脚本：`tools/offline-gradle-init.gradle`（读取 `TLM_PINNED_LIBS` / `TLM_UNIMINED_MAVEN`，本地 maven 只有 jar，必须 `metadataSources { artifact() }`）。
+- 构建命令（仓库根目录，本机离线示例）：
 
 ```bash
-export JAVA_HOME=${JDK25_HOME}
+export JAVA_HOME=/home/Gold/Music/tools/jdk-25.0.5.1+2
 export PATH=$JAVA_HOME/bin:$PATH      # 两条分开写；写在同一条 export 里 $JAVA_HOME 还是旧值
-${GRADLE_BIN} \
+export TLM_PINNED_LIBS=/home/Gold/Pictures/TLM-check.edDUUK/pinned-libs
+export TLM_UNIMINED_MAVEN=/home/Gold/.gradle/caches/unimined/maven
+/home/Gold/.gradle/wrapper/dists/gradle-9.9.2-bin/cb7omuct70ooawtutvwv54t0p/gradle-9.9.2/bin/gradle \
   --offline --no-daemon --rerun-tasks \
   --init-script tools/offline-gradle-init.gradle jar test
+# 或在联网/CI 环境：./gradlew clean build
 ```
 
-产物：`工程/build/libs/touhou_little_maid-2.0.0-outlands.jar`（class major 69）。
+产物：`build/libs/touhou_little_maid-2.0.0-outlands.jar`（class major 69）。
 
-> 若 Gradle 报 `No cached version ... for offline mode`，先确认 init 脚本的 `metadataSources { artifact() }` 生效；若报 LWJGL 元数据冲突，检查 `~/.gradle/caches/modules-2/metadata-*/descriptors/org.lwjgl` 是否被旧缓存污染（历史上移走该目录后恢复）。不要删除 `TLM-check.edDUUK/pinned-libs`。
+> CI（`GITHUB_ACTIONS=true`）会跳过 `nexus.jsdu.cn` 与阿里云镜像；本机默认使用国内镜像，设置 `TLM_NO_CN_MIRROR=1` 可关闭。若 Gradle 报离线缓存缺失，先确认 init 脚本生效；不要删除 `TLM-check.edDUUK/pinned-libs`。
 
-## 3. 当前验证状态（r24）
+## 3. 当前验证状态（r39）
 
-JDK 25 离线构建成功，JUnit 150/150。全量检查 180 项通过、0 项失败、2 项跳过。隔离客户端 49 项自检全部通过，新增 5 项在 r23 通过 1 项，r24 通过 5 项。安装包的验证目录包含构建、JUnit、全量检查和新旧对照日志。跳过的两项分别缺少 v72 历史基线和 v95 运行日志。
+- 构建：JDK 25 离线 `gradle jar test` BUILD SUCCESSFUL，class major 69。
+- JUnit：**160/160**（0 失败 / 0 错误 / 0 跳过）。
+- 全量门禁：`python3 tools/verify_all.py` → **182 PASS / 7 FAIL / 2 SKIP**；7 项 FAIL 均为本机缺少 Pillow/numpy 的环境项，无代码回归。
+- 专项门禁：`verify_r39_fixes` **16/0**、`verify_r38_fixes` **25/0**、`verify_r36_display_tombstone` **54/0**、`verify_bedrock_furniture_models` **48/0**。
+- 真机 AI 自检（FD750 硬件渲染，FLAT 世界，`TLM_AI_SELFTEST=1`）：**55/55 全过**；case 54 `ranged_sword_falls_back_to_melee` 用铁剑近战退路击杀僵尸、case 53 空手不攻击均 PASS。详见 `03-安装包/TLM-2.0.0-outlands-2026-12-22-r39/验证/`。
+- CI：`.github/workflows/build.yml` 在 r39 同步后构建通过，产物可从 Actions Artifacts 下载。
 
-本次用 Python 3.14.4 的独立环境补齐贴图检查依赖，未修改系统 Python。先按第 2 节配置 JDK，再在工程目录运行以下命令。
-
-```bash
-python3 -m venv /tmp/tlm-check-env
-/tmp/tlm-check-env/bin/python -m pip install Pillow==13.0.0 numpy==2.5.5
-export PATH=/tmp/tlm-check-env/bin:$PATH
-python3 tools/verify_all.py
-```
-
-## 4. build 265 已完成的改动（详见 `工程/CHANGELOG.md`）
+## 4. build 265 时代改动（历史，详见 `CHANGELOG.md`）
 
 1. **女仆 AI 对齐上游**：水中行为（`MaidWater` 正交层、`WATER_SWIMMING`）；按上游重做苦力怕处理（8 格威胁记忆、家园半径逃跑、同乘载具规则；其中「苦力怕躲女仆」`CreeperAvoidMaidGoal` 已在 r17 按用户要求移除）；REST/Joy 分层；进食黑名单与任务 `enableEating`；雪球主/副手；引雷三叉戟 6 格内不掷、远程射程 48/64/64/48；家模式岗位中心与越界清理；`isRideable` 载具门控。
 2. **Patchouli 手册联动**：主界面第 0 位「任务手册」按钮；`OpenPatchouliBookEvent` + 零硬依赖反射打开默认手册；缺 Patchouli 提示页与首次登录聊天提示；创造栏/配方修复（`memorizable_gensokyo` Forge 1.12.2 格式）；78 页 `altar_recipe` → `spotlight`、2 页内联 `multiblock` → `text`。
@@ -183,32 +175,35 @@ python3 tools/verify_all.py
 
 ## 5. 仍未解决 / 接手后下一步
 
-1. **P0：部分 GECKO 模型只显示一部分（build 254 遗留）** — 已闭合两条静态可证的路径（r15 换肤延迟删除竞态、r16 作者纯色面被丢弃），但都没有真机复现对照。下一步是向用户拿具体案例：截图、模型 id / 资源包名、`latest.log` 中 `[TLM/dispatch]` / `[TLM/gecko]` / `[TLM/native]` / `[TLM/uv]` 行与 GPU 驱动信息；拿到之前不要再凭猜测改渲染代码（v88/v94/v203 的盲改都把问题弄得更糟，见第 6 节）。
-2. **真机确认（全部待做）**：build 265 的背包位置、水中手感、苦力怕避让/恐慌、作息/进食/雪球/战斗/家模式、手册按钮与 Patchouli 书页显示；r10–r14 的 Brain 活动切换、待机注视、接近记忆、目标预约、战斗时限、挡线换敌、骑乘姿态、纹理状态恢复；r15 的近战触及 −1 格、家园边界一格差；r16 的引爆规避（时机、`/summon creeper ~ ~ ~ {ignited:1b}`、把女仆改名 `AI-` 开头可看 `[TLM/ai] state=DODGE`）、护主优先级、关 `doMobGriefing` 后农活 / 扫雪照常、winefox 系列补回的纯色面观感；r17 的动物跟随拿诱饵的女仆（牛/羊/鸡/兔等）、r20 恢复苦力怕避让后的战斗手感；r18 的落地箭拾取、语音频率 0% 静音 / 50% 概率出声；r19 的 GECKO 模型转头/头发裙摆动画、无几何皮肤外观、GECKO 预览不裁头、聊天气泡缩放与高度、以及 AI 各条（家模式竖直回家、偷吃/在家餐、远程举盾、受惊动物起始不吓跑、换乘载具等）。不要在报告中写成已通过。
-3. **已知有意保留的本地差异**（详见 `03-当前主要问题清单.md` 顶部列表）：小号非硬传送、远程无箭矢回落、妖精视线/40tick 放弃、扫帚手感参数、信标简化、近战不强制 ATTACK_DAMAGE、剪毛自动吸取、椅子判定等，不要当成 bug 盲改。
-4. 改动流程：先确认编辑树 = 最新 `…-rN-src.zip`（`diff -rq`，排除 `工程/build` 与 `工程/.gradle`）→ 跑 `python3 tools/verify_all.py` 记录基线 → 改代码并补专项门禁 → 构建 / JUnit / 全量门禁 → 更新 `CHANGELOG.md` / `PROJECT-FACTS.json` / 本文（三份同步）/ `04-上游对比与完善清单.md` / `提示词-给下一位AI.md` / `00-工作区导览.md` / 包内 `SHA256SUMS.txt` → 重新生成源码 zip。**没有 git 仓库，改前先备份。**
+1. **P0：部分 GECKO 模型只显示一部分（build 254 遗留）** — 已闭合两条静态可证的路径（r15 换肤延迟删除竞态、r16 作者纯色面被丢弃），但仍无真机复现对照。下一步向用户拿具体案例：截图、模型 id / 资源包名、`latest.log` 中 `[TLM/dispatch]` / `[TLM/gecko]` / `[TLM/native]` / `[TLM/uv]` 行与 GPU 驱动信息；拿到之前不要凭猜测改渲染代码（v88/v94/v203 的盲改都把问题弄得更糟）。
+2. **仍待人工/真机确认**：r35–r39 的自动化真机 AI 自检已在 FLAT 世界全过（r39 55/55），但人工走位、家具/神龛/墓碑视觉观感、狭窄地形、多只苦力怕、正式联机与第三方模型包仍待验收；r36–r39 的家具 3D/TESR、墓碑、死亡坐标消息、空手与战斗退路也需要实机逐项目视确认。不要在报告中写成全部已通过。
+3. **功能缺口（与上游对齐但尚未移植）**：AI 非 1:1 复刻（Brain/Sensor 无 1.12.2 对应设施）；水下只做强制上浮，缺 BFS 寻路与水肺判定；野餐垫与餐食系统、可偷吃方块标签体系未移植（仅原版蛋糕）；无 POI 管理器；GUI 近似实现；Bedrock `.animation_controllers.json` Molang 未实现。
+4. **已知有意保留的本地差异**（见归档 `03-当前主要问题清单.md` 顶部）：小号非硬传送、远程无箭矢回落、妖精视线/40tick 放弃、扫帚手感参数、信标简化、剪毛自动吸取、椅子判定等，不要当成 bug 盲改。
+5. 改动流程：仓库已 git 化，先 `git status` 确认干净并跑 `python3 tools/verify_all.py` 记录基线 → 改代码并补专项门禁 → 构建 / JUnit / 全量门禁 → 更新 `CHANGELOG.md` / `AI-HANDOFF.md` / 归档 `PROJECT-FACTS.json` 与 `00-工作区导览.md`，必要时重建源码与安装包并刷新 `SHA256SUMS.txt` → commit 并 push `main`。
 
 ## 6. 常见坑（已踩过）
 
 - 硬约束：JDK 25、class major 69、Outlands/Cleanroom；JDK 8 / `--release 8` 都不可用。
-- r20 已恢复上游苦力怕避让，r17 的移除说明仅作历史记录。
+- **苦力怕策略多次翻转**：r20/r26 曾恢复「苦力怕躲女仆」，r35 已按用户要求彻底删除 `CreeperAvoidMaidGoal` / `MaidWorldEvents` 与旧 `BlastSense` / `MaidCreeperFuse`，现行为是 `CreeperDoctrine` + `MaidCreeperDefense`；旧记录仅作历史。
+- **战斗门控**：r38 引入「空手不攻击」，r39 修正过严门控（主手有任意物品即开战并允许近战退路）；改战斗前先看 `verify_r39_fixes.py` 与 `verify_r38_fixes.py`。
 - GECKO 永不走原生引擎：`RenderMaidNative` 对 GECKO 不支持；分派入口 `GeoRenderMaid`。
-- **上游参照目录有四部分**：`参考-上游26.1.2/src/main/java`（TLM 源码 + vendored `geckolib3`）、`com/`（`simplebedrockmodel` 库源码）、`data/`、`assets/`（明显裁剪）。查「上游怎么做」必须全树 grep：`BedrockCubePerFace.emptyFacesMask` 只在 `com/` 与 `src/main/java/…/simplebedrockmodel/` 下，只搜 TLM 包会得出「上游没有」的错误结论。
+- **上游参照目录有四部分**：归档 `参考-上游26.1.2/src/main/java`（TLM 源码 + vendored `geckolib3`）、`com/`（`simplebedrockmodel` 库源码）、`data/`、`assets/`（裁剪）。查「上游怎么做」必须全树 grep：`BedrockCubePerFace.emptyFacesMask` 只在 `com/` 与 `src/main/java/…/simplebedrockmodel/` 下，只搜 TLM 包会得出「上游没有」的错误结论。
 - **`uv_size:[0,0]` 在两条上游渲染链里语义相反**（BEDROCK 跳过、GECKO 照画）。改任何一侧面处理前先分清模型类型，见 `tools/verify_flat_face_r16.py`。
 - 单测类路径上没有 Minecraft 类，也没有 log4j：带 MC 类型字段的 SauriaLib 类（如 `GeoQuad`）在 JUnit 里构造不了，纯逻辑要抽成不依赖它们的方法（`MaidGeoBatch.isFillFace(GeoVertex[])`、`GeoCompat` 的 logger 用延迟 holder）。
 - `LayerMaidEquipment` 的矩阵链来源是 SauriaLib `GeoBone`，与上游 `GeoModelStateExtractor` 的绝对 pivot/镜像语义不同；背包/手持物 y-up 符号必须按本地空间推导，不能直接照抄上游 y-down 数字。
 - 背包网格加载路径不同：本地 `BackpackModels` 用 SauriaLib `GeoModelLoader`（y-up、x 镜像）；上游 `SimpleBedrockEntityModel` 是 vanilla y-down、未镜像，所以上游 `Z180 + translate(0,1,0.25)` 对应本地 `translate(0,-0.5,0.25)` 且不能旋转。
 - `参考-Java8Forge版/` 是更早的本地快照，不是官方 Forge，也不作为基准；已随旧交接包清理，判断标准始终是 `参考-上游26.1.2/`。
 - 玩家可见文本必须 `TextComponentTranslation` + `zh_cn.lang`/`en_us.lang` 双语键；改完跑 `python3 tools/verify_lang_coverage.py`。
-- 哈希不要手抄进文档：写完用脚本对 `03-安装包/*/SHA256SUMS.txt` 逐个核对（r16 文档同步时手抄漏过一位）。
+- 哈希不要手抄进文档：写完用脚本对 `03-安装包/*/SHA256SUMS.txt` 逐个核对。
 
 ## 7. 关键文件地图
 
 - 渲染分派：`client/GeoRenderMaid.java`、`client/RenderMaidNative.java`、`client/NativeEquipmentLayer.java`
 - 装备/背包：`client/LayerMaidEquipment.java`（GECKO/GEO）、`client/NativeEquipmentLayer.java`（BEDROCK 原生）、`client/MaidGeoBatch.java`、`client/MaidRenderState.java`
 - 模型/目录：`client/MaidGeoModel.java`、`client/GeoCompat.java`、`client/MaidModelCatalog.java`；原生引擎 `client/bedrock/BedrockNativeModel.java`（逐行复刻上游 simplebedrockmodel）
-- 资源：`src/main/resources/assets/geckolib/`（37MB 模型/动画，不可删）、`assets/touhou_little_maid/`
-- AI：`entity/ai/`、`entity/task/`、`playbook/MaidConfigData26.java`；r9–r19 新增/主改：`sound/MaidSoundCatalog.java`、`client/MaidSoundPlayer.java`、`client/AutoShot.java`、`entity/task/MaidItemPickup.java`、`ai/MaidBrainEngine.java`、`ai/ApproachMemory.java`、`ai/TargetClaims.java`、`ai/CombatMemory.java`、`ai/ShotMemory.java`、`ai/BlastSense.java`、`ai/TargetScore.java`、`ai/TemptFollow.java`、`entity/RidePose.java`、`entity/MaidBrainAi.java`、`entity/ai/MaidGoalScheduler.java`、`entity/ai/MaidCreeperFuse.java`、`entity/ai/MaidTemptGoal.java`、`entity/ai/MaidMovement.java`、`entity/ai/MaidCombatLogic.java`、`entity/task/MaidBlockAccess.java`、`event/MaidAnimalEvents.java`
+- 家具/TESR：`block/TileEntityJoy.java`、`block/TileEntityMaidStorage.java`、`block/TileEntityMaidShrine.java`、`client/RenderJoyDecor.java`、`client/RenderTombstone.java`、`entity/EntityTombstone.java`
+- 资源：`src/main/resources/assets/geckolib/`（约 37 MB 模型/动画，不可删）、`assets/touhou_little_maid/`
+- AI：`entity/ai/`、`entity/task/`、`ai/`、`playbook/MaidConfigData26.java`；当前主改：`entity/MaidBrainAi.java`、`entity/ai/MaidGoalScheduler.java`、`entity/ai/MaidCombatLogic.java`、`entity/ai/MaidCreeperDefense.java`、`ai/CreeperDoctrine.java`、`ai/MaidBrainEngine.java`、`ai/ApproachMemory.java`、`ai/TargetClaims.java`、`ai/CombatMemory.java`、`ai/ShotMemory.java`、`ai/TargetScore.java`、`ai/TemptFollow.java`、`entity/RidePose.java`、`entity/ai/MaidMovement.java`、`entity/task/MaidBlockAccess.java`、`event/MaidAnimalEvents.java`（旧 `BlastSense` / `MaidCreeperFuse` / `MaidCreeperFuse` 已在 r35 删除）
 - 手册：`api/event/client/OpenPatchouliBookEvent.java`、`compat/patchouli/`、`client/gui/PatchouliWarningScreen.java`、`client/event/PlayerLoggedInNotice.java`
-- 门禁：`tools/verify_all.py`、`tools/verify_*`；r16 专项 `verify_blast_dodge_r16.py` / `verify_task_parity_r16.py` / `verify_flat_face_r16.py`；r17 `verify_ai_r17.py` / `verify_r17_audit_fixes.py`；r18 `verify_r18_fixes.py`；r19 `verify_r19_fixes.py`
-- 上游参照：`参考-上游26.1.2/`（版本 26.1.2）；历史变更：`工程/CHANGELOG.md`
+- 门禁：`tools/verify_all.py`、`tools/verify_*`；近期专项 `verify_r39_fixes.py`、`verify_r38_fixes.py`、`verify_r36_display_tombstone.py`、`verify_bedrock_furniture_models.py`、`verify_blast_dodge_r16.py`、`verify_task_parity_r16.py`、`verify_flat_face_r16.py`、`verify_ai_r17.py`、`verify_r17_audit_fixes.py`、`verify_r18_fixes.py`、`verify_r19_fixes.py`
+- 上游参照：归档工作区 `参考-上游26.1.2/`（版本 26.1.2）；历史变更：`CHANGELOG.md`

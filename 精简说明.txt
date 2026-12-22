@@ -1,27 +1,28 @@
-源码包精简说明（build239）
-============================
+源码包说明（r39 / 2026-12-22）
+================================
 
-本包为【源码包】，用于阅读与备份源码，已用 7z 最高压缩率（LZMA2 64m 字典）打包，
-大小 14.8M（<20M）。为控制体积，精简了以下内容（均非 Java 源码、非构建配置）：
+当前源码快照为 02-源码包/TLM-2.0.0-outlands-2026-12-22-r39-src.zip，
+对应安装包 03-安装包/TLM-2.0.0-outlands-2026-12-22-r39/。
+压缩包约 26 MB，顶层为 工程/ + r39说明.txt（与 r35、r31 快照布局一致）。
 
-1) src/main/resources/assets/touhou_little_maid/sounds/littlemaid_peco/
-   —— Peco 语音包（8.2M，332 个 ogg），被 sounds.json 的 15 个音效 key 引用。
-      精简后这些语音在「直接用本包编译出的 jar」里会静音；其余音效完整保留。
-      需要完整语音时，把原 jar 或上游资源包里的 littlemaid_peco 目录放回该路径即可。
-
-2) tools/.geo_backup_v97/ —— v97 的历史模型备份，非运行时/构建资源。
-
-3) tools/__pycache__/ —— Python 缓存，可忽略。
-
-【完整保留的部分】
-- 全部 Java 源码（src/main/java，含 build239 所有修复）
-- 全部模型 JSON（Bedrock / GeckoLib）、贴图 PNG、lang、sounds.json 配置
-- 其余音效（touhou_little_maid 主语音包 1.8M 完整保留）
-- 全部构建配置：build.gradle / gradle.properties / gradlew / settings.gradle
-- libs/SauriaLib（编译期依赖，必须保留）
-- tools/ 下 217 个校验/生成脚本（不含缓存）
+【完整保留的内容】
+- 全部 Java 源码（src/main/java，含 r39 战斗修复与 verify_r39_fixes 门禁）
+- 全部模型 JSON（Bedrock / GeckoLib）、贴图 PNG、语言文件、方块状态、音效配置
+- 语音包：主语音包与 littlemaid_peco（332 个 ogg，约 8 MB）均保留，未做精简
+- 全部构建配置：build.gradle / gradle.properties / gradlew / settings.gradle / gradle/
+- libs/SauriaLib-3.2.0-outlands-test.jar（编译期必需前置）
+- tools/ 下的校验与生成脚本（不含 __pycache__）
 - 全部文档：README / CHANGELOG / SOURCE-GUIDE / HANDOVER / 各报告
 
-【校验】
-build239 修复已全部进入源码：饥饿扣血移除、冷却 tick×50、动画位移×16、
-工作餐门控、PNG OOM 防护、表情 popMatrix 修复。详见 大规模排查审计报告.txt。
+【未包含的内容（可再生或体积原因）】
+- 工程/build、工程/.gradle、工程/run、tools/__pycache__
+- 参考-上游26.1.2/、参考-上游26.1.2-完整jar/、upstream-26.1.2-reference 软链
+  （完整上游对照树仅保存在 02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/ 中）
+
+【校验与构建】
+- r39 主 jar SHA-256：
+  3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9
+- 源码 zip SHA-256 见同名 .zip.sha256；源码根 SHA256SUMS.txt 共 2484 条目。
+- JDK 25 离线构建需 TLM_PINNED_LIBS 与 TLM_UNIMINED_MAVEN，
+  并使用 --init-script tools/offline-gradle-init.gradle。
+- 详细变更与验证见 r39说明.txt、工程/CHANGELOG.md、工程/AI-HANDOFF.md。

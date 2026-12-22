@@ -3,20 +3,24 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `2.0.0-outlands` |
-| 内部构建 | **build 257**（旧章节中的 build 103 等为历史基线） |
+| 当前交付 | **r39（2026-12-22）**，主 jar `3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9`（class major 69） |
+| 当前验证 | JUnit 160/160；verify_all 182 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP；真机 AI 自检 55/55 |
+| 内部构建 | build 265 及更早为历史基线；r10–r38 变更见 `CHANGELOG.md` 与 `AI-HANDOFF.md` |
 | 目标端 | Minecraft 1.12.2 + Outlands Loader（Cleanroom 系 / LWJGL3 / Foundation） |
 | 上游基准 | Touhou Little Maid **26.1.2**（NeoForge / 1.21 风格 API） |
-| 构建 | JDK 25 toolchain + Gradle 9.8.2，`--offline` 可构建 |
+| 构建 | JDK 25 toolchain + Gradle 9.8.2（Wrapper），联网/离线均可构建 |
 | 运行端 | JVM ≥ 25 |
 | 硬前置 | `SauriaLib-3.2.0-outlands-test.jar`（GeckoLib 3 的 1.12.2 分叉，见 `libs/`） |
 
 本项目是**把 26.1.2 回移植到 1.12.2**，不是在上游 1.12.2 老版本上改。
 判断实现对错的唯一标准是上游 26.1.2 源码；上游代码请自行拉取（GitHub 仓库或 sources jar 反编译），
-本仓库不附带上游源码。
+本仓库不附带上游源码。仓库地址：https://github.com/ca-yileina/touhou-little-maid-outlands 。
 
-阅读顺序：本文件 → `CHANGELOG.md`（改了什么）→ `SOURCE-GUIDE.md`（架构细节）→ `交接文档.md` / `完善报告.md` / `版本融合审查报告.md`（分主题报告）。
+阅读顺序：本文件 → `CHANGELOG.md`（改了什么）→ `SOURCE-GUIDE.md`（架构细节）→ `交接文档.md` / `完善报告.md` / `版本融合审查报告.md`（历史交接与专项报告，版本数字仅对应当时）。
 
-> **build 103（排查 · 勿重蹈）要点**：本轮做大规模 bug 排查 + 真机取证。
+> 本文下方 build 102/103 等章节主体写于早期 build，记录的设计约束与已证伪路径仍有效；当前版本号与验证数字以本表、`AI-HANDOFF.md` 与 `CHANGELOG.md` 为准。
+
+> **build 103（历史基线 · 排查 · 勿重蹈）要点**：本轮做大规模 bug 排查 + 真机取证。
 > 曾试图把上游 26.1.2 `LayerMaidHeldItem` 的大偏移（`-0.525` / pivot 挂点）照搬进
 > BEDROCK 分支修旧模型武器挂点，经 5 轮真机扫描 + 1.12.2 vanilla `LayerHeldItem`
 > 字节码反编译**被证伪（属回归），已全部撤销**，`LayerMaidEquipment.java` /
@@ -25,7 +29,7 @@
 > 真要改善请做架构重构（改为局部坐标系），不要再调偏移数值（详见 `CHANGELOG.md` 对应章节），改前先跑
 > `python3 tools/verify_render_v102_baseline.py`（17 项，固化 vanilla 权威链）。
 
-> **build 102（渲染层）要点**：手持物挂点按 `Def.kind` 分两套 —— GECKO 用
+> **build 102（历史基线 · 渲染层）要点**：手持物挂点按 `Def.kind` 分两套 —— GECKO 用
 > `RightHandLocator` / `LeftHandLocator` + 上游 `GeckoLayerMaidHeld` 的变换
 > （无 180°Y）；BEDROCK 用手臂骨骼 / positioning bone。皮肤错位的根因是
 > Box UV 展开丢了 `cube.mirror`，涉及 128 个模型、829 个立方体。
@@ -64,7 +68,7 @@ export JAVA_HOME=/path/to/jdk-25        # Unimined 1.4.47 要求 toolchain ≥ 2
 |---|---|---|
 | `Brain` / `MemoryModuleType` / `Sensor` | `entity/ai/MaidPerception` + `MaidGoalScheduler` + `MaidBrainAi` | 单 `EntityAIBase` 入口，内部四层 |
 | `Activity` / `Schedule` | `ai/MaidActivity` + `playbook/MaidSchedule26` | 24000 tick 三态时间轴 |
-| `brain/task/*`（60+） | `entity/ai/MaidGoals`（14 个 Goal）+ `entity/task/*`（13 个执行器） | 行为与任务分开 |
+| `brain/task/*`（60+） | `entity/ai/MaidGoals`（16 个 Goal）+ `entity/task/*`（13 个执行器） | 行为与任务分开 |
 | `PoiManager` | AABB 扫描 + 视线判定 | 无 POI 可达性 |
 | `SimpleBedrockModel` | `client/BedrockAnimation` + SauriaLib | 姿态由脚本列表驱动 |
 | `IMaidEdibleBlock` 标签体系 | 原版蛋糕方块判定 | 覆盖范围有限 |
@@ -162,31 +166,29 @@ Bedrock 允许 cube 上写 `pivot / rotation / inflate`，**不要剥离**：早
 真机取 `World#getWorldTime()`（0..24000 循环，支持 `/time set`），落在 `MaidSchedule26.phaseAt()`。
 `PANIC` 优先级高于所有活动；骑乘 / 坐姿映射为 `RIDE_*` 变体。
 
-### 4.2 14 个 Goal 与优先级
+### 4.2 16 个 Goal 与优先级
 
 | 优先级 | Goal | 上游对应 |
 |---|---|---|
 | 0 | `HazardGoal` | 踩火 / 岩浆 / 仙人掌自救 |
 | 1 | `PanicGoal` | `MaidPanicTask` + `MaidRunAwayTask` |
 | 3 | `FollowGoal` | `MaidFollowOwnerTask` |
-| 4 | `HealGoal` | `MaidHealSelfTask` |
 | 5 | `CombatGoal` | `MaidMeleeAttack` / `MaidAttackStrafingTask` |
-| 5 | `RestGoal`（REST + IDLE 双档） | `MaidBedTask` / `MaidJoyTask` |
+| 5 | `HealGoal` | `MaidHealSelfTask` |
+| 5 | `RestGoal`（REST + IDLE 娱乐） | `MaidBedTask` / `MaidJoyTask` |
 | 6 | `HomeGoal` | `MaidHomeTask` |
 | 7 | `WorkGoal` | 各 `MaidWorkTask` |
+| 9 | `SnowballGoal` | `MaidStartSnowballAttacking` / `MaidSnowballTargetTask` |
 | 10 | `PickupGoal` | `MaidPickupEntitiesTask` |
 | 12 | `BegGoal` | `MaidBegTask` |
 | 13 | `StealEdibleGoal` | `MaidStealEdibleMoveBlockTask` |
-| 19 | `HomeMealGoal`（v119） | `MaidFindHomeMealTask` + `MaidHomeMealTask` |
+| 15 | `JoyGoal` | `MaidJoyTask` / `MaidFindSitTask` |
+| 19 | `HomeMealGoal` | `MaidFindHomeMealTask` + `MaidHomeMealTask` |
 | 20 | `WanderGoal` | `LookAndRandomWalk` |
 | 21 | `LookGoal` | `MaidLookAtOwnerTask` |
 
-> **IDLE 娱乐没有独立 Goal**：娱乐坐下与休息坐下共用坐垫占用与好感结算逻辑，
-> 1.12.2 按 `mutexBits` 抢锁，拆成两个会互抢坐垫。按上游「同一 activity 内多行为」的语义，
-> 扩展 `RestGoal` 覆盖两档。v119 新增 `HomeMealGoal`（在家餐）后 Goal 总数为 14，
-> `verify_ai_logic.py` 的契约同步固定为 14。
-
-> **在家餐（v119）**：对齐 26.1 的餐食系统。已驯服女仆在家范围且饥饿（<12）时，
+> 历史注释：早期文档写「IDLE 娱乐没有独立 Goal，扩展 `RestGoal` 覆盖两档」；后续版本已拆出独立的 `JoyGoal`（priority 15）。当前 `verify_ai_logic.py` 按 16 个 Goal 固定契约，仍要求所有 Goal 的 `canUse()` 纯读、冷却使用绝对时间戳。
+> v119 新增 `HomeMealGoal`（在家餐）对齐 26.1 餐食系统：已驯服女仆在家范围且饥饿（<12）时，
 > 扫描含食物的野餐篮 / 零食柜（`TileEntityMaidStorage`），走过去取一份 `ItemFood` 吃掉，
 > 恢复饥饿 + 少量回血 + 触发 `HomeMeal` 好感（+1 / 冷却 60s）。这是上游
 > `MaidFindHomeMealTask` + `MaidHomeMealTask` + `DefaultMaidHomeMeal` 的等价落地：
@@ -208,15 +210,18 @@ Bedrock 允许 cube 上写 `pivot / rotation / inflate`，**不要剥离**：早
 
 ## 5. 离线验证（不启动游戏）
 
+在仓库根目录执行：
+
 ```bash
-cd tlm-maid
-python3 tools/verify_ai_logic.py      # AI 契约 + 行为仿真      34 项
-python3 tools/verify_navigation.py    # 寻路契约与仿真          27 项
-python3 tools/verify_animation.py     # 模型动画脚本覆盖率      20 项
+python3 tools/verify_ai_logic.py      # AI 契约 + 行为仿真
+python3 tools/verify_navigation.py    # 寻路契约与仿真
+python3 tools/verify_animation.py     # 模型动画脚本覆盖率
+python3 tools/verify_r39_fixes.py     # r39 战斗门控与空手契约回归
+python3 tools/verify_all.py           # 全量门禁（自动发现）
 ```
 
-这三个脚本把「14 个 Goal」「`canUse` 纯读」「冷却绝对时间戳」「恐慌门控顺序」等设计约束
-固化成了可执行断言。**改 AI 或寻路后先跑它们**，比开游戏快两个数量级。
+这些脚本把「16 个 Goal」「`canUse` 纯读」「冷却绝对时间戳」「恐慌门控顺序」「r39 空手/近战退路」等设计约束
+固化成了可执行断言。**改 AI、战斗或寻路后先跑它们**，比开游戏快两个数量级。
 
 渲染侧还有离线预览工具（几秒出图，用于查 UV 错位 / 部件悬空 / 挂点偏移）：
 
@@ -246,7 +251,7 @@ python3 tools/check_held_item.py    <geo.json> <tex.png> out.png --scale 20
 5. **无 POI 可达性检查**：目标筛选退化为 AABB + 视线，可能选中「看得见但走不到」的点。
 6. **GUI 为近似实现**：1.12.2 `GuiContainer` 的槽位 API 与 1.21 差异大，布局参考上游但非像素级一致；
    `drawSlot` 在 1.12.2 是 private，槽位提示改为背景层绘制。
-7. **未做全量真机回归**：构建、JUnit、三项离线校验全绿，但客户端表现需实机确认（见第 7 节）。
+7. **未做全量真机回归**：构建、JUnit 与离线校验全绿，r35–r39 已在真实客户端跑过 AI 自检，但人工走位、视觉观感、多人联机与大范围地形仍需实机确认（见第 7 节）。
 
 ---
 

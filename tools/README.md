@@ -2,6 +2,7 @@
 
 **这里的脚本不参与构建**，都是可重复执行的辅助工具：资源生成、上游对照、离线校验、预览渲染。
 需要 Python 3.9+，多数只读仓库内文件，不联网（除标注「需上游源码」的脚本）。
+当前基线为 **r39（2026-12-22）**；`verify_all.py` 为统一入口，全量通过基线 182 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP。
 
 > ## 关于脚本里的路径（build141 起已统一）
 >
@@ -12,24 +13,24 @@
 >
 > 1. `$TLM_UPSTREAM_2612`（显式指定）
 > 2. `<仓库根>/../tlm-26.1.2-sources/extracted`（反编译 sources jar，含 `com/` + `assets/` + `data/`）
-> 3. `<仓库根>/../upstream-26.1.2-reference`（**交接总包自带**，只有 `src/main/java` + `data/`）
+> 3. `<仓库根>/../upstream-26.1.2-reference`（归档工作区中的上游参考软链）
 >
 > ```bash
 > python3 tools/paths.py    # 自检：会打印 UPSTREAM_JAVA / UPSTREAM_ASSETS / UPSTREAM_DATA
 > ```
 >
 > **缺上游 assets 时脚本会 `[SKIP]` 并返回 rc=2，而不是 FAIL 或崩栈**——
-> 因为交接包按体积约定只带上游 Java + data json。需要跑全量时，
+> 因为参考快照按体积约定只带上游 Java + data json。需要跑全量时，
 > 用 `tools/fetch_261_reference.py` 拉上游，或反编译 26.1.2 sources jar。
 >
 > 少数迁移类脚本（`convert_*` / `gen_*` / `port_*` / `sync_*`）仍保留个别开发期路径，
 > 换机器时优先改用 `paths.py` 的常量。
 
-## 回归门禁（改 AI / 寻路 / 模型后必跑）
+## 回归门禁（改 AI / 战斗 / 寻路 / 模型后必跑）
 
 | 脚本 | 作用 | 规模 |
 |---|---|---|
-| `verify_ai_logic.py` | AI 设计契约 + 行为仿真：14 个 Goal、`canUse` 纯读、冷却绝对时间戳、恐慌门控顺序、骑乘挂起、**canBrainMoving 门控（赖床 / 坐姿空转 / 保命绕行）** | 40 项 |
+| `verify_ai_logic.py` | AI 设计契约 + 行为仿真：16 个 Goal、`canUse` 纯读、冷却绝对时间戳、恐慌门控顺序、骑乘挂起、**canBrainMoving 门控（赖床 / 坐姿空转 / 保命绕行）** | 43 项 |
 | `verify_brain_gate.py` | 移动门控与坐垫契约：`requiresMovement` 默认 true、canBrainMoving 四要素、调度器两处应用、4 个绕行目标、坐垫 `canPassengerSteer=false`、IDLE 白名单、锚点消失清理、座位扫描冷却是空结果也生效（含控制流仿真） | 39 项 |
 | `verify_navigation.py` | 寻路契约与仿真：水面代价、1 格跳跃、危险方块避让、失败退化直走 | 27 项 |
 | `verify_animation.py` | 模型动画：每个模型的脚本列表与上游一致、27 个 geo 文件动画名覆盖 | 20 项 |
@@ -38,10 +39,12 @@
 | `verify_chair.py` | 椅子放置物：实体注册/四条腿 UV 不重叠、单乘客与座椅高度、放置消耗与 45° 朝向、**反向断言旧降级路径已消失** | 65 项 |
 | `verify_render_v102.py` | 渲染层：GECKO locator 挂点、上游 `UV_ORDER` 三方比对（Python / Java / 上游表）、Box UV 镜像、贴图净化幂等 | 28 项 |
 | `verify_render_v102_baseline.py` | 手持物渲染契约：锁定 v102 BEDROCK 基线（cube 顶点手心挂点 + `-0.0625` + vanilla `-90°X/180°Y`），固化 1.12.2 `LayerHeldItem` 反编译权威链，断言不得混入上游 `-0.525` / vanilla `-0.625` 大偏移 | 17 项 |
+| `verify_r39_fixes.py` | r39 战斗门控：`ensureTaskWeapon` 四层（理想武器/背包换装/主手任意物品走近战/真空手停战）、只读 `canEngage`、空手契约四处门控、case54 | 16 项 |
+| `verify_r38_fixes.py` | r38 神龛 z-fighting、魂符创造栏 2 种、空手契约与门控接线 | 25 项 |
 | `verify_lang_coverage.py` | 语言覆盖回归门禁：中英键集合对等、无重复键、代码取用的键存在、玩家提示不得硬编码中文 | 全量扫描 |
 
 ```bash
-cd tlm-maid && python3 tools/verify_ai_logic.py
+python3 tools/verify_ai_logic.py
 ```
 
 `verify_ai_logic.py` 需读取仓库根目录的 `SOURCE-GUIDE.md`（AI 分层说明），勿移动该文件。
@@ -80,7 +83,7 @@ cd tlm-maid && python3 tools/verify_ai_logic.py
 
 ## 离线渲染预览（不启动游戏，几秒出图）
 
-用于核对 UV 错位、部件悬空、挂点偏移、GUI 布局。原理与坑见 `HANDOVER.md` 第 5 节。
+用于核对 UV 错位、部件悬空、挂点偏移、GUI 布局。原理与坑见 `HANDOVER.md` 与 `AI-HANDOFF.md`。
 
 | 脚本 | 作用 |
 |---|---|

@@ -1,7 +1,9 @@
-# Touhou Little Maid · 1.12.2 / Outlands 完整源码
+# Touhou Little Maid · 1.12.2 / Outlands 架构与开发说明
 
-导出时间：2026-11-09
-本目录就是工作树当前状态（已排除 `build/`、`run/`、`.gradle/` 三个可再生成的目录）。
+导出时间：2026-12-22（初版 2026-11-09；主体架构与设计约束沿用，版本细节以 `CHANGELOG.md` / `AI-HANDOFF.md` 为准）
+当前基线：**r39（2026-12-22）**，仓库 `https://github.com/ca-yileina/touhou-little-maid-outlands`。
+
+本仓库为 r39 回移植工程；上游 26.1.2 参考源码不随仓库分发（归档工作区中保留有 `参考-上游26.1.2/`）。版本时间线与测试数字以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
 
 ---
 
@@ -9,36 +11,36 @@
 
 | 项 | 数量 |
 |---|---|
-| Java 源文件 | 203 个 / 约 28,700 行 |
-| 资源文件（模型、贴图、音效、lang） | 756 个 |
-| 资源体积 | 49 MB（其中 `assets/geckolib` 37 MB，是女仆模型本体，不可删） |
-| 资源生成 / 移植脚本 | 39 个（Python，`tools/`） |
-| 真机截图 | `verification/` |
+| Java 源文件 | 386 个 / 约 72,000 行 |
+| 资源文件（模型、贴图、音效、lang） | 1724 个 |
+| 资源体积 | 45 MB（其中 `assets/geckolib` 约 37 MB，是女仆模型本体，不可删） |
+| 工具脚本（Python，`tools/`） | 265 个（含 200+ 离线校验/生成/预览脚本） |
+| 真机截图 | 随各版本安装包的 `验证/` 目录保存 |
 
 ## 二、目录结构
 
 ```
-tlm-maid/
+touhou-little-maid-outlands/
 ├── src/main/java/com/github/tartaricacid/touhoulittlemaid/
-│   ├── entity/            EntityMaid 主体、MaidSleeping（睡觉）、EntitySit
-│   │   └── ai/            ★ 本轮重写的 AI 层（见第四节）
+│   ├── entity/            EntityMaid 主体、MaidSleeping、EntitySit、EntityTombstone 等
+│   │   └── ai/            AI 层与导航（见第四节）
 │   ├── playbook/          26.1 数据表移植：任务、日程、配置、注册名
 │   ├── registry/          物品 / 方块 / 实体 / 音效注册
-│   ├── block/ item/       方块与物品（含女仆床、棋盘、祭坛等）
+│   ├── block/ item/       方块与物品（含女仆床、棋盘、祭坛、神龛、家具等）
 │   ├── client/            模型、GUI、渲染（含 AutoShot 自动截图/自检驱动）
 │   ├── network/           1.12.2 SimpleImpl 包
 │   ├── runtime/           MaidAiSelfTest（真机验收驱动）
 │   └── util/              通用工具
 ├── src/main/resources/
-│   ├── assets/geckolib/   模型与动画（37 MB）
+│   ├── assets/geckolib/   模型与动画（约 37 MB）
 │   ├── assets/touhou_little_maid/  贴图、音效、lang、方块状态
 │   └── touhou_little_maid_at.cfg   访问转换器
 ├── libs/SauriaLib-3.2.0-outlands-test.jar   编译期依赖（GeckoLib 分支）
-├── tools/                 资源生成、语言转换、上游对照审计等脚本
-├── verification/          真机验证截图
+├── tools/                 资源生成、语言转换、上游对照审计与离线校验脚本
 ├── build.gradle           构建脚本（Unimined 1.4.47）
 ├── gradle.properties      版本号、开关（shadow / sources jar / AT 等）
-└── gradlew                需要本机有 Gradle 9.8.2 或走 wrapper
+├── gradlew                Gradle 9.8.2 Wrapper
+└── .github/workflows/     GitHub Actions 自动构建
 ```
 
 ## 三、构建
@@ -47,10 +49,10 @@ tlm-maid/
 
 ```bash
 # 产物：build/libs/touhou_little_maid-2.0.0-outlands.jar
-JAVA_HOME=/path/to/jdk25 gradle jar --offline
+JAVA_HOME=/path/to/jdk25 ./gradlew jar --offline
 
 # 开发客户端（需要真实图形环境）
-JAVA_HOME=/path/to/jdk25 gradle runClient
+JAVA_HOME=/path/to/jdk25 ./gradlew runClient
 ```
 
 > **无头环境跑不起来**（build176 实测，别再试）：Outlands 的 `lwjglx` 走 SDL 建窗口 + EGL
@@ -143,7 +145,7 @@ follow_preempts_work  idle_wander  heal_self  sleep_in_bed  open_door
 - 体检结论：**不是"屎山"**。35 个领域层/数据表类里 34 个被运行时真实消费，无「写了没人读的假层」；`System.out/err`、`printStackTrace`、`@Deprecated`、未使用 import、零引用成员均为 0；16 处空 catch 全是带注释的合理降级。
 - 本轮删除 17 处确凿死代码：15 行纯冗余 import + `TileEntityMaidAltar.TAG_ORIGIN` + `AutoShot.scrollCreative()`。**不删**：4 个「0 引用」疑似死类（实为反射/测试引用）、5 个 Javadoc `{@link}` 依赖的 import、16 个合理降级空 catch、大文件/长方法/重复块/硬编码路径脚本（属重构与可移植性欠账）。
 - 验证：`gradle clean build --offline` BUILD SUCCESSFUL 零 error；301 个 class 的 javap 反汇编逐一对比，除删掉的 `scrollCreative` 外 100% 一致；`verify-core.sh` 629/0、`verify_ai_logic.py` 34/0、v31/32/33、模型冒烟、服务端启动冒烟全通过。
-- 仍存在的**可维护性欠账**（不是无用代码，未动）：7 个 >500 行大文件（`EntityMaid` 1559 行最重）、6 个 >80 行方法、14 组跨文件重复块、18 个脚本硬编码 `/workspace/tlm-maid` 旧路径。主推启动脚本 `run-client-xvfb.sh` / `run-server-headless.sh` 用 `BASH_SOURCE` 自适应，换机器可跑。
+- 仍存在的**可维护性欠账**（v72 当时的结论，不是无用代码，未动）：7 个 >500 行大文件（`EntityMaid` 1559 行最重）、6 个 >80 行方法、14 组跨文件重复块、18 个脚本硬编码 `/workspace/tlm-maid` 旧路径（build141 起校验脚本已统一走 `__file__` / `paths.py`，仅少数迁移类脚本仍保留开发期路径）。主推启动脚本 `run-client-xvfb.sh` / `run-server-headless.sh` 用 `BASH_SOURCE` 自适应，换机器可跑。
 - 详见 `CHANGELOG.md` 对应 build 章节。
 
 ## 九、v73 寻路逻辑
@@ -172,8 +174,8 @@ follow_preempts_work  idle_wander  heal_self  sleep_in_bed  open_door
   对齐 `MaidHostilesSensor`；此前文档里写的 12 格 AABB 扫描是 v100 及更早的行为。
 - 新增感知缓存 `MaidPerception.seatPos()`（空闲娱乐方块，5 tick 刷新），
   供 IDLE 娱乐与 REST 坐下共用。
-- AI 离线校验入口：`python3 tools/verify_ai_logic.py`（工作目录 `tlm-maid/`，
-  需要同级目录存在本文件 `SOURCE-GUIDE.md`）。
+- AI 离线校验入口：`python3 tools/verify_ai_logic.py`（在仓库根目录执行，
+  需要同级存在本文件 `SOURCE-GUIDE.md`）。
 
 ---
 

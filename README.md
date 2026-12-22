@@ -115,6 +115,7 @@ python3 tools/verify_navigation.py
 python3 tools/verify_animation.py
 python3 tools/verify_lang_coverage.py
 python3 tools/verify_water_creeper.py
+python3 tools/verify_r39_fixes.py
 ```
 
 其中部分与图像相关的脚本依赖 Pillow / numpy；未安装时会跳过或报环境错误，不影响其余校验。
@@ -142,14 +143,19 @@ python3 tools/verify_water_creeper.py
 ├── build.gradle / settings.gradle / gradle.properties
 ├── LICENSE.md
 ├── README.md
+├── AI-HANDOFF.md                         # 当前版本速查与交接
+├── AGENTS.md                             # 工程入口与硬约束
 ├── HANDOVER.md                           # 开发交接说明
 ├── SOURCE-GUIDE.md                       # 架构与 AI 设计说明
 ├── CHANGELOG.md                          # 变更与验证记录
+├── 自动构建说明.md / 精简说明.txt
 └── 交接文档.md / 完善报告.md / 版本融合审查报告.md
 ```
 
 ## 开发文档
 
+- [`AI-HANDOFF.md`](AI-HANDOFF.md)：当前 r39 交付速查、验证结果与历史版本摘要。
+- [`AGENTS.md`](AGENTS.md)：接手与改代码前必须遵守的硬约束。
 - [`HANDOVER.md`](HANDOVER.md)：开发交接总览，包含构建、依赖与各阶段改动记录。
 - [`SOURCE-GUIDE.md`](SOURCE-GUIDE.md)：代码架构、AI 设计与行为契约说明。
 - [`CHANGELOG.md`](CHANGELOG.md)：按版本记录的改动与验证结果。
