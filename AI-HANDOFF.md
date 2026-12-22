@@ -89,7 +89,7 @@
 - **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，`main` 分支）。当前源码对应 r39，含 MIT 许可、CI 修复与更新后的 README/交接口径。
 - **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9`（class major 69）。
 - **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`，缺它主模组不加载；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
-- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-22-r39-src.zip`（顶层 `工程/` + `r39说明.txt`；SHA-256 见同名 `.zip.sha256`，`b5110e44…`）。
+- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-22-r39-src.zip`（顶层 `工程/` + `r39说明.txt`；SHA-256 见同名 `.zip.sha256`，`d428edc9…`）。
 - **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-22-r39/`（`mods/` 两个 jar + `LICENSE.md` + `安装说明.txt` + `验证/` + `SHA256SUMS.txt`，并归档同名 `.zip`）；r38/r37/r36/r35/r34/r31 保留为回退点。
 - **完整归档源码树**：`02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/`（目录名 r7 为历史原因，内容已同步 r39；附 `参考-上游26.1.2/` 与 `参考-上游26.1.2-完整jar/`，不进源码 zip）。
 - **离线依赖**：`TLM-check.edDUUK/pinned-libs/` 与 `~/.gradle/caches/unimined/maven`，构建必需，勿删。
