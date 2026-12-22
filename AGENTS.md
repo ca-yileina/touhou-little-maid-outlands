@@ -4,7 +4,7 @@
 
 Touhou Little Maid 26.1.2 → Minecraft 1.12.2 / Outlands 回移植工程。
 
-接手先读：`README.md`（构建/安装）→ `AI-HANDOFF.md`（当前交付与历史）→ `CHANGELOG.md`（逐版改动）→ `HANDOVER.md` / `SOURCE-GUIDE.md`（架构细节）。`交接文档.md` 的早期 build 记录、`完善报告.md` 与 `版本融合审查报告.md` 为历史存档，版本号与测试数字仅对应当时。
+接手先读：`README.md`（构建/安装）→ `AI-HANDOFF.md`（当前交付与历史）→ `CHANGELOG.md`（逐版改动）→ `HANDOVER.md` / `SOURCE-GUIDE.md`（架构细节）；`交接文档.md` 记录构建、架构与验证约定。历史版本与测试数字统一以 `CHANGELOG.md` / `PROJECT-FACTS.json` 为准。
 
 ## 工程内立即遵守
 

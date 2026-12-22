@@ -4,7 +4,7 @@
 >
 > build 265 后按日期和修订号迭代，当前为 r39（2026-12-22），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
 >
-> `00-先看我.md` / `01-现状与未完成事项.md` / `02-AI接手指南.md` / `03-当前主要问题清单.md` 仅保存在完整归档工作区，主体写于 build 253/264，长期背景和已证伪清单仍有参考价值；其中版本号、测试数字、待办状态以本文、`CHANGELOG.md` 与 `PROJECT-FACTS.json` 为准。
+> 早期 build 253/265 时代的交接文档与历史审查报告已清理；版本历史与测试数字统一以 `CHANGELOG.md` 和 `PROJECT-FACTS.json` 为准。
 
 ## 0. 当前交付（r39）速查
 
@@ -178,7 +178,7 @@ export TLM_UNIMINED_MAVEN=/home/Gold/.gradle/caches/unimined/maven
 1. **P0：部分 GECKO 模型只显示一部分（build 254 遗留）** — 已闭合两条静态可证的路径（r15 换肤延迟删除竞态、r16 作者纯色面被丢弃），但仍无真机复现对照。下一步向用户拿具体案例：截图、模型 id / 资源包名、`latest.log` 中 `[TLM/dispatch]` / `[TLM/gecko]` / `[TLM/native]` / `[TLM/uv]` 行与 GPU 驱动信息；拿到之前不要凭猜测改渲染代码（v88/v94/v203 的盲改都把问题弄得更糟）。
 2. **仍待人工/真机确认**：r35–r39 的自动化真机 AI 自检已在 FLAT 世界全过（r39 55/55），但人工走位、家具/神龛/墓碑视觉观感、狭窄地形、多只苦力怕、正式联机与第三方模型包仍待验收；r36–r39 的家具 3D/TESR、墓碑、死亡坐标消息、空手与战斗退路也需要实机逐项目视确认。不要在报告中写成全部已通过。
 3. **功能缺口（与上游对齐但尚未移植）**：AI 非 1:1 复刻（Brain/Sensor 无 1.12.2 对应设施）；水下只做强制上浮，缺 BFS 寻路与水肺判定；野餐垫与餐食系统、可偷吃方块标签体系未移植（仅原版蛋糕）；无 POI 管理器；GUI 近似实现；Bedrock `.animation_controllers.json` Molang 未实现。
-4. **已知有意保留的本地差异**（见归档 `03-当前主要问题清单.md` 顶部）：小号非硬传送、远程无箭矢回落、妖精视线/40tick 放弃、扫帚手感参数、信标简化、剪毛自动吸取、椅子判定等，不要当成 bug 盲改。
+4. **已知有意保留的本地差异**：小号非硬传送、远程无箭矢回落、妖精视线/40tick 放弃、扫帚手感参数、信标简化、剪毛自动吸取、椅子判定等，不要当成 bug 盲改。
 5. 改动流程：仓库已 git 化，先 `git status` 确认干净并跑 `python3 tools/verify_all.py` 记录基线 → 改代码并补专项门禁 → 构建 / JUnit / 全量门禁 → 更新 `CHANGELOG.md` / `AI-HANDOFF.md` / 归档 `PROJECT-FACTS.json` 与 `00-工作区导览.md`，必要时重建源码与安装包并刷新 `SHA256SUMS.txt` → commit 并 push `main`。
 
 ## 6. 常见坑（已踩过）

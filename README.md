@@ -149,7 +149,7 @@ python3 tools/verify_r39_fixes.py
 ├── SOURCE-GUIDE.md                       # 架构与 AI 设计说明
 ├── CHANGELOG.md                          # 变更与验证记录
 ├── 自动构建说明.md / 精简说明.txt
-└── 交接文档.md / 完善报告.md / 版本融合审查报告.md
+└── 交接文档.md                           # 构建、代码地图与验证约定
 ```
 
 ## 开发文档

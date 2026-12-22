@@ -16,7 +16,7 @@
 判断实现对错的唯一标准是上游 26.1.2 源码；上游代码请自行拉取（GitHub 仓库或 sources jar 反编译），
 本仓库不附带上游源码。仓库地址：https://github.com/ca-yileina/touhou-little-maid-outlands 。
 
-阅读顺序：本文件 → `CHANGELOG.md`（改了什么）→ `SOURCE-GUIDE.md`（架构细节）→ `交接文档.md` / `完善报告.md` / `版本融合审查报告.md`（历史交接与专项报告，版本数字仅对应当时）。
+阅读顺序：本文件 → `CHANGELOG.md`（改了什么）→ `SOURCE-GUIDE.md`（架构细节）→ `交接文档.md`（构建、代码地图与验证约定）。
 
 > 本文下方 build 102/103 等章节主体写于早期 build，记录的设计约束与已证伪路径仍有效；当前版本号与验证数字以本表、`AI-HANDOFF.md` 与 `CHANGELOG.md` 为准。
 
