@@ -180,12 +180,13 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         // 符合类注释「弹幕需御币，否则退回近战」，也对齐上游 hasGohei 前置。
         boolean canShoot = this.ranged != NONE && usesWeapon(maid.getHeldItemMainhand());
 
-        double reach = canShoot ? searchRange(maid) : MaidCombatLogic.meleeReach(maid);
+        double reach = canShoot ? searchRange(maid) : MaidCombatLogic.meleeReach(maid, target);
         double distance = maid.getDistance(target);
         boolean visible = maid.canEntityBeSeen(target);
         boolean needsRepath = CombatRange26.needsApproach(distance, reach, canShoot, visible);
         // 对齐上游 StartAttacking / StopAttackingIfTargetInvalid：只按可见与射程判定。
-        // 苦力怕引信点燃时的撤离由 MaidCreeperFuse 正交层负责，攻击任务本身不搞专属退避。
+        // 苦力怕条令（r35）：已点燃时的补刀/撤离由 MaidBrainAi 正交层统一处理；
+        // 远程女仆在安全距离外可以继续射杀，见下方 standoff。
         // 短暂遮挡允许绕路。持续半秒看不到旧目标时尝试转向可见敌人。
         if (visible) {
             unseenTicks = 0;
@@ -336,6 +337,14 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         double ideal = this.ranged.strafe();
         if (dist > ideal * 0.5D) this.strafeBackwards = false;
         else if (dist < ideal * 0.2D) this.strafeBackwards = true;
+        // r35 苦力怕条令：目标若是苦力怕，保持杀伤圈外缓冲距离，边退边射，
+        // 不给它贴到 3 格内点燃引信的机会（高压苦力怕圈更大，退得更远）。
+        if (target instanceof net.minecraft.entity.monster.EntityCreeper creeper) {
+            double keep = com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine
+                    .blastRadius(creeper.getPowered())
+                    + com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine.STANDOFF_BUFFER;
+            if (dist < keep) this.strafeBackwards = true;
+        }
         // 引雷三叉戟近身会劈到自己，保持 6 格外。
         if (this.ranged == TRIDENT && dist < 6.0D && hasChanneling(maid)) {
             this.strafeBackwards = true;

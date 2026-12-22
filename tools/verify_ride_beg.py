@@ -11,7 +11,7 @@ for token in ("isSpectator()", "isEntityAlive()", "owner.world == maid.world",
     assert token in ride, token
 for token in ("getNavigator", "MaidMovement", "dismount", "startRiding"):
     assert token not in ride, token
-assert brain.count("scheduler.suspend();\n            releaseAirPath();\n            endBlastDodge();\n            stuck.reset();\n            tickPassenger();") == 2
+assert brain.count("scheduler.suspend();\n            releaseAirPath();\n            endBlastEvade();\n            stuck.reset();\n            tickPassenger();") == 2
 assert "endPassenger();\n        maid.tickMeleeCooldown();" in brain
 assert "MaidGoals.BegGoal.tickRiding(maid);" in brain
 assert "stopRideFishing();\n        clearRideBegging();" in brain

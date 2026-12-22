@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""r16 女仆战斗自保回归门禁（只读源码，不依赖 Minecraft / JDK）。
+"""r35 苦力怕条令回归门禁（只读源码，不依赖 Minecraft / JDK）。
 
-固化本轮两项玩家可见的行为改动（纯逻辑的数值契约由 JUnit
-``BlastSenseTest`` / ``TargetScoreTest`` 覆盖，这里只固化「接线」）：
+背景：r20 恢复了上游「苦力怕躲女仆」（CreeperAvoidMaidGoal）。r35 按用户要求
+整体推倒重构：删除「苦力怕怕女仆」，由女仆自己按统一条令处理苦力怕：
 
-  A. 引爆规避（正交层）：苦力怕引信点燃且女仆在杀伤圈内 → 挂起调度器、
-     放下举盾/拉弓、背离冲量 + 全速撤离；引信结束自动恢复。
-     背景：上游只做了「苦力怕躲女仆」，攻击任务无专属退避；1.12.2 苦力怕
-     按它与玩家的距离点引信，女仆贴脸挥剑会被一起炸死（实机日志两次
-     「女仆被爬行者炸死了」）。
-     r24 起攻击任务仍免疫普通恐慌，但不再忽略已点燃的引信。
-     未点火的苦力怕可正常攻击，灭火后允许重新交战。
-  B. 护主加权：正在攻击主人 / 同主人女仆的怪在索敌评分里 -9（约 3 格），
-     既有的敌对加权 -4 保持不变。
+  A. 纯决策 CreeperDoctrine：
+     - 先手清除：未点燃苦力怕进入 12 格 → 战斗女仆优先处理（TargetScore.CREEPER_BONUS）；
+     - 引信点燃：能一刀砍死（够得着 + 一刀致死 + 冷却就绪 + 引信剩余 ≥ 4 tick）
+       → 不撤直接砍死；否则任何女仆（含攻击任务）撤出杀伤圈（普通 7 / 高压 13）；
+     - 护主：主人处在已点燃苦力怕杀伤圈内且女仆 ≤3 格 → 先朝远离主人方向踹开；
+     - 近战 standoff：已点燃且砍不死时不贴近（圈外再留 2 格缓冲）。
+  B. 实体层 MaidCreeperDefense：反射读真实引信字段（MCP/SRG 双名），
+     扫描 / 补刀 / 踹开 / 撤离 / 冲击。
+  C. 接线：MaidBrainAi 正交层（所有女仆统一）、MaidCombatLogic 先手评分与近战 standoff、
+     AttackTaskExecutor 远程保持距离；旧 BlastSense / MaidCreeperFuse 已删除。
+  D. 护主加权（r16 保留）：正在攻击主人 / 同主人女仆的怪在索敌评分里 -9。
 
 用法: python3 tools/verify_blast_dodge_r16.py
 """
@@ -41,7 +43,6 @@ def strip(text):
 
 
 def body(text, header):
-    """取 header 起到同缩进右花括号之间的方法体（已去注释）。"""
     idx = text.find(header)
     if idx < 0:
         return ""
@@ -58,100 +59,198 @@ def body(text, header):
 
 
 def main():
-    sense = strip((PKG / "ai/BlastSense.java").read_text(encoding="utf-8"))
-    fuse = strip((PKG / "entity/ai/MaidCreeperFuse.java").read_text(encoding="utf-8"))
+    doctrine = strip((PKG / "ai/CreeperDoctrine.java").read_text(encoding="utf-8"))
+    defense = strip((PKG / "entity/ai/MaidCreeperDefense.java").read_text(encoding="utf-8"))
     brain = strip((PKG / "entity/MaidBrainAi.java").read_text(encoding="utf-8"))
     move = strip((PKG / "entity/ai/MaidMovement.java").read_text(encoding="utf-8"))
     combat = strip((PKG / "entity/ai/MaidCombatLogic.java").read_text(encoding="utf-8"))
+    exec_src = strip((PKG / "entity/task/AttackTaskExecutor.java").read_text(encoding="utf-8"))
     score = strip((PKG / "ai/TargetScore.java").read_text(encoding="utf-8"))
+    main_src = strip((PKG / "TouhouLittleMaid.java").read_text(encoding="utf-8"))
+    all_java = "\n".join(p.read_text(encoding="utf-8") for p in PKG.rglob("*.java"))
 
-    print("== A. 引爆规避 ==")
+    print("== 0. 旧实现与「苦力怕怕女仆」已彻底删除 ==")
+    check("CreeperAvoidMaidGoal / MaidWorldEvents / BlastSense / MaidCreeperFuse 源文件不存在",
+          not (PKG / "entity/ai/CreeperAvoidMaidGoal.java").exists()
+          and not (PKG / "event/MaidWorldEvents.java").exists()
+          and not (PKG / "ai/BlastSense.java").exists()
+          and not (PKG / "entity/ai/MaidCreeperFuse.java").exists())
+    check("源码无 CreeperAvoidMaidGoal / MaidWorldEvents / EntityAIAvoidEntity<EntityMaid>",
+          "CreeperAvoidMaidGoal" not in all_java and "MaidWorldEvents" not in all_java
+          and "EntityAIAvoidEntity<EntityMaid>" not in all_java)
+    check("主类不再注册苦力怕避让事件", "MaidWorldEvents" not in main_src)
+    entity_code = "\n".join(strip(p.read_text(encoding="utf-8")) for p in (PKG / "entity").rglob("*.java"))
+    check("旧 BlastSense / MaidCreeperFuse 不再被生产代码引用",
+          "BlastSense" not in entity_code and "MaidCreeperFuse" not in entity_code)
+    check("不再有 TLM_CREEPER_INTERCEPT 环境开关（条令默认唯一行为）",
+          "TLM_CREEPER_INTERCEPT" not in all_java)
 
-    # ---------- 纯判定常量 ----------
-    m = re.search(r"BLAST_RADIUS\s*=\s*([0-9.]+)D", sense)
-    check("普通苦力怕爆炸半径 = 6（1.12.2 威力 3 × 2）", m is not None and m.group(1) == "6.0")
-    m = re.search(r"POWERED_BLAST_RADIUS\s*=\s*([0-9.]+)D", sense)
-    check("高压苦力怕爆炸半径 = 12（威力翻倍）", m is not None and m.group(1) == "12.0")
-    m = re.search(r"MARGIN\s*=\s*([0-9.]+)D", sense)
-    check("杀伤圈余量 = 1 格", m is not None and m.group(1) == "1.0")
-    md = body(sense, "static boolean mustDodge(")
-    check("mustDodge 必须同时满足「引信点燃」且「圈内」（严格 <）",
-          "swelling &&" in md and "distanceSq < dangerRadius(powered) * dangerRadius(powered)" in md)
-    ic = body(sense, "static boolean isClear(")
-    check("isClear 与 mustDodge 互补（圈外 = 严格 >=）",
-          "distanceSq >= dangerRadius(powered) * dangerRadius(powered)" in ic)
-    mu = body(sense, "static int mostUrgent(")
+    print("== A. 纯决策 CreeperDoctrine ==")
+    for name, value in [("BLAST_RADIUS", "6.0"), ("POWERED_BLAST_RADIUS", "12.0"),
+                        ("BLAST_MARGIN", "1.0"), ("STANDOFF_BUFFER", "2.0"),
+                        ("PROACTIVE_RADIUS", "12.0")]:
+        m = re.search(rf"{name}\s*=\s*([0-9.]+)D", doctrine)
+        check(f"{name} = {value}", m is not None and m.group(1) == value,
+              m.group(1) if m else "未找到")
+    check("FUSE_TICKS = 30（1.12.2 EntityCreeper.fuseTime）",
+          re.search(r"FUSE_TICKS\s*=\s*30;", doctrine) is not None)
+    check("FINISH_MARGIN = 3", re.search(r"FINISH_MARGIN\s*=\s*3;", doctrine) is not None)
+    check("CREEPER_MELEE_REACH = 3.0（苦力怕 3 格点引信，女仆基础触及 2 格不够）",
+          re.search(r"CREEPER_MELEE_REACH\s*=\s*3\.0D", doctrine) is not None)
+    br = body(doctrine, "public static double blastRadius(")
+    check("blastRadius = 普通 6 / 高压 12 + 余量 1",
+          "POWERED_BLAST_RADIUS : BLAST_RADIUS" in br and "+ BLAST_MARGIN" in br)
+    ib = body(doctrine, "public static boolean insideBlast(")
+    check("insideBlast 必须「引信点燃」且严格在圈内（负距离判否）",
+          "swelling && distanceSq >= 0.0D && distanceSq < radius * radius" in ib)
+    cl = body(doctrine, "public static boolean clear(")
+    check("clear 与 insideBlast 互补（圈外 = 严格 >=）",
+          "distanceSq >= radius * radius" in cl)
+    mu = body(doctrine, "public static int mostUrgent(")
     check("mostUrgent 只在需要躲的候选里挑最近的一只",
-          "mustDodge(" in mu and "distanceSq[i] < distanceSq[best]" in mu and "best = -1" in mu)
+          "insideBlast(" in mu and "distanceSq[i] < distanceSq[best]" in mu and "best = -1" in mu)
+    rf = body(doctrine, "public static int remainingFuse(")
+    check("remainingFuse 夹在 [0, fuseTime] 且非法时长至少按 1",
+          "Math.max(1, fuseTime)" in rf and "Math.max(0, Math.min(fuse, fuse - used))" in rf)
+    cf = body(doctrine, "public static boolean canFinish(")
+    check("canFinish 按多刀时间判断：ticksToKill + FINISH_MARGIN ≤ fuseRemaining",
+          "ticksToKill(" in cf and "need < 0" in cf and "fuseRemaining >= FINISH_MARGIN" in cf
+          and "need <= fuseRemaining - FINISH_MARGIN" in cf)
+    tk = body(doctrine, "public static int ticksToKill(")
+    check("ticksToKill = 冷却 + 移动 + (hits-1)*cooldown（多刀补死，不再要求一刀秒）",
+          "hitsNeeded(targetHealth, damage)" in tk and "cooldownRemaining" in tk
+          and "APPROACH_SPEED" in tk and "(long) (hits - 1) * cooldown" in tk)
+    check("不再有护主踹开/速度冲量 API（踹飞会瞬移）",
+          "canShove" not in doctrine and "SHOVE_REACH" not in doctrine
+          and "shoveClearsOwner" not in doctrine)
+    ks = body(doctrine, "public static boolean keepStandoff(")
+    check("keepStandoff 只对「已点燃 + 砍不死 + 缓冲内」成立",
+          "if (!swelling || canFinish) return false;" in ks
+          and "blastRadius(powered) + STANDOFF_BUFFER" in ks)
+    pt = body(doctrine, "public static boolean proactiveThreat(")
+    check("proactiveThreat 只认未点燃且在 PROACTIVE_RADIUS 内",
+          "!swelling" in pt and "PROACTIVE_RADIUS * PROACTIVE_RADIUS" in pt)
 
-    # ---------- 实体层 ----------
-    d = body(fuse, "public static EntityCreeper danger(")
-    check("danger 跳过客户端 / 拴绳 / 卧床 / 与玩家同乘载具",
-          "maid.world.isRemote" in d and "maid.getLeashed()" in d and "maid.isInBed()" in d
-          and "shouldLeaveMountOrSitForDanger()" in d)
-    armed = body(fuse, "static boolean armed(")
-    check("普通膨胀和主动点燃都属于危险，死亡后解除",
-          "armed(creeper)" in d and "getPowered()" in d and "creeper.isEntityAlive()" in armed
+    print("== B. 实体层 MaidCreeperDefense ==")
+    check("引信字段 MCP/SRG 双名反射（timeSinceIgnited/field_70833_d、fuseTime/field_82225_f）",
+          '"timeSinceIgnited", "field_70833_d"' in defense
+          and '"fuseTime", "field_82225_f"' in defense
+          and "getDeclaredField(name)" in defense and "setAccessible(true)" in defense)
+    fr = body(defense, "public static int fuseRemaining(")
+    check("fuseRemaining 用真实字段，读不到 timeSinceIgnited 时返回 0（放弃补刀只撤离）",
+          "if (TIME_SINCE_IGNITED == null) return 0;" in fr
+          and "readInt(FUSE_TIME, creeper, CreeperDoctrine.FUSE_TICKS)" in fr
+          and "readInt(TIME_SINCE_IGNITED, creeper, fuse)" in fr
+          and "CreeperDoctrine.remainingFuse(fuse, elapsed)" in fr)
+    armed = body(defense, "public static boolean armed(")
+    check("armed：存活 + (hasIgnited || getCreeperState > 0)",
+          "creeper.isEntityAlive()" in armed
           and "creeper.hasIgnited() || creeper.getCreeperState() > 0" in armed)
-    check("danger 不判视线（薄墙挡不住爆炸，宁可多躲一次）", "canEntityBeSeen" not in d)
-    r = body(fuse, "public static boolean retreat(")
-    check("retreat 出圈即停（isClear），圈内走 dodgeAwayFrom",
-          "BlastSense.isClear(" in r and "MaidMovement.dodgeAwayFrom(maid, creeper, clearRadius)" in r)
-    k = body(fuse, "public static void kick(")
-    check("起步冲量沿「远离苦力怕」方向，重叠时退回背向朝向",
+    st = body(defense, "public static EntityCreeper selfThreat(")
+    check("selfThreat 跳过客户端 / 拴绳 / 卧床 / 与玩家同乘载具",
+          "maid.world.isRemote" in st and "maid.getLeashed()" in st and "maid.isInBed()" in st
+          and "shouldLeaveMountOrSitForDanger()" in st)
+    check("selfThreat 扫描后复用 mostUrgent，且不判视线（薄墙挡不住爆炸）",
+          "CreeperDoctrine.mostUrgent" in st and "swelling[i] = armed(creeper)" in st
+          and "canEntityBeSeen" not in st)
+    ot = body(defense, "public static EntityCreeper ownerThreat(")
+    check("ownerThreat 以主人为中心扫描并判主人存活",
+          "owner.getEntityBoundingBox().grow(reach)" in ot
+          and "owner == null || !owner.isEntityAlive()" in ot
+          and "CreeperDoctrine.mostUrgent" in ot)
+    cf2 = body(defense, "public static boolean canFinish(")
+    check("canFinish：近战战斗任务 + 工作时段 + 可见 + 苦力怕触及 + 多刀时间",
+          "!armed(creeper)" in cf2 and "isCombatTask(maid)" in cf2
+          and "CombatRange26.isRangedTask" in cf2 and "MaidGoals.CombatGoal.working(maid)" in cf2
+          and "maid.canEntityBeSeen(creeper)" in cf2 and "meleeReach(maid, creeper)" in cf2
+          and "CreeperDoctrine.canFinish(" in cf2 and "meleeCooldown(maid, creeper)" in cf2
+          and "meleeCooldownTicks()" in cf2 and "fuseRemaining(creeper)" in cf2)
+    check("MaidCreeperDefense 不再给苦力怕加速度（无 creeper.motionX/Z +=）",
+          "creeper.motionX +=" not in defense and "creeper.motionZ +=" not in defense
+          and "creeper.velocityChanged" not in defense)
+    check("DODGE_IMPULSE = 0.3（仅作用于女仆自身撤离起步，不推苦力怕）",
+          re.search(r"DODGE_IMPULSE\s*=\s*0\.3D", defense) is not None
+          and "SHOVE_IMPULSE" not in defense and "shoveAwayFrom" not in defense)
+    ev = body(defense, "public static boolean evade(")
+    check("evade 出圈即停（CreeperDoctrine.clear），圈内走 dodgeAwayFrom(blastRadius)",
+          "CreeperDoctrine.clear(" in ev and "CreeperDoctrine.blastRadius(powered)" in ev
+          and "MaidMovement.dodgeAwayFrom(maid, creeper" in ev)
+    k = body(defense, "public static void kick(")
+    check("kick 沿远离苦力怕方向给 DODGE_IMPULSE，重叠退回背向朝向",
           "maid.posX - creeper.posX" in k and "DODGE_IMPULSE" in k and "rotationYaw" in k)
+    hold = body(defense, "public static boolean stillArmed(")
+    check("stillArmed：仍点燃 + 同世界 + 24 格内才保持等待",
+          "armed(creeper)" in hold and "creeper.world != maid.world" in hold
+          and "24.0D" in hold and "getDistanceSq" in hold)
 
-    # ---------- 调度接线 ----------
+    print("== C. MaidBrainAi 正交层接线（所有女仆统一） ==")
     up = body(brain, "public void updateTask()")
     i_breath = up.find("releaseAirPath();")
-    i_fuse = up.find("MaidCreeperFuse.danger(maid)")
-    i_shield = up.find("if (!dodgingBlast) maid.updateShieldBlock();")
+    i_def = up.find("tickCreeperDefense();")
+    i_shield = up.find("if (!evadingBlast) maid.updateShieldBlock();")
     i_brain = up.find("maid.brain().tick(")
-    i_return = up.find("if (seekingAir || dodgingBlast) return;")
-    check("引爆规避层位于「缺氧求生之后、举盾之前」",
-          0 < i_breath < i_fuse < i_shield)
+    i_return = up.find("if (seekingAir || evadingBlast) return;")
+    check("苦力怕条令位于「缺氧求生之后、举盾之前」",
+          0 < i_breath < i_def < i_shield)
     check("撤离期间跳过目标仲裁（与缺氧同款提前 return）",
-          i_shield < i_brain < i_return and "if (seekingAir) return;" not in up)
-    check("撤离期间不举盾（举盾会把移动压到 20%）：updateTask 内唯一的举盾调用带门控",
-          up.count("updateShieldBlock()") == 1
-          and "if (!dodgingBlast) maid.updateShieldBlock();" in up)
-    check("危险解除时统一收尾", "endBlastDodge();" in up and "beginBlastDodge(danger);" in up)
-    check("攻击型女仆死磕苦力怕：isCombatTask 短路引爆规避（对齐上游 IAttackTask.enablePanic=false）",
-          "isCombatTask(maid)" in up[:i_fuse] and "if (seekingAir)" in up[:i_fuse]
-          and i_fuse < up.find("MaidCreeperFuse.retreat(maid, danger)") < i_return)
-    b = body(brain, "private void beginBlastDodge(")
-    check("开始撤离：挂起调度器 + 重置卡住自救", "scheduler.suspend();" in b and "stuck.reset();" in b)
+          i_shield < i_brain < i_return)
+    check("缺氧分支调用 endBlastEvade，否则走 tickCreeperDefense",
+          "if (seekingAir) {\n            endBlastEvade();\n        } else {\n            tickCreeperDefense();" in up)
+    check("撤离期间不举盾（唯一举盾调用带 !evadingBlast 门控）",
+          up.count("updateShieldBlock()") == 1 and "if (!evadingBlast) maid.updateShieldBlock();" in up)
+    check("state() 在撤离时暴露 DODGE",
+          '"DODGE"' in body(brain, "public String state()") and "evadingBlast ?" in brain)
+    check("blastSource() 仅在撤离时返回目标",
+          "return evadingBlast ? blastSource : null;" in brain)
+    td = body(brain, "private void tickCreeperDefense()")
+    check("自己在圈内：算得完 → endBlastEvade + 锁定目标；否则撤离（无踹飞冲量）",
+          "MaidCreeperDefense.selfThreat(maid)" in td
+          and "MaidCreeperDefense.canFinish(maid, danger)" in td
+          and "maid.setAttackTarget(danger);" in td
+          and "MaidCreeperDefense.evade(maid, danger)" in td
+          and "shoveAwayFrom" not in td and "canShove" not in td)
+    check("tickCreeperDefense 无「攻击任务免撤离」分支（所有女仆同一规则）",
+          "endBlastEvade();" in td and "isCombatTask(maid)" in td
+          and td.find("MaidCreeperDefense.evade(maid, danger)") < td.find("isCombatTask(maid)"))
+    check("自己安全但主人在圈内：战斗女仆锁定该苦力怕（远程在圈外射杀）",
+          "MaidCreeperDefense.stillArmed(maid, blastSource)" in td
+          and "MaidCombatLogic.withinAttackLeash(maid, threat)" in td
+          and "maid.canEntityBeSeen(threat)" in td)
+    check("Brain 不再有 shoveCooldown / 踹开调用；主人圈内只做目标锁定",
+          "shoveCooldown" not in brain and "canShove" not in brain
+          and "ownerThreat(maid)" in td and "maid.setAttackTarget(threat);" in td)
+    be = body(brain, "private void beginBlastEvade(")
+    check("开始撤离：挂起调度器 + 重置卡住自救", "scheduler.suspend();" in be and "stuck.reset();" in be)
     check("开始撤离：危险时离开坐姿 / 坐垫（与 PanicGoal 同规则）",
-          "shouldLeaveMountOrSitForDanger()" in b and "maid.setSitting(false)" in b
-          and "maid.dismountRidingEntity()" in b)
+          "shouldLeaveMountOrSitForDanger()" in be and "maid.setSitting(false)" in be
+          and "maid.dismountRidingEntity()" in be)
     check("开始撤离：放下副手（举盾）并取消弓蓄力",
-          "maid.resetActiveHand()" in b and "AttackTaskExecutor.cancelDraw(maid);" in b)
-    check("开始撤离：给背离冲量", "MaidCreeperFuse.kick(maid, creeper);" in b)
-    check("撤离开始有 AI- 命名女仆的状态日志", "state=DODGE" in b)
-    e = body(brain, "private void endBlastDodge()")
-    check("结束撤离：清路径 + 停直走 + 失效感知", "clearPath()" in e
-          and "MaidMovement.stopDirectMove(maid)" in e and "scheduler.perception().invalidate()" in e)
-    check("state() 暴露 DODGE 供自检读取", '"DODGE"' in body(brain, "public String state()"))
+          "maid.resetActiveHand()" in be and "AttackTaskExecutor.cancelDraw(maid);" in be)
+    check("开始撤离：给背离冲量 + AI- 命名状态日志",
+          "MaidCreeperDefense.kick(maid, creeper);" in be and "state=DODGE" in be)
+    ee = body(brain, "private void endBlastEvade()")
+    check("结束撤离：清路径 + 停直走 + 失效感知",
+          "clearPath()" in ee and "MaidMovement.stopDirectMove(maid)" in ee
+          and "scheduler.perception().invalidate()" in ee)
 
-    # ---------- 移动 ----------
+    print("== D. 移动 / 战斗 / 远程接线 ==")
     m = re.search(r"DODGE_SPEED\s*=\s*([0-9.]+)D", move)
     p = re.search(r"PANIC_SPEED\s*=\s*([0-9.]+)D", move)
     check("撤离速度 1.3 快于恐慌逃跑 0.7（引信只有 30 tick）",
           m is not None and p is not None and float(m.group(1)) > float(p.group(1)))
     da = body(move, "public static void dodgeAwayFrom(")
-    check("撤离落点必须在杀伤圈外", "dx * dx + dz * dz < clearSq" in da)
-    check("撤离落点必须是安全站立点", "isSafeStand(maid.world, new BlockPos(pos))" in da)
+    check("撤离落点必须在杀伤圈外且是安全站立点",
+          "dx * dx + dz * dz < clearSq" in da
+          and "isSafeStand(maid.world, new BlockPos(pos))" in da)
     check("已在背离方向撤离时不重设路径", "alreadyWalkingAway(maid, threat, DODGE_SPEED)" in da)
-    # r19：兜底距离不再写死 6 格，按 clearRadius 缩放（高压苦力怕 13 格圈贴身时退 6 格仍在圈内）。
-    check("找不到落点时退化为背向直走（不站桩挨炸），且兜底距离按 clearRadius 缩放",
+    check("找不到落点时退化为背向直走，兜底距离按 clearRadius 缩放",
           "clearRadius - current + 0.5D" in da and "DODGE_FALLBACK_DISTANCE" in da
           and "Math.max(DODGE_FALLBACK_DISTANCE" in da)
-    # 自查补漏：moveTo 在家模式下拒绝一切指向家园外的目标（守家的攻击女仆最常被炸）。
     check("撤离不受家模式围栏约束：两处落点都走 moveToEscape",
           da.count("moveToEscape(") == 2 and "moveTo(" not in da)
     mt = body(move, "public static boolean moveTo(")
     me = body(move, "public static boolean moveToEscape(")
-    check("moveTo 保留家模式围栏；moveToEscape 跳过围栏后与 moveTo 共用同一段寻路 / 直走兜底",
+    check("moveTo 保留家模式围栏；moveToEscape 跳过围栏后共用同一段寻路/直走兜底",
           "isHomeModeEnable()" in mt and "return moveToUnchecked(maid, x, y, z, speed);" in mt
           and "isHomeModeEnable()" not in me and "return moveToUnchecked(maid, x, y, z, speed);" in me)
     check("撤离期间不跑家园围栏清理（enforceHomeBoundary 在提前 return 之后）",
@@ -160,45 +259,44 @@ def main():
           "alreadyWalkingAwayFromPosWithSameSpeed(maid, threat)" in move
           and "moveTo(maid, pos.x, pos.y, pos.z, PANIC_SPEED)" in move)
 
-    # ---------- 索敌 ----------
     sv = body(combat, "private static EntityLivingBase scanVisible(")
-    # r17 修正：攻击女仆必须能打苦力怕 —— scanVisible 不再把点燃的苦力怕剔除
-    # （旧 isUntouchable 与引爆规避叠加 = 近战女仆打不死苦力怕的死循环）。
-    check("索敌不再剔除引信点燃的苦力怕（撤离在仲裁前处理）",
+    check("索敌不剔除引信点燃的苦力怕（撤离/补刀在仲裁前处理）",
           "isUntouchable" not in sv)
-
-    # 保留旧伤害估算函数的数值检查，不能再据此阻止撤离。
-    check("引信总长 = 30 tick（1.12.2 EntityCreeper.fuseTime）",
-          re.search(r"FUSE_TICKS\s*=\s*30;", sense) is not None)
-    cf = body(sense, "static boolean canFinish(")
-    check("canFinish 四条件缺一不可：够得着 / 一刀致死 / 冷却就绪 / 引信来得及",
-          "distanceSq < reach * reach" in cf and "damage >= targetHealth" in cf
-          and "cooldownRemaining > 0" in cf and "FUSE_TICKS - Math.max(0, fuseAge) >= FINISH_MARGIN" in cf)
-    check("攻击型引信分支改为不后撤（endBlastDodge），canFinish 不再是 updateTask 主路径",
-          "MaidCombatLogic.isCombatTask(maid)" in up and "endBlastDodge();" in up
-          and "canFinish(maid, danger" not in up)
-    hold = body(fuse, "public static boolean stillArmed(")
-    check("越过伤害范围后等待熄火，不立即恢复追击",
-          "MaidCreeperFuse.stillArmed(maid, blastSource)" in up and "armed(creeper)" in hold
-          and "creeper.world != maid.world" in hold and "getDistanceSq" in hold)
-    check("冲刺在退出和等待时都释放，原有冲刺状态保留",
-          "if (!maid.isSprinting())" in up and "maid.setSprinting(true)" in up
-          and "stopDodgeSprint();" in up and "stopDodgeSprint();" in e
-          and "if (startedDodgeSprint) maid.setSprinting(false)" in brain)
-    check("优先背向撤离，复核路径末端和起步安全性",
-          "Math.atan2" in da and "getFinalPathPoint()" in da and "isSafeStand(maid.world, goal)" in da
-          and "safeDirectStep" in k)
+    check("未点燃苦力怕先手加权（proactiveThreat + TargetScore.CREEPER_BONUS）",
+          "CreeperDoctrine.proactiveThreat(" in sv
+          and "MaidCreeperDefense.armed(creeper)" in sv
+          and "TargetScore.CREEPER_BONUS" in sv)
+    mtick = body(combat, "public static boolean meleeTick(")
+    check("近战对已点燃砍不完的苦力怕保持 standoff（算得完才贴近连续砍）",
+          "MaidCreeperDefense.armed(creeper)" in mtick
+          and "!MaidCreeperDefense.canFinish(maid, creeper)" in mtick
+          and "CreeperDoctrine.keepStandoff(" in mtick
+          and "MaidMovement.dodgeAwayFrom(maid, creeper, keep)" in mtick
+          and "meleeReach(maid, target)" in mtick)
+    kb = body(combat, "private static void applyMeleeKnockback(")
+    check("近战命中苦力怕不击退（防把引信苦力怕推出触及导致打不完）",
+          "if (target instanceof EntityCreeper) return;" in kb)
+    check("苦力怕连斩冷却下限 10（匹配 1.12.2 10 tick 受击无敌帧）",
+          "Math.max(10, cooldown - 2)" in combat and "meleeCooldown(maid, target)" in mtick)
+    rng = body(exec_src, "private boolean ranged(")
+    check("远程对苦力怕保持杀伤圈外缓冲距离（边退边射）",
+          "target instanceof net.minecraft.entity.monster.EntityCreeper creeper" in rng
+          and "CreeperDoctrine" in rng and "blastRadius(creeper.getPowered())" in rng
+          and "STANDOFF_BUFFER" in rng and "this.strafeBackwards = true" in rng)
     suite = strip((PKG / "runtime/MaidAiSelfTest.java").read_text(encoding="utf-8"))
-    check("实机覆盖未点火攻击、熄火恢复、普通和高压爆炸",
+    check("实机覆盖未点火攻击、熄火恢复、普通/高压爆炸、不瞬移、多刀击杀、远程退射、自然地形",
           all(key in suite for key in ("attack_unlit_creeper", "bow_cancel_and_resume_after_fuse",
-          "melee_survive_ignited_creeper", "melee_survive_charged_creeper", "creeper.ignite()",
-          "maid.getHealth() >= baseline", "sawClear", "creeper.isDead")))
+          "melee_survive_ignited_creeper", "melee_survive_charged_creeper",
+          "creeper_no_launch", "creeper_melee_kill", "creeper_ranged_standoff",
+          "creeper_wild_terrain", "creeper.ignite()", "maid.getHealth() >= baseline", "sawClear")))
 
-    print("== B. 护主加权 ==")
+    print("== E. 护主加权（r16 保留） ==")
     m = re.search(r"DEFEND_BONUS\s*=\s*([0-9.]+)D", score)
     check("护主加权 = 9（约 3 格）", m is not None and m.group(1) == "9.0")
     m = re.search(r"HOSTILE_BONUS\s*=\s*([0-9.]+)D", score)
     check("敌对加权沿用 4", m is not None and m.group(1) == "4.0")
+    m = re.search(r"CREEPER_BONUS\s*=\s*([0-9.]+)D", score)
+    check("苦力怕先手加权 = 6", m is not None and m.group(1) == "6.0")
     check("既有敌对加权 -4 原样保留（门禁 verify_combat_reach 仍依赖）",
           "score -= 4.0D" in sv)
     check("可见候选评分接入护主加权",

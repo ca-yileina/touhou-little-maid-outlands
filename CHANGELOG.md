@@ -7,6 +7,21 @@
 
 > **构建序号说明（2026-12-19 补记）**：build 265 之后对外交付改用日期 + 打包修订（`…-2026-12-18-r8` … `…-2026-12-19-r18`）。以下 r10–r18 条目以**发布标签 + 主 jar SHA-256**为权威标识（内部不再单列 build 号）；所有数字均以对应版本 `03-安装包/…-rN/验证/` 下的 `rN-all.log`（全量门禁）、构建日志（BUILD SUCCESSFUL）与本 `工程/build/test-results/` 的 JUnit XML 为准。
 
+### r35 · 女仆苦力怕处理推倒重构（删除「苦力怕怕女仆」，改为女仆苦力怕条令）（2026-12-21）
+
+- **主 jar**：`4832cfb7bc101118817d7d1c62b998d079a8dd5d0566a5f433c3c4fa30bda5fa`（class major 69；`--rerun-tasks jar test` 离线构建；工程 build/libs、`03-安装包/…-r35/mods`、`/home/Gold/Downloads` 三处一致）。
+- **删除「苦力怕躲女仆」**：`entity/ai/CreeperAvoidMaidGoal.java`、`event/MaidWorldEvents.java` 与 `TouhouLittleMaid` 注册全部删除；原版苦力怕恢复只躲猫/豹猫，不再躲女仆（r20 恢复的行为再次按用户要求移除，门禁改为断言其不存在）。
+- **删除旧补丁层**：`ai/BlastSense.java`、`entity/ai/MaidCreeperFuse.java`、`BlastSenseTest`、`TLM_CREEPER_INTERCEPT` 环境开关与「攻击女仆不后撤」特判全部移除。r16/r19/r24/r25/r26/r32 叠加的苦力怕补丁不再保留。
+- **新苦力怕条令（纯决策 `ai/CreeperDoctrine.java` + 实体层 `entity/ai/MaidCreeperDefense.java`）**：
+  1. **先手清除**：未点燃且进入 12 格的苦力怕，战斗女仆索敌额外加权 `TargetScore.CREEPER_BONUS = 6`；远程对苦力怕保持杀伤圈外缓冲（普通 9 格 / 高压 15 格）边退边射。
+  2. **引信点燃二选一**：近战战斗女仆若「够得着 + 一刀致死 + 挥击冷却就绪 + 引信剩余 ≥ 4 tick」→ 不撤直接砍死（`CreeperDoctrine.canFinish`）；否则**所有女仆（含攻击任务）**挂起调度、放下盾/弓、冲刺撤离到杀伤圈外（普通 7 / 高压 13，含 1 格余量），等爆炸或熄火后恢复（`MaidBrainAi.tickCreeperDefense`）。
+  3. **护主踹开**：主人处在已点燃苦力怕的杀伤圈内、且近战战斗女仆离苦力怕 ≤3 格 → 战斗女仆优先把该苦力怕设为目标；不再用速度冲量踹飞（会瞬移），再自己撤离；主人安全但女仆在圈外时，战斗女仆可把该苦力怕设为攻击目标（远程在圈外射杀）。
+  4. **近战 standoff**：对已点燃且砍不死的苦力怕保持缓冲距离，不主动贴近（`meleeTick`），避免追着引信跑。
+  5. **引信读取**：反射读取 `EntityCreeper.timeSinceIgnited/fuseTime`（MCP 名 + SRG 名 `field_70833_d`/`field_82225_f`）；读不到时剩余按 0 处理（放弃补刀、仍然撤离）。
+- **保留**：8 格可见苦力怕恐慌逃离（非攻击任务）、恐慌/撤离速度与 `moveToEscape` 家园围栏绕过、护主加权 9、`dodgeAwayFrom` 的落点/兜底距离缩放。
+- **测试 / 门禁**：`BlastSenseTest`（16）→ `CreeperDoctrineTest`（16）+ `TargetScoreTest` +1（`CREEPER_BONUS`）；JUnit **160/160**（28 类）。`verify_blast_dodge_r16` 重写为 69 项新契约；`verify_creeper_intercept` 重写为 19 项；`verify_creeper_kite`（37）、`verify_water_creeper`（42）、`verify_ai_r17`（30）、`verify_aggression_hardening`（17）、`verify_ai_dropin_fix`（27）、`verify_r19_fixes`（33）、`verify_ride_beg` 同步；`verify_all.py` 本机 **179 PASS / 7 FAIL / 2 SKIP**（7 项缺 PIL/numpy，无代码回归；脚本总数不变）。
+- **真机 AI 自检（2026-12-21，硬件渲染）**：`runClient`（DISPLAY=:0，Mesa zink Vulkan 1.4 / Turnip Adreno 750）在 **超平坦 FLAT** 与 **真实地形 DEFAULT** 各跑完整 `MaidAiSelfTest`：**53/53 与 53/53 全过**（日志 `r35-flat-full.log` / `r35-default-full.log` / `r35-selftest.log`，截图 `r35-default-ai-01-spawn.png`、`r35-default-ai-02-mid.png`）。苦力怕用例全过：`attack_unlit_creeper`、`bow_cancel_and_resume_after_fuse`、`melee_survive_ignited_creeper`、`melee_survive_charged_creeper`、`creeper_panic`、`near_creeper_before_distant_revenge`；新增 `creeper_no_launch`、`creeper_melee_kill`、`creeper_ranged_standoff`、`creeper_wild_terrain` 四例均通过。修正：删除速度冲量踹飞（2.0 会瞬移）；苦力怕近战触及 3 格、多刀补死、对苦力怕不击退、连斩冷却下限 10（匹配 10 tick 受击无敌帧）。自检 `direct_step_ground_safety` 陈旧深度 4→8 对齐 r29 `safeColumn`。**未做**人工手动走位/多只苦力怕/狭窄地形/联机与视觉观感验收。
+
 ### r34 · 撤销 r33 的原版纹理覆盖（经完整上游源码证实：26.1.2 不替换原版经验球/瓶/图腾）
 - **纠错**：彻查完整上游源码（`参考-上游26.1.2/` 解自 26.1.2 sources jar，1525 java + 613 png）后确认——**上游 26.1.2 根本不替换原版 `experience_orb/experience_bottle/totem` 纹理**：
   - snapshot 编译 jar 内 `assets/minecraft/textures` 的 png 命中数 = **0**；

@@ -140,7 +140,7 @@ def group_exec():
                or "maid.forceAttackTargetRescan(target);" in code
                or "this.scanCooldown = 0;" in code))
     check("reach 按能否射击取（远程 searchRange / 近战 meleeReach）",
-          "double reach = canShoot ? searchRange(maid) : MaidCombatLogic.meleeReach(maid);" in code)
+          "double reach = canShoot ? searchRange(maid) : MaidCombatLogic.meleeReach(maid, target);" in code)
     check("canShoot 在 reach 之前算出", code.find("boolean canShoot") < code.find("double reach = canShoot"))
     check("reset 复位追击计时",
           code.find("this.chaseNoPathTicks = 0;") < code.find("public void reset()") + 400)

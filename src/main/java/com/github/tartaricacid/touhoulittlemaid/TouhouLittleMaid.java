@@ -239,11 +239,6 @@ public final class TouhouLittleMaid {
         // 动物加入世界：让动物也跟随拿着诱饵的女仆（对齐 26.1 onAnimalJoinWorld）
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(
                 new com.github.tartaricacid.touhoulittlemaid.event.MaidAnimalEvents());
-        // r20：恢复上游「苦力怕躲女仆」（对齐 26.1 EntityJoinWorldEvent.onCreeperJoinWorld，
-        // CreeperAvoidMaidGoal 优先级 1、6 格避让）。r17 曾按当时反馈移除，但移除后攻击女仆
-        // 常与苦力怕同归于尽；恢复它才真正对应上游「女仆很少被苦力怕炸到」的表现。
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(
-                new com.github.tartaricacid.touhoulittlemaid.event.MaidWorldEvents());
         // build214：Patchouli 图鉴赠书（Patchouli 缺席时安全短路）
         com.github.tartaricacid.touhoulittlemaid.compat.patchouli.GuideBookGift.register();
         // 妖精自然生成（对齐 26.1 MobSpawnInfoRegistry + checkFairySpawnRules）

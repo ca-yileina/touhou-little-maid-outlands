@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
 import com.github.tartaricacid.touhoulittlemaid.ai.CombatMemory;
+import com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidReachability;
 import com.github.tartaricacid.touhoulittlemaid.playbook.CombatRange26;
@@ -109,6 +110,17 @@ public final class MaidCombatLogic {
     }
 
     /**
+     * 对特定目标的近战触及：苦力怕用至少 {@link CreeperDoctrine#CREEPER_MELEE_REACH}（3 格）。
+     * 1.12.2 苦力怕在目标进入 3 格时点燃引信；女仆基础触及 2 格，不延长的话永远慢半拍，
+     * 只能看着引信烧完。3 格与原版玩家触及一致，也让铁剑三刀能在 30 tick 引信内打完。
+     */
+    public static double meleeReach(EntityMaid maid, EntityLivingBase target) {
+        double reach = meleeReach(maid);
+        if (target instanceof EntityCreeper) return Math.max(reach, CreeperDoctrine.CREEPER_MELEE_REACH);
+        return reach;
+    }
+
+    /**
      * 战斗与跟随共用的目标活动半径。近战沿用工作半径默认 16 格；
      * 远程按上游 MaidConfig 默认射程（弓 48 / 弩与弹幕 64 / 三叉戟 48）。
      */
@@ -191,6 +203,19 @@ public final class MaidCombatLogic {
         // 上游：attackCoolingDown = (long)(cooldownBetweenAttacks / attackSpeed)
         long cooldown = (long) (MELEE_COOLDOWN_BASE / attackSpeed);
         return (int) Math.max(3L, Math.min(30L, cooldown));
+    }
+
+    /**
+     * 对特定目标的近战冷却：对苦力怕略快（少 2 tick，下限 10 tick）。
+     *
+     * <p>下限 10 是对齐 1.12.2 原版受击无敌帧（{@code maxHurtResistantTime=20}，前 10 tick
+     * 伤害会被忽略）：冷却 8 时第二刀正好落在无敌帧里，白挥并重置冷却；10 tick 时
+     * 铁剑 20 血苦力怕三刀落在 t=0/10/20，既刀刀生效又能在 30 tick 引信内打完。
+     */
+    public static int meleeCooldown(EntityMaid maid, EntityLivingBase target) {
+        int cooldown = meleeCooldown(maid);
+        if (target instanceof EntityCreeper) return Math.max(10, cooldown - 2);
+        return cooldown;
     }
 
     /** 是否是 5 个攻击任务之一（attack / ranged / crossbow / danmaku / trident）。 */
@@ -322,6 +347,11 @@ public final class MaidCombatLogic {
             // r16 护主加权：此刻正把主人 / 同主人女仆当作攻击目标的生物优先于
             // 「恰好离得近」的怪 —— 骷髅正在瞄准主人时，先打骷髅而不是旁边路过的僵尸。
             if (targetingAlly(maid, candidate)) score -= com.github.tartaricacid.touhoulittlemaid.ai.TargetScore.DEFEND_BONUS;
+            // r35 苦力怕先手：未点燃且进入先手半径的苦力怕优先清掉，别等它贴脸点引信。
+            if (candidate instanceof EntityCreeper creeper
+                    && CreeperDoctrine.proactiveThreat(maid.getDistanceSq(creeper), MaidCreeperDefense.armed(creeper))) {
+                score -= com.github.tartaricacid.touhoulittlemaid.ai.TargetScore.CREEPER_BONUS;
+            }
             visible.add(new Scored(candidate, score));
         }
         if (visible.isEmpty()) return null;
@@ -503,9 +533,9 @@ public final class MaidCombatLogic {
     /**
      * 近战一 tick：靠近 → 挥击 → 冷却。
      *
-     * <p>对齐上游 {@code TaskAttack}：攻击任务没有苦力怕专属分支（1.12.2 侧
-     * 引信点燃后的撤离由 {@code MaidCreeperFuse} 正交层负责；非攻击任务的
-     * 躲避由 {@code MaidHostilesSensor} + {@code MaidRunAwayTask} 负责）。
+     * <p>r35 苦力怕条令：已点燃且下一刀砍不死的苦力怕不贴近（保持杀伤圈外
+     * {@link CreeperDoctrine#STANDOFF_BUFFER} 的缓冲）；能一刀带走才进入正常挥击。
+     * 真正的撤离由 {@code MaidBrainAi} 的正交层统一负责（含攻击任务）。
      * <ul>
      *   <li>目标在墙后时继续寻路，但不会隔墙造成伤害；</li>
      *   <li>冷却期间只走位，不空挥（swingArm 会触发手臂动画与音效）。</li>
@@ -515,8 +545,22 @@ public final class MaidCombatLogic {
         if (target == null || !isValidTarget(maid, target)) return false;
 
         double dist = maid.getDistance(target);
-        // v100：触及距离随好感度浮动（上游 isWithinMeleeAttackRange）
-        double reach = meleeReach(maid);
+        // v100：触及距离随好感度浮动（上游 isWithinMeleeAttackRange）；苦力怕取至少 3 格
+        double reach = meleeReach(maid, target);
+        // r35 苦力怕条令：对已点燃且下一刀砍不死的苦力怕，近战不贴近 —— 已在
+        // 缓冲内就后退，已在缓冲外就原地等待（不主动追引信）。能一刀带走才走正常挥击。
+        if (target instanceof EntityCreeper creeper && MaidCreeperDefense.armed(creeper)
+                && !MaidCreeperDefense.canFinish(maid, creeper)) {
+            if (maid.isRiding()) return true;
+            double keep = CreeperDoctrine.blastRadius(creeper.getPowered()) + CreeperDoctrine.STANDOFF_BUFFER;
+            if (CreeperDoctrine.keepStandoff(dist * dist, true, creeper.getPowered(), false)) {
+                MaidMovement.dodgeAwayFrom(maid, creeper, keep);
+            } else {
+                maid.getNavigator().clearPath();
+            }
+            maid.getLookHelper().setLookPositionWithEntity(target, 30.0F, 30.0F);
+            return true;
+        }
         // v154 修「隔墙卡死」：上游把寻路（SetWalkTargetFromAttackTargetIfTargetOutOfReach）
         // 与挥击（MaidMeleeAttack）拆成两个独立 behavior —— 挥击要求目标在
         // NEAREST_VISIBLE_LIVING_ENTITIES（等价 canEntityBeSeen），但寻路不受可见性阻断。
@@ -541,8 +585,8 @@ public final class MaidCombatLogic {
         // 上面已把不可见并入靠近分支，这里能走到的一定可见，保留一次防御性检查。
         if (!maid.canEntityBeSeen(target)) return true;
         if (maid.isMeleeReady()) {
-            // 用挥击时的装备计算冷却，末次命中损坏装备也不能提前出手。
-            maid.setMeleeCooldown(meleeCooldown(maid));
+            // 用挥击时的装备计算冷却，末次命中损坏装备也不能提前出手；苦力怕用连斩冷却。
+            maid.setMeleeCooldown(meleeCooldown(maid, target));
             maid.swingArm(EnumHand.MAIN_HAND);
             float dealt = attackDamage(maid, target);
             boolean hit = target.attackEntityFrom(DamageSource.causeMobDamage(maid), dealt);
@@ -561,8 +605,14 @@ public final class MaidCombatLogic {
         return true;
     }
 
-    /** 近战命中后的击退，强度随主手武器的「冲击」附魔增长。 */
+    /**
+     * 近战命中后的击退，强度随主手武器的「冲击」附魔增长。
+     *
+     * <p>r35：对苦力怕不击退 —— 每刀把苦力怕推出触及会让 30 tick 引信内打不完三刀，
+     * 女仆被迫撤退、苦力怕反而炸出来；贴身连斩是女仆对苦力怕的专属处理。
+     */
     private static void applyMeleeKnockback(EntityMaid maid, EntityLivingBase target) {
+        if (target instanceof EntityCreeper) return;
         int kb = net.minecraft.enchantment.EnchantmentHelper
                 .getEnchantmentLevel(net.minecraft.init.Enchantments.KNOCKBACK, maid.getHeldItemMainhand());
         float strength = 0.35F + kb * 0.5F;

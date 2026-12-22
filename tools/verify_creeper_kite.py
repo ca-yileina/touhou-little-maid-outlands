@@ -4,10 +4,9 @@
 TLM 1.12.2 Outlands - 苦力怕处理对齐上游 26.1.2 契约校验
 
 上游对苦力怕的处理是三件事（已逐项核对参考-上游26.1.2）：
-  1. event/EntityJoinWorldEvent：苦力怕加入世界时给 creeper 加
-     AvoidEntityGoal(EntityMaid, 距离6, 远速1.0, 近速1.2)，优先级 1；
-     —— r17 按用户要求移除（那是原版「苦力怕躲猫/豹猫」的逻辑移植到女仆），
-     本门禁 A 段改为断言它已彻底删除；
+  1. 上游 event/EntityJoinWorldEvent 给苦力怕加 AvoidEntityGoal(EntityMaid, 6, 1.0, 1.2)；
+     —— r17 按用户要求移除；r20 曾恢复；r35 按用户要求再次彻底删除，
+     改为女仆自己的苦力怕条令（CreeperDoctrine + MaidCreeperDefense），本门禁 A 段断言删除；
   2. MaidHostilesSensor：只把 8 格内「可见」苦力怕记为 NEAREST_HOSTILE；
   3. MaidPanicTask + MaidRunAwayTask / SetWalkTargetAwayFrom：
      enablePanic 任务（攻击/灭火之外）进入 PANIC，在 homeRadius 内从
@@ -61,24 +60,21 @@ def main():
     maid = strip_comments(read("entity/EntityMaid.java"))
     vehicle = strip_comments(read("entity/ai/MaidVehicleFollow.java"))
 
-    print("[A] r20：恢复上游「苦力怕躲女仆」（CreeperAvoidMaidGoal，对齐 26.1 onCreeperJoinWorld）")
+    print("[A] r35：删除「苦力怕躲女仆」，改为女仆苦力怕条令（CreeperDoctrine + MaidCreeperDefense）")
     all_java = "".join(f.read_text(encoding="utf-8") for f in PKG.rglob("*.java"))
     camg = (PKG / "entity/ai/CreeperAvoidMaidGoal.java")
     mwe = (PKG / "event/MaidWorldEvents.java")
-    check("A1 CreeperAvoidMaidGoal / MaidWorldEvents 源文件已恢复",
-          camg.exists() and mwe.exists())
-    camg_src = camg.read_text(encoding="utf-8") if camg.exists() else ""
-    mwe_src = mwe.read_text(encoding="utf-8") if mwe.exists() else ""
-    check("A2 CreeperAvoidMaidGoal 继承 EntityAIAvoidEntity<EntityMaid>，6/1.0/1.2",
-          "extends EntityAIAvoidEntity<EntityMaid>" in camg_src
-          and "AVOID_DISTANCE = 6.0F" in camg_src
-          and "FAR_SPEED = 1.0D" in camg_src and "NEAR_SPEED = 1.2D" in camg_src)
-    check("A3 MaidWorldEvents 服务端 EntityJoinWorldEvent 注册到苦力怕 tasks 优先级 1（去重）",
-          "EntityJoinWorldEvent" in mwe_src and "instanceof EntityCreeper" in mwe_src
-          and "addTask(1, new CreeperAvoidMaidGoal" in mwe_src and "isRemote" in mwe_src)
-    check("A4 主类注册 MaidWorldEvents 到事件总线",
-          "new com.github.tartaricacid.touhoulittlemaid.event.MaidWorldEvents()" in main_src
-          or "register(new MaidWorldEvents" in main_src)
+    check("A1 CreeperAvoidMaidGoal / MaidWorldEvents 源文件不存在",
+          not camg.exists() and not mwe.exists())
+    check("A2 源码无 EntityAIAvoidEntity<EntityMaid> / CreeperAvoidMaidGoal / MaidWorldEvents",
+          "EntityAIAvoidEntity<EntityMaid>" not in all_java
+          and "CreeperAvoidMaidGoal" not in all_java and "MaidWorldEvents" not in all_java)
+    check("A3 主类不再注册苦力怕避让事件",
+          "MaidWorldEvents" not in main_src)
+    check("A4 女仆自己的苦力怕条令就位（恐慌 8 格 + MaidCreeperDefense + CreeperDoctrine）",
+          "8.0D * 8.0D" in read("entity/ai/MaidCombatLogic.java")
+          and "MaidCreeperDefense.selfThreat(maid)" in read("entity/MaidBrainAi.java")
+          and (PKG / "ai/CreeperDoctrine.java").exists())
 
     print("[B] MaidHostilesSensor：8 格内可见苦力怕")
     nearest = combat[combat.find("public static EntityLivingBase nearestThreat"):]

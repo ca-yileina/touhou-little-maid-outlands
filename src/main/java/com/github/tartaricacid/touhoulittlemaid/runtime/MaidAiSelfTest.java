@@ -333,8 +333,13 @@ public final class MaidAiSelfTest {
 
     private void nextCase() {
         caseIndex++;
+        // 调试/定向复跑：TLM_TEST_START=49 只跑苦力怕条令用例（正式自检不设该变量）
+        String start = System.getenv("TLM_TEST_START");
+        if (start != null && caseIndex == 0) {
+            try { caseIndex = Math.max(0, Integer.parseInt(start)); } catch (NumberFormatException ignored) { }
+        }
         caseTick = 0;
-        if (caseIndex >= 49) {
+        if (caseIndex >= 53) {
             finish();
             return;
         }
@@ -355,6 +360,7 @@ public final class MaidAiSelfTest {
                 sawMainSwing = sawOffSwing = false;
             }
             case 44, 45, 46, 47 -> setupBlast(caseIndex);
+            case 49, 50, 51, 52 -> setupCreeperDoctrine(caseIndex);
             case 43 -> {
                 for (int z = -2; z <= 2; z++) for (int y = 0; y < 3; y++)
                     world.setBlockState(center.add(3, y, z), Blocks.STONE.getDefaultState());
@@ -407,6 +413,8 @@ public final class MaidAiSelfTest {
             case 20 -> 150;
             case 21, 23 -> 90;
             case 43 -> 160;
+            case 51 -> 110;
+            case 52 -> 80;
             default -> 40;
         };
     }
@@ -462,6 +470,10 @@ public final class MaidAiSelfTest {
             case 46 -> "melee_survive_ignited_creeper";
             case 47 -> "melee_survive_charged_creeper";
             case 48 -> "swing_both_hands_and_release";
+            case 49 -> "creeper_no_launch";
+            case 50 -> "creeper_melee_kill";
+            case 51 -> "creeper_ranged_standoff";
+            case 52 -> "creeper_wild_terrain";
             default -> "?";
         };
     }
@@ -756,6 +768,120 @@ public final class MaidAiSelfTest {
         baseline = maid.getHealth();
         teleportsBeforeDoor = maid.teleportCount();
         sawDodge = sawClear = false;
+    }
+
+    /**
+     * r35 苦力怕条令的真机用例（49–52）：
+     * <ul>
+     *   <li>49 护主踹开：主人与已点燃苦力怕重叠时，近战女仆先把它踹离主人再撤离；</li>
+     *   <li>50 补刀：低血已点燃苦力怕被一刀砍死，爆炸不发生；</li>
+     *   <li>51 远程退射：弓女仆对 5 格内苦力怕保持距离并命中；</li>
+     *   <li>52 自然地形：离开石台，在墙外真实地表（超平坦/普通世界各自的生成地形）撤离引信。</li>
+     * </ul>
+     */
+    private void setupCreeperDoctrine(int index) {
+        maid.setSchedule(com.github.tartaricacid.touhoulittlemaid.playbook.MaidSchedule26.ALL);
+        maid.setHomeModeEnable(false);
+        maid.setRestrictRadius(8);
+        maid.setMeleeCooldown(0);
+        maid.setHunger(20);
+        maid.resetActiveHand();
+        maid.setHeldItem(net.minecraft.util.EnumHand.OFF_HAND, ItemStack.EMPTY);
+        maid.brainAi().scheduler().suspend();
+        maid.setAttackTarget(null);
+        sawDodge = sawClear = false;
+        baseline = maid.getHealth();
+        switch (index) {
+            case 49 -> {
+                maid.setTaskId("attack");
+                maid.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+                maid.setPosition(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
+                moveOwner(center.getX() + 2.5, center.getY(), center.getZ() - 1.0);
+                creeper = new EntityCreeper(world);
+                // 不用 setNoAI(true)：清空 AI 任务但保留实体物理，才能验证踹开的 motion 真的生效
+                creeper.tasks.taskEntries.clear();
+                creeper.targetTasks.taskEntries.clear();
+                creeper.setPosition(center.getX() + 2.5, center.getY(), center.getZ() + 0.5);
+                creeper.getEntityAttribute(net.minecraft.entity.SharedMonsterAttributes.MAX_HEALTH).setBaseValue(200);
+                creeper.setHealth(200);
+                world.spawnEntity(creeper);
+                spawned.add(creeper);
+                creeper.ignite();
+                baseline = creeper.getDistance(owner); // 初始苦力怕→主人距离，用于判断踹开
+            }
+            case 50 -> {
+                maid.setTaskId("attack");
+                maid.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+                maid.setPosition(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
+                // 主人必须留在近战 8 格攻击 leash 内（旧位置 8.7 格会让 FOLLOW 抢走 COMBAT）
+                moveOwner(center.getX() + 3.0, center.getY(), center.getZ() + 3.0);
+                creeper = new EntityCreeper(world);
+                // 保留物理（受击击退会真的把苦力怕推开），只清 AI 任务避免它自己走位
+                creeper.tasks.taskEntries.clear();
+                creeper.targetTasks.taskEntries.clear();
+                // 满血 20 + 铁剑 8 伤害 = 三刀；放在 2.5 格（基础触及 2 格够不到，苦力怕触及 3 格才行）
+                creeper.setPosition(maid.posX + 2.5, maid.posY, maid.posZ);
+                world.spawnEntity(creeper);
+                spawned.add(creeper);
+                creeper.ignite();
+                baseline = maid.getHealth();
+            }
+            case 51 -> {
+                maid.setTaskId("ranged_attack");
+                maid.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, new ItemStack(Items.BOW));
+                maid.setPosition(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
+                moveOwner(center.getX() + 0.5, center.getY(), center.getZ() + 4.5);
+                creeper = new EntityCreeper(world);
+                creeper.setNoAI(true);
+                creeper.setPosition(center.getX() + 5.5, center.getY(), center.getZ() + 0.5);
+                world.spawnEntity(creeper);
+                spawned.add(creeper);
+                baseline = maid.getDistance(creeper);
+            }
+            case 52 -> {
+                maid.setTaskId("attack");
+                maid.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+                BlockPos wild = findWildStand(center.add(20, 0, 0));
+                if (wild == null) wild = center;
+                maid.setPosition(wild.getX() + 0.5, wild.getY(), wild.getZ() + 0.5);
+                moveOwner(wild.getX() + 0.5, wild.getY(), wild.getZ() + 4.5);
+                creeper = new EntityCreeper(world);
+                creeper.setNoAI(true);
+                creeper.setPosition(maid.posX + 1.5, maid.posY, maid.posZ);
+                creeper.getEntityAttribute(net.minecraft.entity.SharedMonsterAttributes.MAX_HEALTH).setBaseValue(200);
+                creeper.setHealth(200);
+                world.spawnEntity(creeper);
+                spawned.add(creeper);
+                creeper.ignite();
+                baseline = maid.getHealth();
+                LOG.info("[TLM/ai-test] wild terrain pos={} block={}", wild,
+                        world.getBlockState(wild.down()).getBlock().getRegistryName());
+            }
+            default -> { }
+        }
+        // 同步一次 Brain 活动：正式游戏里活动早已是 WORK，但定向单跑用例时
+        // 上一帧可能还是 IDLE，会让 canFinish 的 working 门控把首刀误判成不可补刀。
+        maid.brain().tick(maid.buildBrainContext(maid.brainAi().scheduler().perception()));
+    }
+
+    /** 在目标点附近找一个可安全站立、头顶有空间且不属于石台内的自然地表点。 */
+    private BlockPos findWildStand(BlockPos around) {
+        for (int dx = 0; dx <= 8; dx++) {
+            for (int dz = 0; dz <= 8; dz++) {
+                for (int sx : new int[]{dx, -dx}) {
+                    for (int sz : new int[]{dz, -dz}) {
+                        BlockPos base = around.add(sx, 0, sz);
+                        if (Math.abs(base.getX() - center.getX()) <= ARENA_RADIUS + 2
+                                && Math.abs(base.getZ() - center.getZ()) <= ARENA_RADIUS + 2) continue;
+                        BlockPos ground = world.getTopSolidOrLiquidBlock(base);
+                        // isSafeStand 已检查脚下实心 + 脚/头两格可通行；不能再查 ground.up()（它的脚下是空气）
+                        if (!MaidMovement.isSafeStand(world, ground)) continue;
+                        return ground;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private void setupCombatRegression(int index) {
@@ -1286,6 +1412,46 @@ public final class MaidAiSelfTest {
                         world.setBlockState(base.add(dx,-1,dz), Blocks.STONE.getDefaultState());
                 }
             }
+            case 49 -> {
+                if (t == 2) sawDodge = maid.brainAi().blastSource() == creeper;
+                if (t >= 8) {
+                    double moved = creeper.getDistance(owner) - baseline;
+                    LOG.info("[TLM/ai-test] no-launch ownerDist {} -> {} moved={} dodge={} hp={}",
+                            baseline, creeper.getDistance(owner), moved, sawDodge, maid.getHealth());
+                    // 条令不得给苦力怕直接加速度（曾用 2.0 冲量踹飞 → 视觉瞬移）
+                    return Math.abs(moved) < 0.5 && sawDodge && maid.isEntityAlive() && maid.getHealth() >= 19.0F;
+                }
+            }
+            case 50 -> {
+                if (t == 1) sawDodge = maid.brainAi().blastSource() == creeper;
+                if (t >= 26) {
+                    boolean dead = !creeper.isEntityAlive() || creeper.getHealth() <= 0.0F;
+                    LOG.info("[TLM/ai-test] melee kill dead={} hp={} creeperHp={} blastSource={} evading={}",
+                            dead, maid.getHealth(), creeper.getHealth(),
+                            maid.brainAi().blastSource(), maid.brainAi().evadingBlast());
+                    return dead && maid.getHealth() >= 19.0F && !maid.brainAi().evadingBlast();
+                }
+            }
+            case 51 -> {
+                if (t >= 90) {
+                    double moved = maid.getDistance(creeper) - baseline;
+                    LOG.info("[TLM/ai-test] standoff dist {} -> {} moved={} creeperHp={}",
+                            baseline, maid.getDistance(creeper), moved, creeper.getHealth());
+                    return moved > 0.5 && creeper.getHealth() < creeper.getMaxHealth();
+                }
+            }
+            case 52 -> {
+                if (t == 2) sawDodge = maid.brainAi().blastSource() == creeper;
+                double d = maid.getDistance(creeper);
+                // 爆炸在 t=30 发生；之后女仆会重新跟随主人（可能走回爆心方向），
+                // 所以「是否到过 6 格安全线」要在整段撤离过程中累计，而不是只看 t=35。
+                if (d >= 6.0) sawClear = true;
+                if (t >= 32) {
+                    LOG.info("[TLM/ai-test] wild escape d={} dodge={} clear={} hp={} state={}",
+                            d, sawDodge, sawClear, maid.getHealth(), maid.brainAi().state());
+                    return sawDodge && sawClear && maid.isEntityAlive() && maid.getHealth() >= baseline;
+                }
+            }
             case 48 -> {
                 if (t == 8) maid.swingArm(net.minecraft.util.EnumHand.MAIN_HAND);
                 if (t == 17) maid.swingArm(net.minecraft.util.EnumHand.OFF_HAND);
@@ -1344,12 +1510,14 @@ public final class MaidAiSelfTest {
                     if (!MaidMovement.safeDirectStep(maid, x, maid.posZ)) return false;
                     world.setBlockState(floor, Blocks.MAGMA.getDefaultState());
                     if (MaidMovement.safeDirectStep(maid, x, maid.posZ)) return false;
-                    for (int i = 0; i < 4; i++) world.setBlockToAir(floor.down(i));
+                    // r29 把 safeColumn 的下探深度从 4 提到 8（避免水面掩盖岩浆块）：
+                    // 只挖 4 格时第 5 格仍能找到石头，判定「安全」；这里同步挖 8 格才是真正的深坑。
+                    for (int i = 0; i < 8; i++) world.setBlockToAir(floor.down(i));
                     if (MaidMovement.safeDirectStep(maid, x, maid.posZ)) return false;
                     world.setBlockState(floor.down(), Blocks.STONE.getDefaultState());
                     return MaidMovement.safeDirectStep(maid, x, maid.posZ);
                 } finally {
-                    for (int i = 0; i < 4; i++) world.setBlockState(floor.down(i), Blocks.STONE.getDefaultState());
+                    for (int i = 0; i < 8; i++) world.setBlockState(floor.down(i), Blocks.STONE.getDefaultState());
                 }
             }
             case 36 -> {

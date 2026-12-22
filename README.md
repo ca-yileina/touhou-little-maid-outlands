@@ -6,6 +6,8 @@
 
 本移植以上游 **26.1.2（NeoForge）** 为基准，将玩法、模型、动画、AI、GUI、语音与方块等内容按 1.12.2 / Outlands 的 API 重新实现；资源与数值尽量对齐上游，并非在原版 1.12.2 女仆模组上修改。
 
+当前源码对应 **r35（2026-12-21）**，这一版重构了女仆对苦力怕的处理逻辑，修复瞬移与无法击杀等问题，详细变更见 [`CHANGELOG.md`](CHANGELOG.md)。
+
 ## 基本信息
 
 | 项目 | 内容 |
@@ -16,7 +18,7 @@
 | 加载器 | Outlands Loader（Cleanroom 系 / LWJGL3 / Foundation） |
 | 上游版本 | Touhou Little Maid 26.1.2（NeoForge） |
 | 构建环境 | JDK 25 + Gradle 9.8.2（Wrapper） |
-| 运行环境 | JVM 25 及以上 |
+| 运行端 JVM | ≥ 25 |
 | 必需前置 | `SauriaLib-3.2.0-outlands-test.jar`（已附带在 `libs/`） |
 | 许可 | MIT，详见 [`LICENSE.md`](LICENSE.md) |
 

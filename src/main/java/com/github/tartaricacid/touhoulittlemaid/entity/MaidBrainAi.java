@@ -2,7 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.entity;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidBreathAir;
-import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCreeperFuse;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCreeperDefense;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidDoors;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGoalScheduler;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGoals;
@@ -68,14 +68,14 @@ public final class MaidBrainAi extends EntityAIBase {
 
     /** 当前目标名（自检/日志用）。 */
     public String state() {
-        return seekingAir ? "BREATH" : dodgingBlast ? "DODGE" : scheduler.state();
+        return seekingAir ? "BREATH" : evadingBlast ? "DODGE" : scheduler.state();
     }
 
-    /** 是否正在执行引爆规避（自检 / 门禁读取）。 */
-    public boolean dodgingBlast() { return dodgingBlast; }
+    /** 是否正在执行苦力怕撤离（自检 / 门禁读取）。 */
+    public boolean evadingBlast() { return evadingBlast; }
 
     /** 正在撤离的苦力怕（自检读取）；没在撤离时为 null。 */
-    public net.minecraft.entity.monster.EntityCreeper blastSource() { return dodgingBlast ? blastSource : null; }
+    public net.minecraft.entity.monster.EntityCreeper blastSource() { return evadingBlast ? blastSource : null; }
 
     public MaidGoalScheduler scheduler() { return scheduler; }
 
@@ -195,21 +195,78 @@ public final class MaidBrainAi extends EntityAIBase {
     }
 
     /**
-     * 引爆规避（r16 正交层）：正在撤离的苦力怕与「本 tick 是否在撤离」。
-     * 判定与导航见 {@link MaidCreeperFuse}；这里只负责挂起 / 恢复调度。
+     * 苦力怕条令（r35 正交层）：正在撤离的苦力怕与「本 tick 是否在撤离」。
+     * 纯判定见 {@link com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine}，
+     * 实体动作见 {@link MaidCreeperDefense}；这里只负责接线与调度器挂起/恢复。
      */
     private net.minecraft.entity.monster.EntityCreeper blastSource;
-    private boolean dodgingBlast;
-    private boolean startedDodgeSprint;
+    private boolean evadingBlast;
+    private boolean startedEvadeSprint;
+
+    /**
+     * 苦力怕条令每 tick 裁决：
+     * <ul>
+     *   <li>自己在已点燃苦力怕的杀伤圈内：近战按剩余血量/伤害/冷却/移动时间算得完
+     *       → 不撤，锁定目标连续砍死；否则（含攻击任务、远程任务、非攻击女仆）
+     *       一律挂起调度、全速撤离；</li>
+     *   <li>自己安全但主人在杀伤圈内：战斗女仆可锁定该苦力怕（远程在圈外射杀，
+     *       近战受 {@code meleeTick} 的 standoff 约束，只在算得完时才贴近）；</li>
+     *   <li>已撤出圈外但引信还在烧：原地保持距离，等它炸完/熄灭再恢复调度。</li>
+     * </ul>
+     *
+     * <p>不再对苦力怕施加任何速度冲量（踹飞会瞬移）；主人保护靠「优先击杀」完成。
+     */
+    private void tickCreeperDefense() {
+        net.minecraft.entity.EntityLivingBase owner = maid.getOwner();
+        net.minecraft.entity.monster.EntityCreeper danger = MaidCreeperDefense.selfThreat(maid);
+        if (danger != null) {
+            if (MaidCreeperDefense.canFinish(maid, danger)) {
+                // 算得完（可能多刀）：不撤，锁定这只苦力怕交给正常近战结算（爆炸不会发生）。
+                endBlastEvade();
+                maid.setAttackTarget(danger);
+                return;
+            }
+            if (!evadingBlast) beginBlastEvade(danger);
+            if (!maid.isSprinting()) {
+                maid.setSprinting(true);
+                startedEvadeSprint = true;
+            }
+            blastSource = danger;
+            MaidCreeperDefense.evade(maid, danger);
+            return;
+        }
+
+        // 自己不在杀伤圈内：主人在圈内时，战斗女仆把该苦力怕纳入目标（远程在安全距离射杀）。
+        if (owner != null) {
+            net.minecraft.entity.monster.EntityCreeper threat = MaidCreeperDefense.ownerThreat(maid);
+            if (threat != null
+                    && MaidCombatLogic.isCombatTask(maid) && MaidCombatLogic.isValidTarget(maid, threat)
+                    && MaidCombatLogic.withinAttackLeash(maid, threat) && maid.canEntityBeSeen(threat)) {
+                endBlastEvade();
+                maid.setAttackTarget(threat);
+                return;
+            }
+        }
+
+        if (evadingBlast && MaidCreeperDefense.stillArmed(maid, blastSource)) {
+            // 刚跨过安全边界时保持距离，防止追击或跟随把女仆拉回爆心。
+            stopEvadeSprint();
+            maid.setMoveStrafing(0);
+            maid.getNavigator().clearPath();
+            MaidMovement.stopDirectMove(maid);
+        } else {
+            endBlastEvade();
+        }
+    }
 
     /**
      * 开始撤离：挂起调度器（正在跑的目标统一 stop），离开坐姿 / 坐垫，
      * 放下会拖慢移动的手部动作，并给一个背离冲量。
      */
-    private void beginBlastDodge(net.minecraft.entity.monster.EntityCreeper creeper) {
+    private void beginBlastEvade(net.minecraft.entity.monster.EntityCreeper creeper) {
         scheduler.suspend();
         stuck.reset();
-        dodgingBlast = true;
+        evadingBlast = true;
         blastSource = creeper;
         // 与 PanicGoal.start 同一规则（对齐 26.1 MaidRunAwayTask.start）：
         // 危险时先离开坐姿 / 坐垫，但与玩家同乘的载具不强行解散。
@@ -225,7 +282,7 @@ public final class MaidBrainAi extends EntityAIBase {
         maid.setMoveStrafing(0);
         maid.getNavigator().clearPath();
         MaidMovement.stopDirectMove(maid);
-        MaidCreeperFuse.kick(maid, creeper);
+        MaidCreeperDefense.kick(maid, creeper);
         if (maid.hasCustomName() && maid.getName().startsWith("AI-")) {
             TouhouLittleMaid.LOGGER.info("[TLM/ai] {} state=DODGE powered={} d={}",
                     maid.getName(), creeper.getPowered(),
@@ -233,20 +290,20 @@ public final class MaidBrainAi extends EntityAIBase {
         }
     }
 
-    /** 引爆威胁解除（已炸 / 引信熄灭 / 已远离威胁）：清掉撤离路径，让调度器从干净状态接手。 */
-    private void endBlastDodge() {
-        if (!dodgingBlast) return;
-        stopDodgeSprint();
-        dodgingBlast = false;
+    /** 威胁解除（已炸 / 引信熄灭 / 已远离威胁）：清掉撤离路径，让调度器从干净状态接手。 */
+    private void endBlastEvade() {
+        if (!evadingBlast) return;
+        stopEvadeSprint();
+        evadingBlast = false;
         blastSource = null;
         maid.getNavigator().clearPath();
         MaidMovement.stopDirectMove(maid);
         scheduler.perception().invalidate();
     }
 
-    private void stopDodgeSprint() {
-        if (startedDodgeSprint) maid.setSprinting(false);
-        startedDodgeSprint = false;
+    private void stopEvadeSprint() {
+        if (startedEvadeSprint) maid.setSprinting(false);
+        startedEvadeSprint = false;
     }
 
     private AttackTaskExecutor rideCombat;
@@ -347,7 +404,7 @@ public final class MaidBrainAi extends EntityAIBase {
         if (com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidVehicleFollow.tick(maid)) {
             scheduler.suspend();
             releaseAirPath();
-            endBlastDodge();
+            endBlastEvade();
             stuck.reset();
             tickPassenger();
             return;
@@ -362,7 +419,7 @@ public final class MaidBrainAi extends EntityAIBase {
             // 原样带到下车之后。统一交给调度器收尾。
             scheduler.suspend();
             releaseAirPath();
-            endBlastDodge();
+            endBlastEvade();
             stuck.reset();
             tickPassenger();
             return;
@@ -404,54 +461,21 @@ public final class MaidBrainAi extends EntityAIBase {
             releaseAirPath();
         }
 
-        // 2.55) 引爆规避（正交层，r16）—— 苦力怕引信点燃且女仆在杀伤圈内时挂起调度器、
-        //       全速撤离。上游只做了「苦力怕躲女仆」这一半；1.12.2 的苦力怕按它与
-        //       玩家的距离点引信，女仆贴脸挥剑就会一起被炸飞（实机日志两次
-        //       「女仆被爬行者炸死了」）。详见 MaidCreeperFuse 的契约说明。
+        // 2.55) 苦力怕条令（正交层，r35）—— 不再移植「苦力怕怕女仆」，也不让攻击女仆
+        //       无脑死磕：引信点燃且女仆在杀伤圈内时，能一刀砍死就砍死，否则所有女仆
+        //       都先撤出杀伤圈（主人也在圈内且够得着时先踹开苦力怕）。
         //       放在缺氧之后（憋气保命优先级更高），举盾之前（举盾会拖慢撤离）。
         if (seekingAir) {
-            endBlastDodge();
-        } else if (com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCombatLogic.isCombatTask(maid)) {
-            // 用户定策（选A）：近战攻击女仆死磕苦力怕 —— 绝不因引信点燃而后撤。
-            // 后撤只会把爆炸「搬到」女仆追不到的地方（基地/玩家），并不能取消爆炸；
-            // 唯一真正减少苦力怕炸基地的是让攻击女仆贴住苦力怕、把它砍死在引信烧完前
-            // （哪怕同归于尽，爆炸也锁死在女仆位置而非建筑）。配合移除
-            // CreeperAvoidMaidGoal（苦力怕躲女仆 → 反而绕去炸玩家），攻击女仆始终咬住苦力怕。
-            endBlastDodge();
-            // r32 强化拦截（接受偏离上游）：在死磕之外，若主人被已点燃苦力怕逼到杀伤圈内，
-            // 战斗女仆把该苦力怕朝「远离主人」方向击退，把爆炸点挪出主人脚下。
-            // 默认开，TLM_CREEPER_INTERCEPT=0 关。
-            var threat = MaidCreeperFuse.ownerThreat(maid);
-            if (threat != null) {
-                net.minecraft.entity.EntityLivingBase owner = maid.getOwner();
-                if (owner != null) MaidCreeperFuse.shoveAwayFrom(maid, threat, owner);
-            }
+            endBlastEvade();
         } else {
-            var danger = MaidCreeperFuse.danger(maid);
-            if (danger != null) {
-                if (!dodgingBlast) beginBlastDodge(danger);
-                if (!maid.isSprinting()) {
-                    maid.setSprinting(true);
-                    startedDodgeSprint = true;
-                }
-                blastSource = danger;
-                MaidCreeperFuse.retreat(maid, danger);
-            } else if (dodgingBlast && MaidCreeperFuse.stillArmed(maid, blastSource)) {
-                // 刚跨过安全边界时保持距离，防止追击或跟随把女仆拉回爆心。
-                stopDodgeSprint();
-                maid.setMoveStrafing(0);
-                maid.getNavigator().clearPath();
-                MaidMovement.stopDirectMove(maid);
-            } else {
-                endBlastDodge();
-            }
+            tickCreeperDefense();
         }
 
         // 2.6) 举盾格挡（v116）—— 对齐 26.1 MaidUseShieldTask。
         //      正交行为：副手是盾且 8 格内有攻击目标时举盾，与 Goal 仲裁并存。
         //      放在感知之后，读的是本 tick 刚刷新的 getAttackTarget()。
         //      撤离期间跳过：此刻 8 格内几乎必然有目标，举起盾反而跑不快。
-        if (!dodgingBlast) maid.updateShieldBlock();
+        if (!evadingBlast) maid.updateShieldBlock();
 
         // 2.7) 脚边拾取（正交层）—— 对齐 26.1「拾取是 CORE 常驻行为，可与跟随并行」。
         //      此前近身吸收只写在 PickupGoal.tick 里，而调度器 acquire() 遇到正在
@@ -471,7 +495,7 @@ public final class MaidBrainAi extends EntityAIBase {
         maid.brain().tick(maid.buildBrainContext(scheduler.perception()));
         maid.applyBrainDecision(maid.brain().lastDecision());
 
-        if (seekingAir || dodgingBlast) return;
+        if (seekingAir || evadingBlast) return;
 
         // 4) 目标仲裁与执行
         // 使用本 tick 的日程。缺氧期间已提前返回，坐下、休息时不做主动扫描。

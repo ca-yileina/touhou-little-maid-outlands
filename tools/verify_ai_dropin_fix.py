@@ -97,13 +97,15 @@ check("F5b HealGoal 优先级为 5（原 4）", "return 5;" in heal)
 check("F5c HealGoal.tick 不再 clearPath", "clearPath()" not in heal)
 
 print("== F6 逃离方向（backAway + fleeFrom threat 重合 fallback）==")
-check("F6a 旧苦力怕专属 backAway 已移除（改由 runAwayFrom / MaidCreeperFuse）",
+check("F6a 旧苦力怕专属 backAway 已移除（改由 runAwayFrom / MaidCreeperDefense）",
       "public static void backAway(" not in move)
 all_java = "".join(p.read_text(encoding="utf-8") for p in PKG.rglob("*.java"))
-check("F6b r20：苦力怕躲女仆已恢复（上游 CreeperAvoidMaidGoal，对齐 onCreeperJoinWorld）",
-      (PKG / "entity/ai/CreeperAvoidMaidGoal.java").exists()
-      and (PKG / "event/MaidWorldEvents.java").exists()
-      and "extends EntityAIAvoidEntity<EntityMaid>" in all_java)
+check("F6b r35：苦力怕躲女仆已删除，改为女仆苦力怕条令（CreeperDoctrine/MaidCreeperDefense）",
+      not (PKG / "entity/ai/CreeperAvoidMaidGoal.java").exists()
+      and not (PKG / "event/MaidWorldEvents.java").exists()
+      and "extends EntityAIAvoidEntity<EntityMaid>" not in all_java
+      and (PKG / "ai/CreeperDoctrine.java").exists()
+      and (PKG / "entity/ai/MaidCreeperDefense.java").exists())
 flee = block(move, "public static void fleeFrom(")
 check("F6d fleeFrom 无威胁分支仍朝 -forward（+sin/-cos）",
       "dx = Math.sin" in flee and "dz = -Math.cos" in flee)

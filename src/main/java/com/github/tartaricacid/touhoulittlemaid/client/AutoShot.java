@@ -1214,12 +1214,16 @@ public final class AutoShot {
                 next(1);
                 // 传 WorldSettings 强制新建世界：传 null 会去加载旧存档，
                 // 旧存档若被上轮自检的淹水场地/实体残留污染，初始条件不确定。
+                boolean flat = "flat".equalsIgnoreCase(System.getenv("TLM_TEST_WORLD"));
+                net.minecraft.world.WorldType worldType = flat
+                        ? net.minecraft.world.WorldType.FLAT : net.minecraft.world.WorldType.DEFAULT;
+                LOG.info("[autoshot-ai] 世界类型 = {}", flat ? "FLAT（超平坦）" : "DEFAULT（真实地形）");
                 net.minecraft.world.WorldSettings settings = new net.minecraft.world.WorldSettings(
                         20261124L,
                         net.minecraft.world.GameType.CREATIVE,
                         false,
                         false,
-                        net.minecraft.world.WorldType.DEFAULT);
+                        worldType);
                 mc.addScheduledTask(() -> mc.launchIntegratedServer("New World", "New World", settings));
             }
             return;
@@ -1252,7 +1256,7 @@ public final class AutoShot {
             case 1 -> {
                 // 自检从 7 个用例扩到 10 个（含找床、开门、自愈），
                 // 总预算约 1300 tick。给到 1600，留出世界加载与用例间隔的余量。
-                if (tick > 1600) {
+                if (tick > 1900) {
                     LOG.info("[autoshot-ai] GECKO swing plays={} samples={}",
                             EntityMaid.SWING_HAND_PLAY_COUNT.get(), EntityMaid.SWING_PREDICATE_TICK.get());
                     pendingShot = "ai-02-mid";

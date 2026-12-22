@@ -97,16 +97,19 @@ def main():
     check("MaidWater.tick 写入同步标志 setWaterSwimming",
           "maid.setWaterSwimming(swimming);" in water)
 
-    print("[3] r17：已移除「苦力怕躲女仆」（原版猫对苦力怕的逻辑不再移植到女仆）")
+    print("[3] r35：删除「苦力怕躲女仆」，女仆用统一苦力怕条令应对")
     main_src = read("TouhouLittleMaid.java")
     all_java = "".join(f.read_text(encoding="utf-8") for f in PKG.rglob("*.java"))
-    check("CreeperAvoidMaidGoal / MaidWorldEvents 源文件存在（r20 恢复上游苦力怕躲女仆）",
-          (PKG / "entity/ai/CreeperAvoidMaidGoal.java").exists()
-          and (PKG / "event/MaidWorldEvents.java").exists())
-    check("源码含 EntityAIAvoidEntity<EntityMaid> / CreeperAvoidMaidGoal（r20 恢复）",
-          "extends EntityAIAvoidEntity<EntityMaid>" in all_java
-          and "CreeperAvoidMaidGoal" in all_java)
-    check("主类注册 MaidWorldEvents（r20 恢复）", "MaidWorldEvents" in main_src)
+    check("CreeperAvoidMaidGoal / MaidWorldEvents 源文件不存在",
+          not (PKG / "entity/ai/CreeperAvoidMaidGoal.java").exists()
+          and not (PKG / "event/MaidWorldEvents.java").exists())
+    check("源码无 EntityAIAvoidEntity<EntityMaid> / CreeperAvoidMaidGoal",
+          "EntityAIAvoidEntity<EntityMaid>" not in all_java
+          and "CreeperAvoidMaidGoal" not in all_java)
+    check("主类不再注册 MaidWorldEvents", "MaidWorldEvents" not in main_src)
+    check("苦力怕条令纯决策与实体层就位",
+          (PKG / "ai/CreeperDoctrine.java").exists()
+          and (PKG / "entity/ai/MaidCreeperDefense.java").exists())
 
     print("[4] 女仆恐慌逃跑对齐 MaidHostilesSensor + MaidRunAwayTask")
     check("nearestThreat 只认 8 格内可见苦力怕",
@@ -158,7 +161,7 @@ def main():
     # 是虚假覆盖。现改为直接从 Java 源码提取真实常量断言。
     water_src = read("entity/ai/MaidWater.java")
     move_src2 = read("entity/ai/MaidMovement.java")
-    avoid_src = read("entity/ai/CreeperAvoidMaidGoal.java")
+    doctrine_src = read("ai/CreeperDoctrine.java")
 
     m = re.search(r"SURFACE_JUMP_CHANCE\s*=\s*([0-9.]+)D", water_src)
     check("MaidWater 蹬水概率 = 0.8（对齐上游 MaidSwimJumpTask(0.8f)）",
@@ -166,15 +169,18 @@ def main():
     check("MaidWater 仅对深水/需迈步蹬水（浅水不每 tick 上顶）",
           "isInWater" in water_src and "onGround" in water_src)
 
-    av = re.search(r"AVOID_DISTANCE\s*=\s*([0-9.]+)F", avoid_src)
-    fs = re.search(r"FAR_SPEED\s*=\s*([0-9.]+)D", avoid_src)
-    ns = re.search(r"NEAR_SPEED\s*=\s*([0-9.]+)D", avoid_src)
-    check("苦力怕避让距离 = 6.0（上游 onCreeperJoinWorld AvoidEntityGoal 6）",
-          av is not None and av.group(1) == "6.0", av.group(1) if av else "未找到")
-    check("苦力怕避让远速 = 1.0 / 近速 = 1.2",
-          fs is not None and fs.group(1) == "1.0" and ns is not None and ns.group(1) == "1.2")
-    check("CreeperAvoidMaidGoal extends EntityAIAvoidEntity<EntityMaid>",
-          "extends EntityAIAvoidEntity<EntityMaid>" in avoid_src)
+    br = re.search(r"BLAST_RADIUS\s*=\s*([0-9.]+)D", doctrine_src)
+    pr = re.search(r"POWERED_BLAST_RADIUS\s*=\s*([0-9.]+)D", doctrine_src)
+    mg = re.search(r"BLAST_MARGIN\s*=\s*([0-9.]+)D", doctrine_src)
+    check("苦力怕条令：普通爆炸半径 6 / 高压 12 / 余量 1",
+          br is not None and br.group(1) == "6.0"
+          and pr is not None and pr.group(1) == "12.0"
+          and mg is not None and mg.group(1) == "1.0")
+    check("苦力怕条令：引信 30 tick + 补刀余量 3 tick",
+          re.search(r"FUSE_TICKS\s*=\s*30;", doctrine_src) is not None
+          and re.search(r"FINISH_MARGIN\s*=\s*3;", doctrine_src) is not None)
+    check("CreeperDoctrine 不依赖 Minecraft 类（可离线单测）",
+          "import net.minecraft" not in doctrine_src)
 
     ps = re.search(r"PANIC_SPEED\s*=\s*([0-9.]+)D", move_src2)
     pv = re.search(r"PANIC_VERTICAL_RANGE\s*=\s*(\d+)", move_src2)

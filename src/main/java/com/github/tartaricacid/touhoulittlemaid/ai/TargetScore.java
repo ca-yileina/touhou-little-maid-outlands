@@ -23,6 +23,12 @@ public final class TargetScore {
      */
     public static final double DEFEND_BONUS = 9.0D;
 
+    /**
+     * r35 苦力怕先手加权：未点燃、进入 {@code CreeperDoctrine.PROACTIVE_RADIUS}
+     * 的苦力怕额外减 6（约 2.4 格），让战斗女仆在它贴近主人/自己之前先清掉。
+     */
+    public static final double CREEPER_BONUS = 6.0D;
+
     private TargetScore() {}
 
     /**

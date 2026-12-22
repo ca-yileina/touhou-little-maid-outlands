@@ -102,12 +102,13 @@ def main():
     check("R3 举盾格挡仍每 tick 驱动",
           "updateShieldBlock()" in maid or "updateShieldBlock" in maid)
     all_java = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid").rglob("*.java"))
-    check("R4 r20：苦力怕躲女仆已恢复（上游 CreeperAvoidMaidGoal），战斗任务仍无苦力怕专属分支",
-          "extends EntityAIAvoidEntity<EntityMaid>" in all_java
-          and "CreeperAvoidMaidGoal" in all_java
+    check("R4 r35：苦力怕躲女仆已删除，改由女仆苦力怕条令（CreeperDoctrine/MaidCreeperDefense）",
+          "extends EntityAIAvoidEntity<EntityMaid>" not in all_java
+          and "CreeperAvoidMaidGoal" not in all_java
           and "isCreeperFusing" not in combat
           and "CREEPER_SAFE_DISTANCE" not in combat
-          and "8.0D * 8.0D" in combat)
+          and "8.0D * 8.0D" in combat
+          and "MaidCreeperDefense" in all_java)
     check("R5 横扫攻击仍在",
           "sweepAttack" in combat)
 

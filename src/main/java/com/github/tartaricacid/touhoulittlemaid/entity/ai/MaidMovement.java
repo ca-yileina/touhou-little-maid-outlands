@@ -282,7 +282,7 @@ public final class MaidMovement {
     }
 
     /**
-     * <b>远离某个即将爆炸的位置</b>（r16，供 {@link MaidCreeperFuse} 使用）。
+     * <b>远离某个即将爆炸的位置</b>（r16，供 {@link MaidCreeperDefense} 使用）。
      *
      * <p>与 {@link #runAwayFrom} 的区别：落点必须落在 {@code clearRadius}（杀伤圈含余量）
      * 之外，速度用 {@link #DODGE_SPEED}；找不到达标的安全落点时退化为背向直走 ——

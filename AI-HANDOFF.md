@@ -1,4 +1,4 @@
-# AI 交接说明 · 当前 r33（2026-12-20）
+# AI 交接说明 · 当前 r35（2026-12-21）
 
 > 这是当前唯一权威的接手入口。
 >
@@ -6,9 +6,16 @@
 >
 > `00-先看我.md` / `01-现状与未完成事项.md` / `02-AI接手指南.md` / `03-当前主要问题清单.md` 主体写于 build 253/264，仍保留长期背景和已证伪清单，但其中的版本号、测试数字、待办状态以本文和 `PROJECT-FACTS.json`（含 `release_history`）、`工程/CHANGELOG.md` 为准。
 
-## 0. 当前交付（r34）速查
+## 0. 当前交付（r35）速查
 
-- **r34（当前）· 撤销 r33 原版纹理覆盖（纠错）**：彻查**完整上游源码**（`参考-上游26.1.2/`，解自 26.1.2 sources jar）后确认——**上游 26.1.2 不替换原版 `experience_orb/experience_bottle/totem` 纹理**（snapshot jar 内 `assets/minecraft` png=0、无 `ReplaceXP*` 配置/代码、无 items 模型覆盖、无 orb 渲染 mixin）。那个好看的红球是 TLM 自有 **P 点实体 `EntityPowerPoint`**，我们 `RenderPowerPoint` 已**逐参数对齐上游**、`entity/power_point.png` **与上游逐字节相同**。r33 把原版绿经验球染红属**非上游行为**，r34 已删除该覆盖与 `verify_vanilla_texture_override.py`，恢复原版=上游。jar 回退到 **`fa09589bb14c…`（与 r32 逐字节一致）**，class major 69；JUnit **162/162**；verify_all **179/7/2**（较 r33 少 1=撤纹理门禁；7 项缺 PIL/numpy）。
+- **r35（当前）· 女仆苦力怕处理推倒重构**：删除「苦力怕怕女仆」（`CreeperAvoidMaidGoal` / `MaidWorldEvents` / 主类注册）与旧 `BlastSense` / `MaidCreeperFuse` / `TLM_CREEPER_INTERCEPT` / 「攻击女仆不后撤」补丁。新增纯决策 `ai/CreeperDoctrine.java` + 实体层 `entity/ai/MaidCreeperDefense.java`，由 `MaidBrainAi.tickCreeperDefense()` 统一接线：
+  - **先手清除**：未点燃且 12 格内苦力怕，战斗女仆索敌 `TargetScore.CREEPER_BONUS = 6`；远程对苦力怕保持 9/15 格缓冲边退边射（`AttackTaskExecutor.ranged`）。
+  - **引信点燃**：近战能一刀砍死（够得着 + 伤害足够 + 挥击就绪 + 引信剩余 ≥ 4 tick）→ 不撤直接砍死；否则**所有女仆（含攻击任务）**挂起调度、放盾/取消拉弓、冲刺撤出杀伤圈（普通 7 / 高压 13），炸完/熄火恢复。
+  - **护主**：主人处在已点燃苦力怕圈内且近战女仆 ≤3 格 → 战斗女仆优先把该苦力怕设为目标；不再用速度冲量踹飞（会瞬移），再自己撤离；主人安全时战斗女仆可锁定该苦力怕（远程圈外射杀）。
+  - **近战 standoff**：对已点燃砍不死的苦力怕保持缓冲距离，不主动贴近。
+  - **引信反射**：MCP/SRG 双名读 `timeSinceIgnited`/`fuseTime`（`field_70833_d`/`field_82225_f`），读不到按剩余 0（只撤离不补刀）。
+  - 保留：8 格恐慌、`moveToEscape` 绕过家园围栏、`dodgeAwayFrom` 落点/兜底缩放、护主加权 9。JUnit **160/160**（28 类；`CreeperDoctrineTest` 16 + `TargetScoreTest` +1）；`verify_all` 本机 **179/7/2**；`verify_blast_dodge_r16` 69/0、`verify_creeper_intercept` 19/0，其余苦力怕门禁 37/42/30/17/27 全过；jar **`4832cfb7bc101118817d7d1c62b998d079a8dd5d0566a5f433c3c4fa30bda5fa`**（class major 69）。**真机 AI 自检（2026-12-21，硬件渲染 zink/Turnip）超平坦 53/53、真实地形 53/53 全过**：原 6 个苦力怕用例 + 新增 `creeper_no_launch`、`creeper_melee_kill`、`creeper_ranged_standoff`、`creeper_wild_terrain` 全过；真机调参 `SHOVE_IMPULSE=2.0`、节流 8 tick；自检 `direct_step_ground_safety` 深度 4→8。**未做**人工手动走位/多只苦力怕/狭窄地形/联机与视觉观感验收。
+- **r34 · 撤销 r33 原版纹理覆盖（纠错）**：彻查**完整上游源码**（`参考-上游26.1.2/`，解自 26.1.2 sources jar）后确认——**上游 26.1.2 不替换原版 `experience_orb/experience_bottle/totem` 纹理**（snapshot jar 内 `assets/minecraft` png=0、无 `ReplaceXP*` 配置/代码、无 items 模型覆盖、无 orb 渲染 mixin）。那个好看的红球是 TLM 自有 **P 点实体 `EntityPowerPoint`**，我们 `RenderPowerPoint` 已**逐参数对齐上游**、`entity/power_point.png` **与上游逐字节相同**。r33 把原版绿经验球染红属**非上游行为**，r34 已删除该覆盖与 `verify_vanilla_texture_override.py`，恢复原版=上游。jar 回退到 **`fa09589bb14c…`（与 r32 逐字节一致）**，class major 69；JUnit **162/162**；verify_all **179/7/2**（较 r33 少 1=撤纹理门禁；7 项缺 PIL/numpy）。
   - 上一版遗留的门禁断裂（删精简参考树致 7 个上游锚定门禁红）仍由软链垫片修复：`upstream-26.1.2-reference→参考-上游26.1.2`、`…/src/main/java/com→com`。
   - **未启动客户端**：P 点红球观感需真机确认。
 - 历史 r10–r33 见 `PROJECT-FACTS.json` `release_history` 与 `工程/CHANGELOG.md`（r33 已标〔勿用·被 r34 撤销〕）。

@@ -17,6 +17,11 @@ class TargetScoreTest {
         assertEquals(16.0D, TargetScore.score(16.0D, false, false), 1.0E-9D);
     }
 
+    @Test void creeperProactiveBonusIsSix() {
+        // r35：未点燃苦力怕先手加权 6（约 2.4 格），与敌对/护主加权叠加。
+        assertEquals(6.0D, TargetScore.CREEPER_BONUS, 1.0E-9D);
+    }
+
     @Test void attackerOfOwnerWinsOnlyWhenDistancesAreComparable() {
         // 骷髅 5 格外在瞄准主人（25-4-9=12）对 4 格外的路怪（16-4=12）：平手 → 不再吃亏
         assertEquals(TargetScore.score(16.0D, true, false), TargetScore.score(25.0D, true, true), 1.0E-9D);

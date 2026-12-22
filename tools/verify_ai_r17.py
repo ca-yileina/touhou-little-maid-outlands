@@ -4,7 +4,7 @@
 
 本轮两件事：
   A. 移除「苦力怕躲女仆」（原版猫/豹猫对苦力怕的逻辑被移植到了女仆身上；
-     用户要求删除）。保留女仆对苦力怕的恐慌逃离与引信规避。
+     用户要求删除）。r20 曾恢复，r35 再次彻底删除并改为女仆自己的苦力怕条令。
   B. 新增「动物跟随拿着诱饵的女仆」：对齐上游 26.1
      {@code EntityJoinWorldEvent.onAnimalJoinWorld} 的 MaidTemptGoal。
      1.12.2 用 EntityJoinWorldEvent 找动物已有的 EntityAITempt，反射读出
@@ -51,21 +51,20 @@ def main():
     test = (ROOT / "src/test/java/com/github/tartaricacid/touhoulittlemaid/ai/TemptFollowTest.java").read_text(encoding="utf-8") \
         if (ROOT / "src/test/java/com/github/tartaricacid/touhoulittlemaid/ai/TemptFollowTest.java").exists() else ""
 
-    print("== A. 「苦力怕躲女仆」状态（r17 曾移除，r20 按用户决定恢复上游 CreeperAvoidMaidGoal） ==")
+    print("== A. 「苦力怕躲女仆」状态（r35：彻底删除，改为女仆苦力怕条令） ==")
     camg_p = PKG / "entity/ai/CreeperAvoidMaidGoal.java"
     mwe_p = PKG / "event/MaidWorldEvents.java"
-    check("A1 CreeperAvoidMaidGoal / MaidWorldEvents 源文件存在（r20 恢复）",
-          camg_p.exists() and mwe_p.exists())
-    camg_src = camg_p.read_text(encoding="utf-8") if camg_p.exists() else ""
-    check("A2 CreeperAvoidMaidGoal 对齐上游：EntityAIAvoidEntity<EntityMaid> + 6/1.0/1.2 + 优先级1",
-          "extends EntityAIAvoidEntity<EntityMaid>" in camg_src and "6.0F" in camg_src
-          and "MaidWorldEvents" in main_src and "addTask(1, new CreeperAvoidMaidGoal"
-          in (mwe_p.read_text(encoding="utf-8") if mwe_p.exists() else ""))
-    check("A3 主类注册 MaidWorldEvents（r20 恢复上游避让）",
-          "MaidWorldEvents" in main_src and "register" in main_src)
-    check("A4 女仆自己的苦力怕应对保留（恐慌逃离 8 格 + 引信规避正交层）",
+    check("A1 CreeperAvoidMaidGoal / MaidWorldEvents 源文件不存在",
+          not camg_p.exists() and not mwe_p.exists())
+    check("A2 源码无 EntityAIAvoidEntity<EntityMaid> / CreeperAvoidMaidGoal",
+          "EntityAIAvoidEntity<EntityMaid>" not in all_java
+          and "CreeperAvoidMaidGoal" not in all_java)
+    check("A3 主类不再注册 MaidWorldEvents",
+          "MaidWorldEvents" not in main_src)
+    check("A4 女仆自己的苦力怕条令保留（恐慌逃离 8 格 + 补刀/撤离/护主踹开正交层）",
           "8.0D * 8.0D" in read("entity/ai/MaidCombatLogic.java")
-          and "MaidCreeperFuse.danger(maid)" in read("entity/MaidBrainAi.java"))
+          and "MaidCreeperDefense.selfThreat(maid)" in read("entity/MaidBrainAi.java")
+          and (PKG / "ai/CreeperDoctrine.java").exists())
     check("A5 原版猫/豹猫的避让没被误伤（工程未改 EntityCreeper/EntityOcelot）",
           "EntityOcelot" not in goal and "EntityOcelot" not in events)
 
