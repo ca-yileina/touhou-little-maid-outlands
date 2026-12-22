@@ -3,13 +3,19 @@ package com.github.tartaricacid.touhoulittlemaid.block;
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiHandler;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockHorizontal;
 import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
+import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
+import net.minecraft.util.Mirror;
+import net.minecraft.util.Rotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
@@ -30,7 +36,7 @@ import net.minecraft.world.World;
  * @upstream 26.1 block/BlockGarageKit + block/BlockPicnicMat + block/BlockSnackCabinet
  * @parity DEGRADED —— 真实可放置储物；GeckoLib 手办模型 / 女仆自动取食未移植
  */
-public class BlockMaidStorage extends Block {
+public class BlockMaidStorage extends BlockHorizontal {
 
     private final int capacity;
     /** build174：野餐篮 / 零食柜只收食物（对齐上游 PicnicBasketItemHandler.isValid）。 */
@@ -47,6 +53,60 @@ public class BlockMaidStorage extends Block {
         this.setSoundType(SoundType.WOOD);
         this.setHardness(1.2F);
         this.setResistance(3.0F);
+        // 朝向对齐上游 BlockGarageKit / BlockPicnicMat / BlockSnackCabinet 的
+        // HORIZONTAL_FACING：默认 north，放置取玩家朝向的 opposite（正面朝玩家）。
+        this.setDefaultState(this.blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH));
+    }
+
+    // ------------------------------------------------------------------
+    // 朝向（r36：此前无 FACING 状态，TESR 只能固定按南向画，柜子/垫子朝向错位）
+    // ------------------------------------------------------------------
+
+    @Override
+    protected BlockStateContainer createBlockState() {
+        return new BlockStateContainer(this, FACING);
+    }
+
+    @Override
+    public IBlockState getStateFromMeta(int meta) {
+        return this.getDefaultState().withProperty(FACING, EnumFacing.byHorizontalIndex(meta & 3));
+    }
+
+    @Override
+    public int getMetaFromState(IBlockState state) {
+        return state.getValue(FACING).getHorizontalIndex();
+    }
+
+    @Override
+    public IBlockState getStateForPlacement(World world, BlockPos pos, EnumFacing facing,
+                                            float hitX, float hitY, float hitZ, int meta,
+                                            EntityLivingBase placer) {
+        return this.getDefaultState()
+                .withProperty(FACING, placer.getHorizontalFacing().getOpposite());
+    }
+
+    @Override
+    public IBlockState getStateForPlacement(World world, BlockPos pos, EnumFacing facing,
+                                            float hitX, float hitY, float hitZ, int meta,
+                                            EntityLivingBase placer, EnumHand hand) {
+        return this.getStateForPlacement(world, pos, facing, hitX, hitY, hitZ, meta, placer);
+    }
+
+    @Override
+    public void onBlockPlacedBy(World worldIn, BlockPos pos, IBlockState state,
+                                EntityLivingBase placer, ItemStack stack) {
+        worldIn.setBlockState(pos,
+                state.withProperty(FACING, placer.getHorizontalFacing().getOpposite()), 2);
+    }
+
+    @Override
+    public IBlockState withRotation(IBlockState state, Rotation rot) {
+        return state.withProperty(FACING, rot.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    public IBlockState withMirror(IBlockState state, Mirror mirror) {
+        return state.withRotation(mirror.toRotation(state.getValue(FACING)));
     }
 
     public int capacity() { return this.capacity; }

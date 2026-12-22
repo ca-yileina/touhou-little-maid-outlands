@@ -241,6 +241,7 @@ public final class MaidBrainAi extends EntityAIBase {
             net.minecraft.entity.monster.EntityCreeper threat = MaidCreeperDefense.ownerThreat(maid);
             if (threat != null
                     && MaidCombatLogic.isCombatTask(maid) && MaidCombatLogic.isValidTarget(maid, threat)
+                    && MaidCombatLogic.canEngage(maid)   // r39：修 r38 过严，手里/背包有武器就能护主
                     && MaidCombatLogic.withinAttackLeash(maid, threat) && maid.canEntityBeSeen(threat)) {
                 endBlastEvade();
                 maid.setAttackTarget(threat);

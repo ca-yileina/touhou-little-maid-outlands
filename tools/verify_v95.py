@@ -441,7 +441,9 @@ def group_h() -> None:
           and "elements" not in json.loads(up_foot.read_text("utf-8")))
 
     # H7 生成器逐行复刻上游变换链
-    g = (ROOT / "tools/gen_v96_bedrock_bed.py").read_text("utf-8")
+    g = (ROOT / "tools/gen_v96_bedrock_bed.py").read_text("utf-8") + "\n" + (
+        (ROOT / "tools/compile_bedrock_quads.py").read_text("utf-8")
+        if (ROOT / "tools/compile_bedrock_quads.py").is_file() else "")
     check("H7 生成器复刻 NewModelReader / convertOrigin / getRotatedUVs / emptyFacesMask",
           all(k in g for k in ("convertOrigin", "convertPivot", "getRotatedUVs",
                                "emptyFacesMask", "T(0.5,1.5,-0.5)", "uv_rotation")))

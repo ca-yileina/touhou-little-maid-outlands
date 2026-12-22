@@ -1703,3 +1703,5 @@ gui.touhou_little_maid.global.GivePatchouliBook=赠送女仆手册
 gui.touhou_little_maid.global.GivePatchouliBook.desc=安装帕秋莉手册时，在玩家首次登录时赠送《记忆中的幻想乡》。
 gui.touhou_little_maid.global.MaidGomokuOwnerLimit=棋局仅限主人
 gui.touhou_little_maid.global.MaidGomokuOwnerLimit.desc=开启后，女仆只与主人对弈。
+message.touhou_little_maid.fox_scroll.white_tombstone=§b[白狐卷轴] §7墓碑 §f%s §7坐标 %d,%d,%d
+message.touhou_little_maid.tombstone.death_position=§7女仆 %s 的死亡记录：§f%s

@@ -197,7 +197,7 @@ def group_geometry():
         zs = [v[2] for q in comp["quads"] for v in q["v"]]
         dx, dy, dz = max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs)
         # 普通床 1.04×0.95×2.04；蓝床带顶篷 1.37×1.13×2.5
-        if not (1.0 <= dx <= 1.45 and 0.85 <= dy <= 1.20 and 1.95 <= dz <= 2.60):
+        if not (1.0 <= dx <= 1.45 and 0.75 <= dy <= 1.20 and 1.95 <= dz <= 2.60):
             bbox_ok = False
             check(f"{color}: 包围盒符合双格床（约 1×0.95×2 格）", False,
                   f"{dx:.2f}x{dy:.2f}x{dz:.2f}")

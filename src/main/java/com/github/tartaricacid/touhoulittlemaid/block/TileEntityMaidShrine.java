@@ -95,6 +95,12 @@ public class TileEntityMaidShrine extends TileEntity {
                 this.pos.getX() + 1.5D, this.pos.getY() + 2.0D, this.pos.getZ() + 1.5D);
     }
 
+    /** r37：默认 64 格距离剔除会让供奉胶片「靠远消失、靠近又出现」，放宽到 128 格。 */
+    @Override
+    public double getMaxRenderDistanceSquared() {
+        return 128.0D * 128.0D;
+    }
+
     @Override
     public NBTTagCompound getUpdateTag() {
         return this.writeToNBT(new NBTTagCompound());

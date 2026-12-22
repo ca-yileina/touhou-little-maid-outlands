@@ -36,6 +36,15 @@ public class BlockBookshelf extends BlockJoy {
         return SHAPE;
     }
 
+    /**
+     * 本体改由 {@code RenderJoyDecor} TESR 绘制上游 Bedrock 3D 模型
+     * （对齐 26.1 JoyRenderer），方块模型层不再参与，避免旧占位模型叠在网格上。
+     */
+    @Override
+    public net.minecraft.util.EnumBlockRenderType getRenderType(net.minecraft.block.state.IBlockState state) {
+        return net.minecraft.util.EnumBlockRenderType.INVISIBLE;
+    }
+
     @Override
     public TileEntity createNewTileEntity(World worldIn, int meta) {
         return new TileEntityJoy();

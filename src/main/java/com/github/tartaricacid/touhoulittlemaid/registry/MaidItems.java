@@ -427,7 +427,9 @@ public final class MaidItems {
         // 不设创造页签（1.12.2 里 creativeTab == null 即不出现在创造栏）。
         // 修复前这里对所有 id 无条件 setCreativeTab，导致 9 个成就图标
         // 出现在创造栏、能被当普通物品拿走 —— 上游只是成就界面的显示图标。
-        if (ADVANCEMENT_ICON_IDS.contains(name)) {
+        // r38：上游 InitCreativeTabs.displayItems 只收录 SMART_SLAB_EMPTY 与 SMART_SLAB_INIT
+        // 两种魂符；SMART_SLAB_HAS_MAID 是「已收容女仆」的运行时状态物品，不进创造栏。
+        if (ADVANCEMENT_ICON_IDS.contains(name) || "smart_slab_has_maid".equals(name)) {
             return item;
         }
         // 统一挂到本模组自己的页签，别把 66 个物品塞进「杂项」。

@@ -1,4 +1,4 @@
-# AI 交接说明 · 当前 r35（2026-12-21）
+# AI 交接说明 · 当前 r39（2026-12-22）
 
 > 这是当前唯一权威的接手入口。
 >
@@ -6,9 +6,25 @@
 >
 > `00-先看我.md` / `01-现状与未完成事项.md` / `02-AI接手指南.md` / `03-当前主要问题清单.md` 主体写于 build 253/264，仍保留长期背景和已证伪清单，但其中的版本号、测试数字、待办状态以本文和 `PROJECT-FACTS.json`（含 `release_history`）、`工程/CHANGELOG.md` 为准。
 
-## 0. 当前交付（r35）速查
+## 0. 当前交付（r39）速查
 
-- **r35（当前）· 女仆苦力怕处理推倒重构**：删除「苦力怕怕女仆」（`CreeperAvoidMaidGoal` / `MaidWorldEvents` / 主类注册）与旧 `BlastSense` / `MaidCreeperFuse` / `TLM_CREEPER_INTERCEPT` / 「攻击女仆不后撤」补丁。新增纯决策 `ai/CreeperDoctrine.java` + 实体层 `entity/ai/MaidCreeperDefense.java`，由 `MaidBrainAi.tickCreeperDefense()` 统一接线：
+- **r39（当前）· 修复 r38 空手闸门过严导致的战斗变差**：主 jar **`3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9`**（class major 69），JUnit **160/160**，`verify_all` **182/7/2**（7 为缺 PIL/numpy），`verify_r39_fixes` **16/0**、`verify_r38_fixes` **25/0**。
+  1. **用户反馈**：「你修 r38 把女仆的战斗逻辑变差了，r37 就做的还不错」——r38 的 `ensureTaskWeapon` 要求主手正拿本任务理想武器，否则停战，拿剑的远程女仆/弓用坏的女仆全部站桩。
+  2. **修复**：`MaidCombatLogic.ensureTaskWeapon` 改四层（理想武器在手→开战；背包有→换装开战；**主手有任意物品→开战，执行器 `canShoot=false` 退回近战**；真·空手→不索敌/不攻击/清目标）；新增只读 `canEngage` 替换苦力怕补刀/护主锁定里过严的 `hasTaskWeapon`。空手契约四处门控原样保留。
+  3. **自检**：新增 case 54 `ranged_sword_falls_back_to_melee`（远程任务+主手剑+背包无弓，僵尸 HP 20→0 被打死），自检 53→55；case 53 空手不攻击保留。真机 **55/55 全过**（FD750，FLAT）。
+  4. r38 的神龛闪烁/魂符/空手不攻击修复均保留未回退。
+- **r38（回退点）· 神龛像素闪烁 + 魂符创造栏 + 空手不攻击**：主 jar **`2cd81ed0c106e404a145aae75e4a9efc7ebeeddaa36447b65f1d3efbc0e2098f`**（class major 69），JUnit **160/160**，`verify_all` **181/7/2**（7 为缺 PIL/numpy），`verify_r38_fixes` **25/0**、`verify_r36_display_tombstone` **54/0**。
+  1. **神龛闪烁**：共面同向面片 z-fighting（屋顶两坡/屋脊 z 端面、内芯/外壳顶底、[2,3,2]/[0,3,0] 底面）；`models/block/shrine.json` 与 `gen_v90_block_fix.py` 错开 1~2/1000 格（`_Z_NUDGE`）。
+  2. **魂符**：`MaidItems.configure` 对 `smart_slab_has_maid` 跳过 `setCreativeTab`（上游 InitCreativeTabs 只收录 EMPTY + INIT 两种）；仍注册。
+  3. **空手不攻击**：`AttackTaskExecutor.isTaskWeapon` + `MaidCombatLogic.ensureTaskWeapon`（先从背包补武器，仍无则不索敌/不攻击/清目标），门控接入 tick 开头 / refreshAttackTarget / findAttackTarget / tryRefreshAttackTarget / MaidCreeperDefense.canFinish / MaidBrainAi 护主锁定。自检新增 case 53 `empty_hand_no_attack`（PASS）；近战用例补铁剑。
+  4. 自检稳定性：arena 最低 y=5、follow_teleport 20 格、case37 x+0.25、`MaidAiSelfTest.isCompleted()` + AutoShot 等自检结束再截图。真机 53/54（唯一失败 `follow_preempts_work` 属 harness 偶发漂移项）。
+- **r37 · 神龛屋顶/朝向 + 死亡坐标消息 + 远处方块消失**：主 jar **`4d0bd48aad458aa1991ed11caf00f0adcb0c1fd5c66a08c7f701cef028187d50`**（class major 69），JUnit **160/160**，`verify_all` **180/7/2**（7 为缺 PIL/numpy），`verify_r36_display_tombstone` **54/0**、`verify_bedrock_furniture_models` **48/0**。
+  1. **神龛**：`models/block/shrine.json` 两片屋顶 z 轴旋转角取反（Bedrock 与 Java JSON 方向相反，旧版是中间低两侧高的 V 形蝴蝶顶；现为屋脊 23/16 居中最高、檐口向下，与上游编译几何逐角点一致；`gen_v90_block_fix.py` 已同步）；`blockstates/shrine.json` north=0/east=90/south=180/west=270（旧版 north/south 反了 180°）。
+  2. **女仆死亡提示**：`MaidTombstones.sendDeathPosition` 的 `dim` 改命名空间 ID（`minecraft:overworld/the_nether/the_end`，模组维度 `mod:<slug>`，兜底 `dim:N`）；改为翻译键 `message.touhou_little_maid.tombstone.death_position`（中英均已补，灰色、仍受 showDeathMessages 控制）。
+  3. **远处消失**：`isGlobalRenderer` 在 Outlands 无调用方 → 在 `TileEntityJoy` / `TileEntityMaidStorage` / `TileEntityMaidShrine` 覆写 `getRenderBoundingBox()`（放大到模型真实范围）与 `getMaxRenderDistanceSquared()=128²`（默认 64²）。
+  4. 真机取证（FD750，flat + AI 自检 + 家具探针）：`r37-ai-05-shrine-front/06-shrine-back`（山形屋顶、朝向）、`r37-ai-04-far`（72 格仍可见）、`r37-ai-03-furniture`。日志 50 PASS / 1 FAIL（`creeper_no_launch` 偶发，与本轮无关）。`AutoShot` 新增 `teleportCamera`（客户端+服务端双写）。
+- **r36 · 显示修复收尾 + 墓碑**：信标/稻草人 CUTOUT；书架/电脑/键盘 TESR Bedrock 3D；零食柜 root/full/half；家具四向 `BlockHorizontal`；御币 GUI 2D/手持 3D；墓碑全功能。jar `df41ccae1391e13b1d6e5ca87a54707bcb4b577bf619b7a3c5456701a9762a21`。详见 CHANGELOG r36 补记。
+- **r35 · 女仆苦力怕处理推倒重构**：删除「苦力怕怕女仆」（`CreeperAvoidMaidGoal` / `MaidWorldEvents` / 主类注册）与旧 `BlastSense` / `MaidCreeperFuse` / `TLM_CREEPER_INTERCEPT` / 「攻击女仆不后撤」补丁。新增纯决策 `ai/CreeperDoctrine.java` + 实体层 `entity/ai/MaidCreeperDefense.java`，由 `MaidBrainAi.tickCreeperDefense()` 统一接线：
   - **先手清除**：未点燃且 12 格内苦力怕，战斗女仆索敌 `TargetScore.CREEPER_BONUS = 6`；远程对苦力怕保持 9/15 格缓冲边退边射（`AttackTaskExecutor.ranged`）。
   - **引信点燃**：近战能一刀砍死（够得着 + 伤害足够 + 挥击就绪 + 引信剩余 ≥ 4 tick）→ 不撤直接砍死；否则**所有女仆（含攻击任务）**挂起调度、放盾/取消拉弓、冲刺撤出杀伤圈（普通 7 / 高压 13），炸完/熄火恢复。
   - **护主**：主人处在已点燃苦力怕圈内且近战女仆 ≤3 格 → 战斗女仆优先把该苦力怕设为目标；不再用速度冲量踹飞（会瞬移），再自己撤离；主人安全时战斗女仆可锁定该苦力怕（远程圈外射杀）。

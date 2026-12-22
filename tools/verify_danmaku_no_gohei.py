@@ -55,11 +55,12 @@ def main():
     expr_flat = re.sub(r"\s+", "", expr)
     delegates = "usesWeapon(" in expr_flat
 
-    # 提取 usesWeapon 方法体的 DANMAKU 分支
-    um = re.search(r"private boolean usesWeapon\([^)]*ItemStack stack\)\s*\{(.*?)\n    \}", code, re.S)
+    # r38：usesWeapon 改为委托静态 isTaskWeapon(taskId, stack)，isGohei 绑定在
+    # isTaskWeapon 的 danmaku_attack 分支；提取该方法体做同等强度的契约检查。
+    um = re.search(r"public static boolean isTaskWeapon\(String taskId[^)]*ItemStack stack\)\s*\{(.*?)\n    \}", code, re.S)
     um_body = re.sub(r"\s+", "", um.group(1)) if um else ""
-    # DANMAKU 分支必须返回 isGohei(...)；即 isGohei 与 DANMAKU 同处 usesWeapon 方法体
-    bound = delegates and "isGohei" in um_body and "DANMAKU" in um_body
+    # DANMAKU 分支必须返回 isGohei(...)：isGohei 与 danmaku_attack 同处 isTaskWeapon 方法体
+    bound = delegates and "isGohei" in um_body and "danmaku_attack" in um_body
     check("canShoot 委托 usesWeapon 且弹幕分支绑定 isGohei（无御币不得 true）", bound)
 
     # fireDanmaku 里保留 isGohei 防御检查（双重保险）

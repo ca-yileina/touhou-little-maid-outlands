@@ -1,40 +1,7 @@
 {
+  "_comment": "r36：本体改由 RenderJoyDecor TESR 绘制上游 26.1.2 Bedrock 3D 模型；空 elements 防止旧占位立方体叠在网格上。",
   "textures": {
-    "particle": "minecraft:blocks/bookshelf",
-    "all": "minecraft:blocks/bookshelf"
+    "particle": "minecraft:blocks/bookshelf"
   },
-  "elements": [
-    {
-      "from": [
-        1,
-        0,
-        1
-      ],
-      "to": [
-        15,
-        5,
-        15
-      ],
-      "faces": {
-        "down": {
-          "texture": "all"
-        },
-        "up": {
-          "texture": "all"
-        },
-        "north": {
-          "texture": "all"
-        },
-        "south": {
-          "texture": "all"
-        },
-        "west": {
-          "texture": "all"
-        },
-        "east": {
-          "texture": "all"
-        }
-      }
-    }
-  ]
+  "elements": []
 }

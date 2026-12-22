@@ -194,4 +194,23 @@ public class TileEntityMaidStorage extends TileEntity implements IInventory {
             if (slot < this.stacks.size()) this.stacks.set(slot, new ItemStack(tag));
         }
     }
+
+    /**
+     * r37：野餐垫网格横向铺到 ±2.8 格、零食柜高 2 格，Outlands Forge 的
+     * {@code RenderGlobal} 按 {@code getRenderBoundingBox()} 做视锥剔除且没有
+     * {@code isGlobalRenderer} 调用方 —— 默认 1×1×1 盒会让远视角整块消失
+     * （即用户反馈的「靠远了消失，靠近又正常」）。
+     */
+    @Override
+    public net.minecraft.util.math.AxisAlignedBB getRenderBoundingBox() {
+        return new net.minecraft.util.math.AxisAlignedBB(
+                this.pos.getX() - 3.5D, this.pos.getY() - 0.5D, this.pos.getZ() - 3.5D,
+                this.pos.getX() + 4.5D, this.pos.getY() + 3.0D, this.pos.getZ() + 4.5D);
+    }
+
+    /** 对齐上游家具 {@code shouldRenderOffScreen}：放宽距离剔除到 128 格。 */
+    @Override
+    public double getMaxRenderDistanceSquared() {
+        return 128.0D * 128.0D;
+    }
 }

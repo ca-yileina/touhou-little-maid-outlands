@@ -51,6 +51,8 @@ public final class ItemModelRegistrar {
                     item, 0, new ModelResourceLocation(name.toString(), "inventory"));
             registered++;
         }
+        // r36：御币手持 3D 模型变体（GUI 仍用 2D 图标，由 GoheiInHandModels 按视角分派）
+        GoheiInHandModels.registerVariants();
         TouhouLittleMaid.LOGGER.info(
                 "[TLM/client] inventory 模型注册完成: {} 个物品, 跳过 {} 个(无 registry name)",
                 registered, skipped);

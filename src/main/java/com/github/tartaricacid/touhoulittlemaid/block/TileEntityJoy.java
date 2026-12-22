@@ -100,6 +100,26 @@ public class TileEntityJoy extends TileEntity {
         return compound;
     }
 
+    /**
+     * r37：Outlands Forge 的 {@code RenderGlobal} 对 TESR 按本方法的盒做视锥剔除，
+     * 且该构建里 {@code isGlobalRenderer} 没有任何调用方（反编译字节码确认）。
+     * 床模型跨两格、书架/电脑/键盘高 2~3 格，默认 1×1×1 盒会在稍远/斜视角把
+     * 整个网格剔掉 —— 即用户反馈的「靠远了消失，靠近又正常」。
+     * 这里给出覆盖全部 joy/床网格的盒（±2.5 格 + 顶到 4 格）。
+     */
+    @Override
+    public AxisAlignedBB getRenderBoundingBox() {
+        return new AxisAlignedBB(
+                this.pos.getX() - 2.5D, this.pos.getY() - 0.5D, this.pos.getZ() - 2.5D,
+                this.pos.getX() + 3.5D, this.pos.getY() + 4.0D, this.pos.getZ() + 3.5D);
+    }
+
+    /** 上游 JoyRenderer {@code shouldRenderOffScreen()=true} 的 1.12.2 等价：放宽距离剔除。 */
+    @Override
+    public double getMaxRenderDistanceSquared() {
+        return 128.0D * 128.0D;
+    }
+
     /** 供 {@code createNewTileEntity} 复用。 */
     public static TileEntityJoy create(BlockPos pos) {
         TileEntityJoy joy = new TileEntityJoy();

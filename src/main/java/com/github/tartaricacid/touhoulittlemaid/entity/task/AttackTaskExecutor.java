@@ -127,6 +127,15 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         }
         lastCombatTick = maid.ticksExisted;
 
+        // r38：空手 / 主手没有本任务适用武器时不执行攻击任务 —— 对齐上游
+        // TaskAttack 的 StartAttacking / StopAttackingIfTargetInvalid 以
+        // hasAssaultWeapon 为前置（弓/弩/三叉戟/弹幕任务同样要求对应武器）。
+        // 先从背包里把适用武器换到主手；换完仍没有就放弃目标并退出。
+        if (!MaidCombatLogic.ensureTaskWeapon(maid)) {
+            stopPursuit(maid);
+            if (maid.getAttackTarget() != null) maid.setAttackTarget(null);
+            return false;
+        }
         EntityLivingBase target = maid.getAttackTarget();
         if (!MaidCombatLogic.isValidTarget(maid, target)) {
             // build181：清掉失效目标，走统一索敌入口（5 tick 时间戳节流）。
@@ -149,28 +158,8 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         }
         maid.getLookHelper().setLookPositionWithEntity(target, 30.0F, 30.0F);
 
-        // 远程 / 弹幕 / 近战都从背包补武器：只在背包确有可用武器时替换，
-        // 避免把玩家给她的主手物品无故收走（equipFromBackpack 也先查背包再收主手）。
-        if (this.ranged == NONE) {
-            if (!MaidCombatLogic.isAssaultWeapon(maid.getHeldItemMainhand())) {
-                for (int i = 0; i < maid.getMaidInventory().getSizeInventory(); i++) {
-                    var stack = maid.getMaidInventory().getStackInSlot(i);
-                    if (MaidCombatLogic.isAssaultWeapon(stack)) {
-                        maid.equipFromBackpack(MaidCombatLogic::isAssaultWeapon);
-                        break;
-                    }
-                }
-            }
-        } else if (!usesWeapon(maid.getHeldItemMainhand())) {
-            for (int i = 0; i < maid.getMaidInventory().getSizeInventory(); i++) {
-                var stack = maid.getMaidInventory().getStackInSlot(i);
-                if (usesWeapon(stack)) {
-                    maid.equipFromBackpack(candidate -> !candidate.isEmpty()
-                            && candidate.getItem() == stack.getItem());
-                    break;
-                }
-            }
-        }
+        // （r38：从背包补武器的逻辑已上移到 tick 开头的 ensureTaskWeapon 门控，
+        // 空手且背包也没有适用武器时直接退出，不再往下走。）
         // build175 修「无御币弹幕空转」：上游 TaskDanmakuAttack 的 StartAttacking 前置
         // 要求 hasGohei，StopAttackingIfTargetInvalid 也以 !hasGohei 停止。旧版这里对
         // DANMAKU 无条件 canShoot=true，导致无御币的弹幕女仆进入 ranged()→fire()（先
@@ -261,22 +250,47 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
      * FFD 在场且武器已注册时，才要求主手真的拿弩/三叉戟。
      */
     private boolean usesWeapon(net.minecraft.item.ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return false;
-        if (this.ranged == DANMAKU) {
-            return com.github.tartaricacid.touhoulittlemaid.item.ItemGohei.isGohei(stack);
+        return isTaskWeapon(this.taskId, stack);
+    }
+
+    /**
+     * r38：某攻击任务视为「适用武器」的主手物品（静态版，供索敌门控与执行器共用）。
+     *
+     * <p>对齐上游各攻击任务的 StartAttacking 前置：
+     * <ul>
+     *   <li>{@code attack}：{@code TaskAttack.hasAssaultWeapon} —— 主手带 ATTACK_DAMAGE 属性；</li>
+     *   <li>{@code danmaku_attack}：{@code TaskDanmakuAttack.hasGohei} —— 主手御币；</li>
+     *   <li>{@code crossbow_attack} / {@code trident_attack}：FFD 可用时要求弩/三叉戟，
+     *       缺席时按旧版退化到弓；</li>
+     *   <li>{@code ranged_attack}：弓或 Wizardry 法杖。</li>
+     * </ul>
+     * 空手 / 不匹配的物品一律返回 false —— 空手下女仆不执行攻击任务。
+     */
+    public static boolean isTaskWeapon(String taskId, net.minecraft.item.ItemStack stack) {
+        if (taskId == null || stack == null || stack.isEmpty()) return false;
+        switch (taskId) {
+            case "attack":
+                return MaidCombatLogic.isAssaultWeapon(stack);
+            case "danmaku_attack":
+                return com.github.tartaricacid.touhoulittlemaid.item.ItemGohei.isGohei(stack);
+            case "crossbow_attack":
+                if (com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isCrossbowAvailable()) {
+                    return com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isCrossbow(stack);
+                }
+                return stack.getItem() == Items.BOW
+                        || com.github.tartaricacid.touhoulittlemaid.compat.WizardryCompat.isWand(stack);
+            case "trident_attack":
+                if (com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isTridentAvailable()) {
+                    return com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isTrident(stack);
+                }
+                return stack.getItem() == Items.BOW
+                        || com.github.tartaricacid.touhoulittlemaid.compat.WizardryCompat.isWand(stack);
+            case "ranged_attack":
+            default:
+                // build214：Wizardry 法杖也算合法远程武器（Mod 缺席时 isWand 恒 false）。
+                return stack.getItem() == Items.BOW
+                        || com.github.tartaricacid.touhoulittlemaid.compat.WizardryCompat.isWand(stack);
         }
-        if (this.ranged == CROSSBOW
-                && com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isCrossbowAvailable()) {
-            return com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isCrossbow(stack);
-        }
-        if (this.ranged == TRIDENT
-                && com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isTridentAvailable()) {
-            return com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isTrident(stack);
-        }
-        // RANGED，以及 FFD 缺席时的 CROSSBOW/TRIDENT 退化分支。
-        // build214：Wizardry 法杖也算合法远程武器（Mod 缺席时 isWand 恒 false）。
-        return stack.getItem() == Items.BOW
-                || com.github.tartaricacid.touhoulittlemaid.compat.WizardryCompat.isWand(stack);
     }
 
     // ------------------------------------------------------------------

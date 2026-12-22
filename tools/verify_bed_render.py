@@ -25,7 +25,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JAVA = os.path.join(ROOT, "src/main/java/com/github/tartaricacid/touhoulittlemaid/client/RenderMaidBed.java")
-GEN = os.path.join(ROOT, "tools/gen_v96_bedrock_bed.py")
+GEN = os.path.join(ROOT, "tools/compile_bedrock_quads.py")
 QUAD_DIR = os.path.join(ROOT, "src/main/resources/assets/touhou_little_maid/models/bedrock_bed")
 
 ok = fail = 0
@@ -144,11 +144,11 @@ def main():
           "退出块不再无条件 disableBlend（避免污染 wasBlend=true）")
 
     print("=== 4. 生成脚本绕序归一化 ===")
-    check("verts = [verts[0], verts[3], verts[2], verts[1]]" in gen,
-          "顶点无条件倒序 [v0,v3,v2,v1]")
-    check("uvs = [uvs[0], uvs[3], uvs[2], uvs[1]]" in gen,
-          "UV 同步倒序（保持顶点-UV 对应）")
-    check("det" in gen and "-1" in gen, "注释说明 det=-1 根因")
+    check("VERTEX_ORDER" in gen and "place(" in gen,
+          "编译器使用上游 BedrockCubeBox VERTEX_ORDER + det=+1 pose（无需倒序）")
+    check("rot_zyx" in gen and "mod 360" in gen or "PERFACE_JSON_KEY" in gen,
+          "UV 按 FaceItem.getRotatedUVs 旋转并随顶点顺序对应")
+    check("det=+1" in gen or "Java model 空间" in gen, "注释说明坐标系与绕序保持原因")
 
     print("=== 5. quad 完整性 + 绕序朝外几何判据 ===")
     from PIL import Image

@@ -1,7 +1,19 @@
 {
   "variants": {
-    "normal": {
+    "facing=north": {
       "model": "touhou_little_maid:garage_kit"
+    },
+    "facing=east": {
+      "model": "touhou_little_maid:garage_kit",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "touhou_little_maid:garage_kit",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "touhou_little_maid:garage_kit",
+      "y": 270
     }
   }
 }

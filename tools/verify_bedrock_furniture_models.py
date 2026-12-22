@@ -20,7 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "src/main/resources/assets/touhou_little_maid"
 JAVA = ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid"
-FIDS = ("garage_kit", "picnic_basket", "snack_cabinet")
+FIDS = ("garage_kit", "picnic_basket", "snack_cabinet",
+        "snack_cabinet_full", "snack_cabinet_half")
 
 passed = 0
 failed = 0
@@ -71,8 +72,15 @@ def main() -> int:
                 span = max(max(xs)-min(xs), max(ys)-min(ys), max(zs)-min(zs))
                 check(span > 0.1, f"{fid} 几何非退化（跨度 {span:.2f} 格）")
 
-        tex = RES / "textures/bedrock_furniture" / f"{fid}.png"
-        check(tex.exists(), f"{fid} 图集贴图存在")
+        # full / half 通过编译产物的 texture 字段复用 snack_cabinet.png；
+        # 其余模型使用同名 <fid>.png。
+        if fid in ("snack_cabinet_full", "snack_cabinet_half"):
+            tex = RES / ("textures/bedrock_furniture/" + json.loads(
+                (RES / "models/bedrock_furniture" / f"{fid}.json").read_text(encoding="utf-8")
+            ).get("texture", "").rsplit("/", 1)[-1])
+        else:
+            tex = RES / "textures/bedrock_furniture" / f"{fid}.png"
+        check(tex.exists() and tex.stat().st_size > 0, f"{fid} 图集贴图存在")
 
         model = RES / "models/block" / f"{fid}.json"
         if model.exists():
@@ -80,7 +88,20 @@ def main() -> int:
             check(len(m.get("elements", [])) == 0,
                   f"{fid} block model 为空 elements（不画 cube_all 底色）")
 
+    # r36：零食柜拆分 root/full/half，full(30)/half(18) 不得叠画，root 只有底座 6 面
+    sc_root = json.loads((RES / "models/bedrock_furniture/snack_cabinet.json").read_text(encoding="utf-8"))
+    sc_full = json.loads((RES / "models/bedrock_furniture/snack_cabinet_full.json").read_text(encoding="utf-8"))
+    sc_half = json.loads((RES / "models/bedrock_furniture/snack_cabinet_half.json").read_text(encoding="utf-8"))
+    check("snack_cabinet 拆为 root(底座)/full/half 三部分，不再 54 quad 叠画",
+          sc_root.get("quad_count") == 6 and sc_full.get("quad_count") == 30
+          and sc_half.get("quad_count") == 18
+          and sc_root.get("texture") == "textures/bedrock_furniture/snack_cabinet.png"
+          and sc_full.get("texture") == sc_root.get("texture")
+          and sc_half.get("texture") == sc_root.get("texture"))
     check((JAVA / "client/BedrockFurnitureModel.java").exists(), "BedrockFurnitureModel 类存在")
+    bfm = (JAVA / "client/BedrockFurnitureModel.java").read_text(encoding="utf-8")
+    check("BedrockFurnitureModel 支持编译产物 texture 覆盖图集（full/half 复用 snack_cabinet.png）",
+          'root.has("texture")' in bfm and "textures/bedrock_furniture/" in bfm)
     render = JAVA / "client/RenderBedrockFurniture.java"
     check(render.exists(), "RenderBedrockFurniture 类存在")
     if render.exists():
@@ -88,6 +109,20 @@ def main() -> int:
         check("isGlobalRenderer" in r, "TESR 标记全局渲染（野餐垫/零食柜超单格）")
         check("MaidBlocks.GARAGE_KIT" in r and "MaidBlocks.PICNIC_BASKET" in r
               and "MaidBlocks.SNACK_CABINET" in r, "TESR 识别三个家具方块")
+        check("零食柜按上方方块显示 full / half（对齐上游 updateShape 标签）",
+              "snackTopType" in r and "snack_cabinet_full" in r and "snack_cabinet_half" in r
+              and "Blocks.CAKE" in r and "cheesecake" in r)
+    storage = JAVA / "block/BlockMaidStorage.java"
+    if storage.exists():
+        st = storage.read_text(encoding="utf-8")
+        check("BlockMaidStorage extends BlockHorizontal（FACING 朝向）",
+              "extends BlockHorizontal" in st and "placer.getHorizontalFacing().getOpposite()" in st
+              and "withRotation" in st and "withMirror" in st)
+        for name in ("garage_kit", "picnic_basket", "snack_cabinet"):
+            bs = json.loads((RES / "blockstates" / f"{name}.json").read_text(encoding="utf-8"))
+            v = bs.get("variants", {})
+            check(f"{name} blockstate 含四向 facing 变体",
+                  all(f"facing={d}" in v for d in ("north", "east", "south", "west")))
     proxy = JAVA / "client/ClientProxy.java"
     if proxy.exists():
         p = proxy.read_text(encoding="utf-8")

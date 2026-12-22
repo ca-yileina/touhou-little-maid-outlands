@@ -78,6 +78,18 @@ public abstract class BlockTwoHigh extends Block {
     @Override
     public EnumBlockRenderType getRenderType(IBlockState state) { return EnumBlockRenderType.MODEL; }
 
+    /**
+     * 女仆信标 / 稻草人的贴图是带大量透明像素的 RGBA 图集（信标约 81%、稻草人
+     * 约 70~80% 透明）。1.12.2 默认把方块放在 SOLID 层，不做 alpha test，透明
+     * 像素会被画成纯黑块 —— 与神龛 v90 的空心黑块是同一个根因。这里统一改走
+     * CUTOUT 层，让透明像素像上游 entityCutout 一样被真正镂空。
+     */
+    @Override
+    public boolean canRenderInLayer(IBlockState state,
+                                    net.minecraft.util.BlockRenderLayer layer) {
+        return layer == net.minecraft.util.BlockRenderLayer.CUTOUT;
+    }
+
     // ------------------------------------------------------------------
     // 放置：同时立起上半格
     // ------------------------------------------------------------------

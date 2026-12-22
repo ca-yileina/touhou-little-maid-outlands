@@ -56,6 +56,9 @@ public class RenderMaidBed extends TileEntitySpecialRenderer<TileEntityJoy> {
 
     private static final Map<String, ResourceLocation> TEXTURES = new HashMap<>();
 
+    /** 书架/电脑/键盘的 3D 模型（与床共用 TileEntityJoy，按方块分派）。 */
+    private static final RenderJoyDecor JOY_DECOR = new RenderJoyDecor();
+
     static {
         for (String c : new String[]{"black", "blue", "green", "pink", "purple", "white", "yellow"}) {
             TEXTURES.put(c, new ResourceLocation(
@@ -72,7 +75,11 @@ public class RenderMaidBed extends TileEntitySpecialRenderer<TileEntityJoy> {
         }
         IBlockState state = world.getBlockState(te.getPos());
         if (!(state.getBlock() instanceof BlockMaidBed)) {
-            // TileEntityJoy 也用于书架 / 键盘 / 电脑 / 棋盘游戏，不能误画
+            // TileEntityJoy 也用于书架 / 键盘 / 电脑 / 棋盘游戏；棋盘有各自
+            // 绑定的 RenderGameBoard，书架/电脑/键盘由 RenderJoyDecor 画 3D 模型。
+            if (JOY_DECOR != null) {
+                JOY_DECOR.render(te, x, y, z, partialTicks, destroyStage, alpha);
+            }
             return;
         }
         if (state.getValue(BlockMaidBed.PART) != BlockMaidBed.Part.FOOT) {
@@ -90,8 +97,16 @@ public class RenderMaidBed extends TileEntitySpecialRenderer<TileEntityJoy> {
 
         boolean translucent = "blue".equals(color);
         EnumFacing facing = state.getValue(BlockMaidBed.FACING);
-        // 上游 Axis.YN.rotationDegrees(state.rotation * 90)，取负向 Y
-        float yaw = -facing.getHorizontalIndex() * 90.0F;
+        // 上游 rotateAround(Axis.YN.rotationDegrees(d * 90), 0.5, 0, 0.5)：
+        // d = get2DDataValue()（与 1.12.2 getHorizontalIndex 同值：南0/西1/北2/东3），
+        // 绕 -Y 旋转等价于 GL 角 -d*90 → 南 0 / 西 -90 / 北 180 / 东 90。
+        float yaw = switch (facing) {
+            case NORTH -> 180.0F;
+            case SOUTH -> 0.0F;
+            case WEST -> -90.0F;
+            case EAST -> 90.0F;
+            default -> 0.0F;
+        };
 
         boolean wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
         int wasCullFace = GL11.glGetInteger(GL11.GL_CULL_FACE_MODE);

@@ -135,6 +135,9 @@ public final class MaidCreeperDefense {
         if (maid == null || creeper == null || maid.world == null || maid.world.isRemote) return false;
         if (!armed(creeper)) return false;
         if (!MaidCombatLogic.isCombatTask(maid) || CombatRange26.isRangedTask(maid.getTaskId())) return false;
+        // r39：修 r38 过严 —— 只要「能打」（手里有任意物品，或背包摸得出武器）就允许补刀，
+        // 不再要求手里正拿本任务理想武器。真正空手（手里+背包都无武器）才不补刀、由 Brain 撤离。
+        if (!MaidCombatLogic.canEngage(maid)) return false;
         if (maid.isSitting() || maid.isRiding() || maid.isInBed() || maid.getLeashed()) return false;
         if (!MaidGoals.CombatGoal.working(maid) || maid.isAbandonedTarget(creeper)) return false;
         if (!maid.canEntityBeSeen(creeper)) return false;

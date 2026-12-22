@@ -156,6 +156,10 @@ public final class ClientProxy extends CommonProxy {
                 com.github.tartaricacid.touhoulittlemaid.entity.EntityChair.class,
                 (IRenderFactory<com.github.tartaricacid.touhoulittlemaid.entity.EntityChair>)
                         RenderChair::new);
+        // 女仆墓碑（对齐上游 EntityTombstoneRenderer）：Bedrock 模型 + 维度贴图 + 名字标签
+        RenderingRegistry.registerEntityRenderingHandler(
+                com.github.tartaricacid.touhoulittlemaid.entity.EntityTombstone.class,
+                com.github.tartaricacid.touhoulittlemaid.client.RenderTombstone.FACTORY);
 
         // 祭坛：核心方块不可见，只渲染 6 个漂浮物品
         net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntitySpecialRenderer(

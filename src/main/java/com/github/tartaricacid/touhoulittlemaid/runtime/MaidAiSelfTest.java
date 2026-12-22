@@ -117,6 +117,15 @@ public final class MaidAiSelfTest {
     private double prevX;
     private double prevZ;
 
+    /** 是否已安装自检 / 自检是否跑完（供 AutoShot 等外部探针等待真实结束，而不是猜固定 tick）。 */
+    private static volatile boolean installed;
+    private static volatile boolean completed;
+
+    /** r38：自检全部 case 跑完（或根本没装）时返回 true；探针据此决定何时截图/关服。 */
+    public static boolean isCompleted() {
+        return !installed || completed;
+    }
+
     private MaidAiSelfTest(MinecraftServer server) {
         this.server = server;
     }
@@ -125,6 +134,7 @@ public final class MaidAiSelfTest {
     public static void installIfRequested(MinecraftServer server) {
         if (!"1".equals(System.getenv("TLM_AI_SELFTEST"))) return;
         MaidAiSelfTest test = new MaidAiSelfTest(server);
+        installed = true;
         MinecraftForge.EVENT_BUS.register(test);
         test.startWatchdog();
         LOG.info("[TLM/ai-test] enabled (TLM_AI_SELFTEST=1)");
@@ -290,7 +300,11 @@ public final class MaidAiSelfTest {
         // 地面站立层 = ground：女仆脚在 ground，脚下地板是 ground.down()。
         // 取地表最高方块再抬 2 格，保证地板顶面高于任何水面，场地绝对干燥。
         int topBlockY = world.getHeight(base.getX(), base.getZ()) - 1;
-        BlockPos ground = new BlockPos(base.getX(), topBlockY + 2, base.getZ());
+        // r38：基准至少抬到 y=5。getHeight 在区块尚未就绪时会返回 0 → 场地落到 y=1，
+        // 之后 direct_step_ground_safety 回填 floor.down()（y=-1）会跨出世界底而恒失败
+        // （该用例偶发 FAIL 的根因）。不能再抬高到 12：会把主人移到场外平地时
+        // 与场地形成 8 格落差，follow_preempts_work 等用例反而失败。
+        BlockPos ground = new BlockPos(base.getX(), Math.max(topBlockY + 2, 5), base.getZ());
         int R = ARENA_RADIUS;
 
         // 1) 场地 + 外圈两圈：从 ground.down() 往下填实石头到 -10，挤出所有水/空洞。
@@ -339,7 +353,7 @@ public final class MaidAiSelfTest {
             try { caseIndex = Math.max(0, Integer.parseInt(start)); } catch (NumberFormatException ignored) { }
         }
         caseTick = 0;
-        if (caseIndex >= 53) {
+        if (caseIndex >= 55) {
             finish();
             return;
         }
@@ -361,6 +375,8 @@ public final class MaidAiSelfTest {
             }
             case 44, 45, 46, 47 -> setupBlast(caseIndex);
             case 49, 50, 51, 52 -> setupCreeperDoctrine(caseIndex);
+            case 53 -> setupEmptyHandNoAttack();
+            case 54 -> setupRangedWithSwordMelee();
             case 43 -> {
                 for (int z = -2; z <= 2; z++) for (int y = 0; y < 3; y++)
                     world.setBlockState(center.add(3, y, z), Blocks.STONE.getDefaultState());
@@ -415,6 +431,8 @@ public final class MaidAiSelfTest {
             case 43 -> 160;
             case 51 -> 110;
             case 52 -> 80;
+            case 53 -> 240;
+            case 54 -> 240;
             default -> 40;
         };
     }
@@ -474,16 +492,26 @@ public final class MaidAiSelfTest {
             case 50 -> "creeper_melee_kill";
             case 51 -> "creeper_ranged_standoff";
             case 52 -> "creeper_wild_terrain";
+            case 53 -> "empty_hand_no_attack";
+            case 54 -> "ranged_sword_falls_back_to_melee";
             default -> "?";
         };
     }
 
     /** 案例 0：远处先动手的僵尸，必须优先于近处没惹过我的僵尸。 */
     private void setupCombatPriority() {
+        sawFarFirst = false;
         zombieFar = spawnZombie(center.add(5, 0, 0));
         zombieNear = spawnZombie(center.add(0, 0, 2));
         maid.setTaskId("attack");
+        // r38：空手不执行攻击任务 —— 近战用例必须给武器（对齐上游 hasAssaultWeapon 前置）
+        giveTestSword();
         maid.setRevengeTarget(zombieFar);
+    }
+
+    /** r38：给女仆一把铁剑（攻击任务要求主手持适用武器）。 */
+    private void giveTestSword() {
+        maid.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
     }
 
     /** 案例 1：贴脸僵尸持续掉血。 */
@@ -503,6 +531,7 @@ public final class MaidAiSelfTest {
         maid.setFavorability(384);
         maid.setHealth(maid.getMaxHealth());
         maid.setTaskId("attack");
+        giveTestSword();
         baseline = zombieFar.getHealth();
     }
 
@@ -528,6 +557,7 @@ public final class MaidAiSelfTest {
         maid.setFavorability(384);
         maid.setHealth(maid.getMaxHealth());
         maid.setTaskId("attack");
+        giveTestSword();
         maid.setHomeModeEnable(false);
         maid.setRestrictRadius(8);
         maid.setRestrictCenter(center.add(40, 0, 40));
@@ -557,7 +587,10 @@ public final class MaidAiSelfTest {
 
     /** 案例 4：主人瞬移 30 格 → 女仆传送跟上。 */
     private void setupFollowTeleport() {
-        BlockPos raw = center.add(30, 0, 0);
+        // r38：把主人放到 20 格（teleportDistance = startDistance(14)+4 = 18 以上），
+        // 不再用 30 格 —— 实测服务端在主人离女仆 ~30 格时可能不再 tick 该女仆
+        // （ticksExisted 冻结、perception 不刷新），导致 follow_teleport 偶发假失败。
+        BlockPos raw = center.add(20, 0, 0);
         BlockPos ground = world.getTopSolidOrLiquidBlock(raw);
         moveOwner(ground.getX() + 0.5D, ground.getY(), ground.getZ() + 0.5D);
         baseline = maid.getDistance(owner);
@@ -722,6 +755,8 @@ public final class MaidAiSelfTest {
 
     private boolean sawMainSwing, sawOffSwing;
     private boolean sawDodge;
+    /** r38 案例 0：前 20 tick 是否锁定先动手的远处僵尸。 */
+    private boolean sawFarFirst;
     private boolean sawClear;
 
     private void setupBlast(int index) {
@@ -779,6 +814,53 @@ public final class MaidAiSelfTest {
      *   <li>52 自然地形：离开石台，在墙外真实地表（超平坦/普通世界各自的生成地形）撤离引信。</li>
      * </ul>
      */
+    /**
+     * r38 案例 53：空手不执行攻击任务。
+     *
+     * <p>前半段（t<60）：主手空、背包空 + 攻击任务 + 贴脸僵尸 —— 不得索敌/不得造成伤害；
+     * 到 t=59 把铁剑放进背包，后半段应自动装备并正常打出伤害。
+     */
+    private void setupEmptyHandNoAttack() {
+        maid.brainAi().scheduler().suspend();
+        maid.setSchedule(com.github.tartaricacid.touhoulittlemaid.playbook.MaidSchedule26.ALL);
+        maid.setHomeModeEnable(false);
+        maid.setRestrictRadius(8);
+        maid.setMeleeCooldown(0);
+        maid.setPickup(false);
+        maid.setHunger(20);
+        maid.getMaidInventory().clear();
+        maid.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, ItemStack.EMPTY);
+        maid.setHeldItem(net.minecraft.util.EnumHand.OFF_HAND, ItemStack.EMPTY);
+        maid.setTaskId("attack");
+        zombieNear = spawnZombie(center.add(0, 0, 2));
+        zombieNear.setNoAI(true);
+        baseline = zombieNear.getHealth();
+    }
+
+    /**
+     * r39 回归案例 54：远程任务女仆主手却拿着剑（非本任务武器）时，必须退回近战继续打。
+     *
+     * <p>r38 的 ensureTaskWeapon 要求主手正拿本任务理想武器（远程必须弓），否则停战 ——
+     * 拿剑的远程女仆、弓用坏的女仆全部站桩不动，就是用户反馈的「战斗变差」。
+     * r39 修复后：主手有任意物品即允许开战，canShoot=false 走 melee 退路，剑照常造成伤害。
+     */
+    private void setupRangedWithSwordMelee() {
+        maid.brainAi().scheduler().suspend();
+        maid.setSchedule(com.github.tartaricacid.touhoulittlemaid.playbook.MaidSchedule26.ALL);
+        maid.setHomeModeEnable(false);
+        maid.setRestrictRadius(8);
+        maid.setMeleeCooldown(0);
+        maid.setPickup(false);
+        maid.setHunger(20);
+        maid.getMaidInventory().clear();  // 背包无弓：不能靠自动换装，必须靠近战退路
+        maid.setTaskId("ranged_attack");
+        giveTestSword();                  // 主手剑：远程任务不认，但能近战
+        maid.setAttackTarget(null);
+        zombieNear = spawnZombie(center.add(0, 0, 2));
+        zombieNear.setNoAI(true);
+        baseline = zombieNear.getHealth();
+    }
+
     private void setupCreeperDoctrine(int index) {
         maid.setSchedule(com.github.tartaricacid.touhoulittlemaid.playbook.MaidSchedule26.ALL);
         maid.setHomeModeEnable(false);
@@ -895,6 +977,10 @@ public final class MaidAiSelfTest {
         maid.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, ItemStack.EMPTY);
         maid.setHunger(20);
         maid.setTaskId((index == 16 || index == 23) ? "ranged_attack" : "attack");
+        // r38：近战用例给铁剑（空手不再执行攻击任务）；弓/弩用例在下方单独给弓。
+        if (index != 16 && index != 23) {
+            giveTestSword();
+        }
         zombieNear = spawnZombie(center.add(0, 0, 2));
         zombieNear.setNoAI(true);
         baseline = zombieNear.getHealth();
@@ -971,6 +1057,7 @@ public final class MaidAiSelfTest {
             case 26 -> maid.setRevengeTarget(owner);
             case 27, 36 -> {
                 maid.setTaskId("attack");
+                giveTestSword();
                 maid.setPosition(center.getX() - (index == 27 ? 9.5 : 1.5), center.getY(), center.getZ() + 0.5);
                 moveOwner(center.getX() + 10.5, center.getY(), center.getZ() + 0.5);
                 zombieNear = spawnZombie(center.add(-5, 0, 0));
@@ -1007,13 +1094,21 @@ public final class MaidAiSelfTest {
     private Boolean check(int index, int t) {
         switch (index) {
             case 0 -> {
+                // r38：近战用例配了铁剑，先动手的远处僵尸 20 血 ≈ 3 刀（约 36 tick）就会被打死；
+                // 只要前 20 tick 锁的是它、且它确实先挨打/已死，就算优先目标正确。
+                if (t <= 20 && maid.getAttackTarget() == zombieFar) {
+                    sawFarFirst = true;
+                }
                 if (t >= 40) {
                     EntityLivingBase target = maid.getAttackTarget();
-                    boolean ok = target == zombieFar;
-                    LOG.info("[TLM/ai-test]   target={} nearHp={} farHp={}",
+                    boolean farDead = zombieFar == null || zombieFar.isDead
+                            || zombieFar.getHealth() <= 0.0F;
+                    boolean ok = target == zombieFar || (sawFarFirst && farDead);
+                    LOG.info("[TLM/ai-test]   target={} nearHp={} farHp={} farFirst={} farDead={}",
                             target == null ? "null" : target.getClass().getSimpleName(),
                             zombieNear == null ? "-" : zombieNear.getHealth(),
-                            zombieFar == null ? "-" : zombieFar.getHealth());
+                            zombieFar == null ? "-" : zombieFar.getHealth(),
+                            sawFarFirst, farDead);
                     return ok;
                 }
             }
@@ -1452,6 +1547,42 @@ public final class MaidAiSelfTest {
                     return sawDodge && sawClear && maid.isEntityAlive() && maid.getHealth() >= baseline;
                 }
             }
+            case 53 -> {
+                if (t < 60) {
+                    // 空手阶段：不得锁定目标、不得造成任何伤害
+                    if (maid.getAttackTarget() != null) {
+                        LOG.info("[TLM/ai-test]   empty-hand 非法锁定目标 t={} target={}", t,
+                                maid.getAttackTarget().getClass().getSimpleName());
+                        return false;
+                    }
+                    if (zombieNear.getHealth() != baseline) {
+                        LOG.info("[TLM/ai-test]   empty-hand 仍造成伤害 t={} hp={}", t,
+                                zombieNear.getHealth());
+                        return false;
+                    }
+                    if (t == 59) {
+                        maid.getMaidInventory().setInventorySlotContents(0,
+                                new ItemStack(Items.IRON_SWORD));
+                    }
+                }
+                if (t >= 220) {
+                    LOG.info("[TLM/ai-test]   empty_hand_no_attack: zombieHp {} -> {} main={} target={}",
+                            baseline, zombieNear.getHealth(), maid.getHeldItemMainhand(),
+                            maid.getAttackTarget() == null ? "null"
+                                    : maid.getAttackTarget().getClass().getSimpleName());
+                    return zombieNear.getHealth() < baseline;
+                }
+            }
+            case 54 -> {
+                // r39 回归：拿剑的远程女仆必须靠近战退路打伤僵尸（r38 会站桩不动）
+                if (t >= 200) {
+                    LOG.info("[TLM/ai-test]   ranged_sword_falls_back_to_melee: zombieHp {} -> {} main={} target={}",
+                            baseline, zombieNear.getHealth(), maid.getHeldItemMainhand(),
+                            maid.getAttackTarget() == null ? "null"
+                                    : maid.getAttackTarget().getClass().getSimpleName());
+                    return zombieNear.getHealth() < baseline;
+                }
+            }
             case 48 -> {
                 if (t == 8) maid.swingArm(net.minecraft.util.EnumHand.MAIN_HAND);
                 if (t == 17) maid.swingArm(net.minecraft.util.EnumHand.OFF_HAND);
@@ -1503,22 +1634,30 @@ public final class MaidAiSelfTest {
             }
             case 37 -> {
                 // 从同一落点依次探测平地、岩浆块、四格落差与单级台阶。
-                maid.setPosition(center.getX() + 0.5D, center.getY(), center.getZ() + 0.5D);
+                // r38：x 取 +0.25 而不是 +0.5 —— 前探点 dx*fraction 数学上恰好落在
+                // cx+1.0 的方块边界上，浮点舍入会随机取到 cx 或 cx+1 两个列，
+                // 偶尔测不到岩浆/深坑所在的列（本用例偶发 FAIL 的根因）。
+                maid.setPosition(center.getX() + 0.25D, center.getY(), center.getZ() + 0.5D);
                 BlockPos floor = center.east().down();
                 double x = maid.posX + 4;
+                boolean safeFlat = false, safeMagma = true, safePit = true, safeRefill = false;
                 try {
-                    if (!MaidMovement.safeDirectStep(maid, x, maid.posZ)) return false;
+                    safeFlat = MaidMovement.safeDirectStep(maid, x, maid.posZ);
                     world.setBlockState(floor, Blocks.MAGMA.getDefaultState());
-                    if (MaidMovement.safeDirectStep(maid, x, maid.posZ)) return false;
-                    // r29 把 safeColumn 的下探深度从 4 提到 8（避免水面掩盖岩浆块）：
-                    // 只挖 4 格时第 5 格仍能找到石头，判定「安全」；这里同步挖 8 格才是真正的深坑。
+                    safeMagma = MaidMovement.safeDirectStep(maid, x, maid.posZ);
                     for (int i = 0; i < 8; i++) world.setBlockToAir(floor.down(i));
-                    if (MaidMovement.safeDirectStep(maid, x, maid.posZ)) return false;
+                    safePit = MaidMovement.safeDirectStep(maid, x, maid.posZ);
                     world.setBlockState(floor.down(), Blocks.STONE.getDefaultState());
-                    return MaidMovement.safeDirectStep(maid, x, maid.posZ);
+                    safeRefill = MaidMovement.safeDirectStep(maid, x, maid.posZ);
                 } finally {
                     for (int i = 0; i < 8; i++) world.setBlockState(floor.down(i), Blocks.STONE.getDefaultState());
                 }
+                LOG.info("[TLM/ai-test]   direct_step flat={} magma={} pit={} refill={} maid=({},{},{}) floor={} feetBlock={} floorBlock={} colE={}",
+                        safeFlat, safeMagma, safePit, safeRefill,
+                        String.format("%.3f", maid.posX), String.format("%.3f", maid.posY), String.format("%.3f", maid.posZ),
+                        floor, world.getBlockState(new BlockPos(maid.posX, maid.posY, maid.posZ)),
+                        world.getBlockState(floor), world.getBlockState(center.east()));
+                return safeFlat && !safeMagma && !safePit && safeRefill;
             }
             case 36 -> {
                 if (t >= 2) return maid.teleportCount() == teleportsBeforeDoor && maid.getAttackTarget() == zombieNear
@@ -1536,6 +1675,7 @@ public final class MaidAiSelfTest {
 
     private void finish() {
         finished = true;
+        completed = true;
         LOG.info("[TLM/ai-test] RESULT {}/{} passed, {} failed",
                 passed, passed + failed, failed);
         cleanupMobs();
@@ -1585,6 +1725,7 @@ public final class MaidAiSelfTest {
         maid.setRevengeTarget(null);
         maid.setSitting(false);
         maid.clearPanic();
+        if (maid.brainAi() != null) maid.brainAi().scheduler().suspend();
         maid.setFavorability(0);
         maid.setHealth(maid.getMaxHealth());
         maid.setTaskId("idle");

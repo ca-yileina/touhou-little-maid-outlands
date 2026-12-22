@@ -167,6 +167,16 @@ public final class ItemFoxScroll extends Item {
                     MaidStore.maidName(stack), p.getX(), p.getY(), p.getZ());
             n++;
         }
+        // 3) 女仆墓碑（对齐 26.1：白狐卷轴列出女仆墓碑）
+        for (Entity e : world.loadedEntityList) {
+            if (!(e instanceof com.github.tartaricacid.touhoulittlemaid.entity.EntityTombstone tomb)
+                    || tomb.isDead) continue;
+            if (tomb.getDistanceSq(player) > 64.0D * 64.0D) continue;
+            BlockPos p = tomb.getPosition();
+            send(player, "message.touhou_little_maid.fox_scroll.white_tombstone",
+                    tomb.getMaidName().getUnformattedText(), p.getX(), p.getY(), p.getZ());
+            n++;
+        }
         send(player, n == 0
                 ? "message.touhou_little_maid.fox_scroll.white_none"
                 : "message.touhou_little_maid.fox_scroll.white_count", n);

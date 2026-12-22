@@ -157,6 +157,13 @@ public final class MaidCombatLogic {
         if (!isCombatTask(maid)) return;
         EntityLivingBase target = maid.getAttackTarget();
         boolean active = !maid.isSitting() && !maid.isInBed() && MaidGoals.CombatGoal.working(maid);
+        // r38：空手 / 主手没有本任务适用武器时不执行攻击任务 —— 对齐上游 TaskAttack
+        // 的 StartAttacking / StopAttackingIfTargetInvalid 以 hasAssaultWeapon 为前置。
+        // 先从背包尝试补一把武器；补不到就清掉目标，后续 CombatGoal 也就不会启动。
+        if (active && !ensureTaskWeapon(maid)) {
+            if (target != null) maid.setAttackTarget(null);
+            return;
+        }
         if (target != null && (!active || !isValidTarget(maid, target) || !withinAttackLeash(maid, target)
                 || maid.isAbandonedTarget(target) || !passengerCanEngage(maid, target))) {
             maid.setAttackTarget(null);
@@ -248,6 +255,8 @@ public final class MaidCombatLogic {
      * 返回 {@code null} 表示这一轮没有值得打的东西。
      */
     public static EntityLivingBase findAttackTarget(EntityMaid maid) {
+        // r38：没有适用武器就不索敌（含空手）。
+        if (!ensureTaskWeapon(maid)) return null;
         EntityLivingBase priority = priorityTarget(maid, true);
         if (priority != null) return priority;
         // 上游先从 NEAREST_VISIBLE_LIVING_ENTITIES 选敌。没有可见敌人时保留绕墙反击。
@@ -470,6 +479,76 @@ public final class MaidCombatLogic {
 
         // 中立生物：只有「它先动手」或「主人先动手」才允许
         return isProvoked(maid, target);
+    }
+
+    /**
+     * r39：当前战斗任务「可以开战」的前置 —— 修复 r38 把战斗做差的回归。
+     *
+     * <p>r38 要求「主手正拿着本任务最理想武器」（远程必须弓、弹幕必须御币、近战必须带
+     * ATTACK_DAMAGE 属性），否则一律停战。这把 r37 的近战退路一起堵死了：拿着剑的远程
+     * 女仆、弓/御币用坏的远程女仆全部变成站桩不动 —— 用户反馈「战斗逻辑变差」。
+     *
+     * <p>用户真正要的是「<b>空手</b>不攻击」。因此这里分三层（对齐上游 StartAttacking 只拦
+     * 「手里没东西」，同时保留 r37 的进攻性）：
+     * <ol>
+     *   <li>主手已有本任务理想武器 → 直接开战（远程走专属弹道）；</li>
+     *   <li>否则背包有理想武器 → 自动换装开战（保留旧版「从背包补武器」体验）；</li>
+     *   <li>否则主手只要还拿着<b>任意物品</b> → 开战，由 {@code AttackTaskExecutor.tick}
+     *       按 {@code canShoot=false} 退回近战结算（伤害走好感度+主手物品属性）；</li>
+     *   <li>真正空手（主手空 + 背包也无任何理想武器）→ 返回 false，不索敌、不攻击。</li>
+     * </ol>
+     */
+    public static boolean ensureTaskWeapon(EntityMaid maid) {
+        // (1) 主手已是本任务理想武器（远程=弓/弩/三叉戟/法杖，近战=带攻击加值的武器，弹幕=御币）
+        if (hasTaskWeapon(maid)) {
+            return true;
+        }
+        String taskId = maid.getTaskId();
+        // (2) 背包里有理想武器 → 换到主手，启用专属弹道（保留旧版自动补武器体验）
+        if (maid.equipFromBackpack(stack -> com.github.tartaricacid.touhoulittlemaid.entity.task
+                .AttackTaskExecutor.isTaskWeapon(taskId, stack))) {
+            return com.github.tartaricacid.touhoulittlemaid.entity.task.AttackTaskExecutor
+                    .isTaskWeapon(taskId, maid.getHeldItemMainhand());
+        }
+        // (3) 主手还拿着别的东西 → 允许开战（执行器按 canShoot=false 退回近战）。
+        //     若能从背包换上更好的近战武器就顺手升级，否则维持手持物品近战。
+        if (!maid.getHeldItemMainhand().isEmpty()) {
+            maid.equipFromBackpack(MaidCombatLogic::isAssaultWeapon);
+            return true;
+        }
+        // (4) 主手空。只在背包里还能摸到武器时补一把；摸不到才是真正「空手」→ 不攻击。
+        return maid.equipFromBackpack(stack ->
+                com.github.tartaricacid.touhoulittlemaid.entity.task.AttackTaskExecutor
+                        .isTaskWeapon(taskId, stack) || MaidCombatLogic.isAssaultWeapon(stack));
+    }
+
+    /**
+     * r39：只读判定 —— 女仆此刻是否「能打」。主手有任意物品，或背包里摸得出武器即为 true，
+     * 不要求手里正拿本任务理想武器（否则拿剑的远程女仆、破弓女仆、空手但背包有剑的女仆
+     * 都会被误判为不能战，正是 r38 战斗变差的根因）。供苦力怕补刀 / 护主锁定这类
+     * <b>不经过执行器自动换装</b>的旁路决策复用，且不产生装备副作用。
+     */
+    public static boolean canEngage(EntityMaid maid) {
+        if (!maid.getHeldItemMainhand().isEmpty()) return true;
+        String taskId = maid.getTaskId();
+        net.minecraft.inventory.IInventory inv = maid.getMaidInventory();
+        if (inv != null) {
+            for (int i = 0; i < inv.getSizeInventory(); i++) {
+                ItemStack stack = inv.getStackInSlot(i);
+                if (!stack.isEmpty() && (com.github.tartaricacid.touhoulittlemaid.entity.task
+                        .AttackTaskExecutor.isTaskWeapon(taskId, stack) || isAssaultWeapon(stack))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 只读判定：主手是否正拿着当前战斗任务的理想武器（空手 / 非本任务武器均为 false）。 */
+    public static boolean hasTaskWeapon(EntityMaid maid) {
+        String taskId = maid.getTaskId();
+        return com.github.tartaricacid.touhoulittlemaid.entity.task.AttackTaskExecutor
+                .isTaskWeapon(taskId, maid.getHeldItemMainhand());
     }
 
     /** 主手是否持有带 ATTACK_DAMAGE 属性的攻击性武器（对齐 TaskAttack.isWeapon / hasAssaultWeapon）。 */

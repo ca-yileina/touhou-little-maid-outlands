@@ -1703,3 +1703,5 @@ gui.touhou_little_maid.global.GivePatchouliBook=Give guide book
 gui.touhou_little_maid.global.GivePatchouliBook.desc=Give each player Memorizable Gensokyo once when Patchouli is installed.
 gui.touhou_little_maid.global.MaidGomokuOwnerLimit=Owner-only board games
 gui.touhou_little_maid.global.MaidGomokuOwnerLimit.desc=Only the maid's owner may play against her.
+message.touhou_little_maid.fox_scroll.white_tombstone=§b[White Fox Scroll] §7Tombstone §f%s §7pos %d,%d,%d
+message.touhou_little_maid.tombstone.death_position=§7Maid %s death record: §f%s

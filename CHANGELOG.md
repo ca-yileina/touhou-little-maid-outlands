@@ -7,6 +7,46 @@
 
 > **构建序号说明（2026-12-19 补记）**：build 265 之后对外交付改用日期 + 打包修订（`…-2026-12-18-r8` … `…-2026-12-19-r18`）。以下 r10–r18 条目以**发布标签 + 主 jar SHA-256**为权威标识（内部不再单列 build 号）；所有数字均以对应版本 `03-安装包/…-rN/验证/` 下的 `rN-all.log`（全量门禁）、构建日志（BUILD SUCCESSFUL）与本 `工程/build/test-results/` 的 JUnit XML 为准。
 
+### r39 · 修复 r38 空手闸门过严导致的战斗变差（2026-12-22）
+
+- **主 jar**：`3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9`（class major 69；`gradle jar test --offline`；工程 build/libs 与 `03-安装包/…-r39/mods` 一致）。
+- **用户反馈**：「你修 r38 把女仆的战斗逻辑变差了，r37 就做的还不错」——r38 为「空手不攻击」加的 `ensureTaskWeapon` 门控过严，要求主手正拿着本任务理想武器，否则一律停战。结果拿剑的远程女仆、弓/御币用坏的远程女仆全部站桩不动。
+- **根因核对**：对照上游 `TaskAttack`/`TaskBowAttack`/`TaskDanmakuAttack` 的 `StartAttacking`/`StopAttackingIfTargetInvalid` 前置（只要求「有武器」），以及 r35 源码 diff（`AttackTaskExecutor` 旧逻辑在 `!usesWeapon` 时 `canShoot=false → melee()` 退回近战，r38 把这条退路一起堵死）。
+- **修复**（保留空手不攻击契约，恢复 r37 进攻性）：
+  - `MaidCombatLogic.ensureTaskWeapon` 改四层：主手已是理想武器→开战；背包有理想武器→自动换装开战；**主手拿着任意物品→开战，执行器按 `canShoot=false` 退回近战**；真·空手（手里+背包都摸不到武器）→不索敌/不攻击/清目标。
+  - 新增只读 `MaidCombatLogic.canEngage`（主手非空或背包有武器即可战、无装备副作用），替换 `MaidCreeperDefense.canFinish` 与 `MaidBrainAi` 苦力怕护主锁定里过严的 `hasTaskWeapon`。
+  - 空手契约四处门控原样保留：`AttackTaskExecutor.tick`、`refreshAttackTarget`、`findAttackTarget`、`EntityMaid.tryRefreshAttackTarget`。
+- **自检**：新增 case 54 `ranged_sword_falls_back_to_melee`（远程任务+主手剑+背包无弓，僵尸应被近战打死），自检总数 53→55（`caseIndex >= 55`）；case 53 空手不攻击保留。
+- **门禁**：新增 `verify_r39_fixes.py` **16/0**；`verify_r38_fixes.py` 更新 3 处断言后 **25/0**；`verify_all` **PASS=182 / FAIL=7**（缺 PIL/numpy）/ SKIP=2（比 r38 多 1 项即 r39 门禁）；JUnit **160/160**。
+- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-22-r39-src.zip`（顶层 `工程/` + `r39说明.txt`，top-level 工程/ + 说明 与 r35 布局一致，含 r39 战斗修复与 verify_r39_fixes；`.sha256` 校验 OK）；源码根 `SHA256SUMS.txt` 刷新至 2484 条目（排除 build/.gradle/run/参考目录，`sha256sum -c` 全 OK）。
+- **真机**（FD750，flat + `TLM_AI_SELFTEST=1` + `TLM_FURNITURE_PROBE=1`）：**RESULT 55/55 全过**。case 54 直接证据：`zombieHp 20.0 -> 0.0 main=1xitem.swordIron@3`（拿剑的远程女仆用近战退路打死了僵尸，r38 此场景站桩不动）；case 53 空手不攻击 PASS；`follow_preempts_work` / `creeper_no_launch` 本轮也 PASS（r38 偶发漂移项本轮稳定）。截图：`r39-ai-01-spawn` / `02-mid` / `03-furniture`（家具探针接管关服，未走到 04-06 远景/神龛阶段；神龛渲染 r38 已验证，r39 未改动）。
+
+### r38 · 神龛像素闪烁（z-fighting）+ 创造栏魂符只留 2 种 + 空手不执行攻击任务（2026-12-22）
+
+- **主 jar**：`2cd81ed0c106e404a145aae75e4a9efc7ebeeddaa36447b65f1d3efbc0e2098f`（class major 69；`gradle jar test --offline`；工程 build/libs、`03-安装包/…-r38/mods`、`/home/Gold/Downloads` 三处一致）。
+- **神龛部分像素闪烁**（用户补充反馈）：根因是 z-fighting——Bedrock 原模型里多组立方体完全共面且同向：`[2,3,2]` 底与 `[0,3,0]` 底同在 y=3；`[4,6,4]` 内芯顶/底与 `[3,6,3]` 外壳顶/底同在 y=15 / y=6；两片屋顶斜坡与屋脊块端面同在 z=0 / z=16。`models/block/shrine.json` 给后画一方 1~2/1000 格缩进（y/z 0.001、0.002），`tools/gen_v90_block_fix.py` 同步 `_Z_NUDGE`；门禁用旋转公式重算后断言无同向共面重叠。
+- **创造模式魂符 3 种 → 2 种**：上游 `InitCreativeTabs.displayItems` 只 `accept(SMART_SLAB_EMPTY)` 与 `accept(SMART_SLAB_INIT)`，`SMART_SLAB_HAS_MAID` 是运行时状态物品不进创造栏。`MaidItems.configure` 对 `smart_slab_has_maid` 跳过 `setCreativeTab`（注册与游戏内获得不变）。
+- **空手不执行攻击任务**（用户要求）：对齐上游 `TaskAttack.hasAssaultWeapon` 前置 ——
+  - `AttackTaskExecutor.isTaskWeapon(taskId, stack)` 静态分派：`attack`→`isAssaultWeapon`（ATTACK_DAMAGE 属性）、`danmaku_attack`→御币、`crossbow/trident_attack`→弩/三叉戟（FFD 缺席退化弓）、`ranged_attack`→弓/法杖；实例 `usesWeapon` 委托它。
+  - `MaidCombatLogic.ensureTaskWeapon(maid)`：主手无适用武器时先 `equipFromBackpack` 从背包换一把，仍无则 false；`hasTaskWeapon(maid)` 纯读。
+  - 门控接入：`AttackTaskExecutor.tick` 开头（无武器→stopPursuit + 清目标 + return false，旧背包补武器块并入）、`MaidCombatLogic.refreshAttackTarget` / `findAttackTarget`、`EntityMaid.tryRefreshAttackTarget`、`MaidCreeperDefense.canFinish`、`MaidBrainAi` 苦力怕护主锁定。
+  - 自检：新增 case 53 `empty_hand_no_attack`（前 60 tick 空手不锁目标不掉血 → t=59 背包放铁剑自动装备并击杀，PASS）；近战用例（0/1/10/14-24/27/36）补 `giveTestSword()`；case 0 允许铁剑在 40 tick 内先杀死远处僵尸（`sawFarFirst` + `farDead`）。
+- **自检稳定性顺带修复**：arena 最低 y=5（防区块未就绪 `getHeight=0` → 场地 y=1，回填跨出世界底）；`follow_teleport` 主人 30→20 格（>=18 触发传送且女仆仍在服务端 tick 范围）；case 37 落点 x+0.25 避开方块边界浮点舍入；`MaidAiSelfTest.isCompleted()` + AutoShot 等自检真正跑完再拍家具/关服（原固定 1900 tick 会切掉新增 case 53）。
+- **门禁**：新增 `verify_r38_fixes.py` **25/0**；`verify_r36_display_tombstone` 54/0；`verify_all` 本机 **PASS=181 / FAIL=7**（缺 PIL/numpy）/ SKIP=2；`verify_build264` / `verify_combat_reach` / `verify_danmaku_no_gohei` 3 处源码锚点随架构更新（等价强度）；JUnit **160/160**（28 类）。
+- **真机**（FD750，flat + `TLM_AI_SELFTEST=1` + `TLM_FURNITURE_PROBE=1`）：RESULT 53/54 —— `empty_hand_no_attack` 与全部 creeper 用例 PASS；唯一失败 `follow_preempts_work`（无头 harness 偶发漂移项，每轮在 follow_preempts_work / direct_step_ground_safety / follow_teleport / creeper_no_launch 间变化，与 r38 功能路径无直接关系，待单独排查）。截图：`r38-ai-05/06-shrine-front/back`（闪烁修复后的神龛）、`r38-ai-04-far`（72 格远景）、`r38-ai-03-furniture`。
+
+### r37 · 神龛屋顶/朝向 + 女仆死亡坐标消息 + 远处方块消失（TESR 剔除盒与距离）（2026-12-21）
+
+- **主 jar**：`4d0bd48aad458aa1991ed11caf00f0adcb0c1fd5c66a08c7f701cef028187d50`（class major 69；`gradle jar test --offline`；工程 build/libs、`03-安装包/…-r37/mods`、`/home/Gold/Downloads` 三处一致）。
+- **神龛显示**（用户反馈「最新版神龛的显示还是有问题」）：
+  1. **屋顶翻转**：`gen_v90_block_fix.py` 把 Bedrock 的 z 轴旋转角原样抄进 Java 方块模型，但两者方向相反 → 两片屋顶斜坡被翻成「中间低、两侧高」的 V 形蝴蝶顶。`models/block/shrine.json` 与生成器同步取反（+22.5/-22.5 → -22.5/+22.5），与上游 `SimpleBedrockModel` 编译几何逐角点一致（屋脊居中 23/16 最高、檐口 0.88 向下）。
+  2. **朝向**：`blockstates/shrine.json` 旧值 north=180/south=0 与上游渲染姿态 `T(.5,1.5,.5)·Rz180·YN(180-d*90)` 反了 180°；改为 north=0 / east=90 / south=180 / west=270（与 joy 系及上游一致）。`BlockMaidShrine` 放置仍取玩家朝向的相反方向（正面朝玩家）。
+- **女仆死亡系统提示**：`MaidTombstones.sendDeathPosition` 的 `dim` 从数字维度号改为命名空间 ID（`minecraft:overworld` / `minecraft:the_nether` / `minecraft:the_end`；模组维度取维度类型名规范化为 `mod:<slug>`，取不到退化 `dim:N`），对齐上游 `MaidDeathManager.sendMaidPos` 的 `[name:"..", x:.., y:.., z:.., dim:..]`；整条消息改为翻译键 `message.touhou_little_maid.tombstone.death_position`（两种语言均补：「女仆 %s 的死亡记录：%s」/「Maid %s death record: %s」）并设灰色样式，仍受 `showDeathMessages` 控制。
+- **靠远消失、靠近正常**：核实 Outlands 字节码——`isGlobalRenderer` 在该构建**没有任何调用方**；`RenderGlobal` 只按 `TileEntity.getRenderBoundingBox()` 视锥剔除，`TileEntityRendererDispatcher` 按 `getMaxRenderDistanceSquared()`（默认 64²）距离剔除。默认 1×1×1 盒 + 64 格让 joyful 家具/床/书架/电脑/键盘/零食柜/车库/野餐篮/神龛等 TESR 在远处被剔掉。修复：`TileEntityJoy`（±2.5~3.5，高 4）、`TileEntityMaidStorage`（±3.5~4.5，高 3）、`TileEntityMaidShrine`（-0.5~1.5，高 2）覆写 `getRenderBoundingBox()` + `getMaxRenderDistanceSquared()=128²`。
+- **门禁**：`verify_r36_display_tombstone` 41→**54/0**（[F] r37：屋顶山形几何对拍、shrine 四向、三个 TE 的 128² 与剔除盒、死亡消息 dim/lang）；`verify_bedrock_furniture_models` 48/0；`verify_all` 本机 **PASS=180 / FAIL=7**（全为缺 PIL/numpy）/ SKIP=2；JUnit **160/160**（28 类）。
+- **真机取证**（Mesa freedreno FD750，flat + `TLM_AI_SELFTEST=1` + `TLM_FURNITURE_PROBE=1`）：`AutoShot` 探针新增 `teleportCamera`（客户端+集成服务端双写位置，修掉之前远景只拍到天空）与正午锁时；截图 `r37-ai-05-shrine-front.png` / `r37-ai-06-shrine-back.png`（山形屋顶、红柱、镂空窗、facing=north 正面朝北）、`r37-ai-04-far.png`（距展台 72 格、视距 6 区块仍完整渲染）。日志：50 case PASS / 1 FAIL（`creeper_no_launch` 偶发抖动，r37 未改苦力怕逻辑；r35 全量与其后一次探针均为 53/53）。家具探针在自检汇总打印前接管关服，无 RESULT 行。
+- **r36（2026-12-21，补记）**：显示修复收尾——信标/稻草人 CUTOUT；书架/电脑/键盘改 TESR Bedrock 3D（`RenderJoyDecor` yaw 表经字节码核实：`get2DDataValue == getHorizontalIndex`，N0/S180/W90/E-90）；零食柜拆 root/full/half（上方蛋糕显示 full）；家具 `BlockMaidStorage` 改 `BlockHorizontal` 四向 + 20 面体 blockstates；御币 GUI 2D/手持 3D 分派（`GoheiInHandModels`）；墓碑全功能（`EntityTombstone`、`RenderTombstone`、`MaidTombstones`、白狐卷轴扫描、中英 lang）。jar `df41ccae1391e13b1d6e5ca87a54707bcb4b577bf619b7a3c5456701a9762a21`。
+
 ### r35 · 女仆苦力怕处理推倒重构（删除「苦力怕怕女仆」，改为女仆苦力怕条令）（2026-12-21）
 
 - **主 jar**：`4832cfb7bc101118817d7d1c62b998d079a8dd5d0566a5f433c3c4fa30bda5fa`（class major 69；`--rerun-tasks jar test` 离线构建；工程 build/libs、`03-安装包/…-r35/mods`、`/home/Gold/Downloads` 三处一致）。

@@ -1,15 +1,16 @@
 {
+  "_comment": "r37：神龛静态模型改用与书架/电脑/键盘 joy 系列一致的映射（north=不旋转 / east=90 / south=180 / west=270）。此前 north=180 与 joy 系相反，正面朝反。",
   "variants": {
     "facing=north": {
-      "model": "touhou_little_maid:shrine",
-      "y": 180
+      "model": "touhou_little_maid:shrine"
     },
     "facing=east": {
       "model": "touhou_little_maid:shrine",
       "y": 90
     },
     "facing=south": {
-      "model": "touhou_little_maid:shrine"
+      "model": "touhou_little_maid:shrine",
+      "y": 180
     },
     "facing=west": {
       "model": "touhou_little_maid:shrine",

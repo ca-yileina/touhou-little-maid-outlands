@@ -7,6 +7,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.EntityFairy;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntitySit;
+import com.github.tartaricacid.touhoulittlemaid.entity.EntityTombstone;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.EntityThrowPowerPoint;
 import com.github.tartaricacid.touhoulittlemaid.entity.projectile.MaidFishingHook;
 import net.minecraft.util.ResourceLocation;
@@ -142,9 +143,20 @@ public final class MaidEntities {
             .tracker(16, 1, true)
             .build();
 
+    /**
+     * 女仆墓碑（对齐 26.1 {@code entity/item/EntityTombstone}）。
+     * 上游 {@code sized(0.8, 1.2).clientTrackingRange(10)}，静态放置物无需速度同步。
+     */
+    public static final EntityEntry TOMBSTONE = EntityEntryBuilder.<EntityTombstone>create()
+            .entity(EntityTombstone.class)
+            .id(new ResourceLocation(TouhouLittleMaid.MOD_ID, "tombstone"), 9)
+            .name(TouhouLittleMaid.MOD_ID + ".tombstone")
+            .tracker(10, 10, false)
+            .build();
+
     /** 全部实体，顺序即注册顺序。 */
     public static final List<EntityEntry> ALL = List.of(MAID, POWER_POINT, SIT, FAIRY, BROOM, CHAIR,
-            THROW_POWER_POINT, DANMAKU, FISHING_HOOK);
+            THROW_POWER_POINT, DANMAKU, FISHING_HOOK, TOMBSTONE);
 
     private MaidEntities() {}
 }

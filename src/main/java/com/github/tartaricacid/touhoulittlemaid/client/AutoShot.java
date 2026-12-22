@@ -100,6 +100,16 @@ public final class AutoShot {
     private int phase = 0;
     private int aiPhase = 0;
     private boolean furniturePlaced;
+    /** r37 取证：神龛坐标 / 展台中心与朝向，供近景神龛与 72 格远景观测复用。 */
+    private int shrineStageX;
+    private int shrineStageY;
+    private int shrineStageZ;
+    private double stageCenterX;
+    private double stageCenterY;
+    private double stageCenterZ;
+    private double stageForwardX;
+    private double stageForwardZ;
+    private float stageYaw;
 
     /** AI 模式是否已经调低画质（只做一次，避免每 tick 改设置）。 */
     private boolean aiTuned;
@@ -1003,6 +1013,40 @@ public final class AutoShot {
     }
 
     /**
+     * r37：相机瞬移 —— 同时写客户端与集成服务端权威位置（含 prevPos/prevRotation），
+     * 并让服务端把位置回包发给客户端。只改客户端会在一两 tick 后被服务端同步拉回，
+     * 截图就拍到旧机位（之前 46 格远景只拍到天空的根因）。
+     */
+    private void teleportCamera(Minecraft mc, double x, double y, double z, float yaw, float pitch) {
+        net.minecraft.entity.player.EntityPlayer p = mc.player;
+        if (p == null) return;
+        p.setPositionAndRotation(x, y, z, yaw, pitch);
+        p.prevPosX = x;
+        p.prevPosY = y;
+        p.prevPosZ = z;
+        p.prevRotationYaw = yaw;
+        p.prevRotationPitch = pitch;
+        p.motionX = 0.0D;
+        p.motionY = 0.0D;
+        p.motionZ = 0.0D;
+        if (mc.getIntegratedServer() != null) {
+            for (net.minecraft.entity.player.EntityPlayerMP sp
+                    : mc.getIntegratedServer().getPlayerList().getPlayers()) {
+                sp.setPositionAndRotation(x, y, z, yaw, pitch);
+                sp.prevPosX = x;
+                sp.prevPosY = y;
+                sp.prevPosZ = z;
+                sp.prevRotationYaw = yaw;
+                sp.prevRotationPitch = pitch;
+                sp.motionX = 0.0D;
+                sp.motionY = 0.0D;
+                sp.motionZ = 0.0D;
+                sp.connection.setPlayerLocation(x, y, z, yaw, pitch);
+            }
+        }
+    }
+
+    /**
      * 明亮展台布景：高空正午石台 + 前排三件 3D 家具 + 中排多皮肤女仆静态陈列 +
      * 玩家后退俯视。清掉大片空间确保无墙体遮挡，时间锁 6000（正午）、γ1.5。
      */
@@ -1254,9 +1298,11 @@ public final class AutoShot {
                 }
             }
             case 1 -> {
-                // 自检从 7 个用例扩到 10 个（含找床、开门、自愈），
-                // 总预算约 1300 tick。给到 1600，留出世界加载与用例间隔的余量。
-                if (tick > 1900) {
+                // r38：等自检真正跑完（54 个用例含长预算的 melee_damage / 空手不攻击），
+                // 不再猜固定 1900 tick —— 之前 53 例就要 ~2080 tick，固定截断会把
+                // 末尾用例（含 r38 新增 case 53）切掉。3600 tick 只是兜底上限。
+                if (com.github.tartaricacid.touhoulittlemaid.runtime.MaidAiSelfTest.isCompleted()
+                        || tick > 3600) {
                     LOG.info("[autoshot-ai] GECKO swing plays={} samples={}",
                             EntityMaid.SWING_HAND_PLAY_COUNT.get(), EntityMaid.SWING_PREDICATE_TICK.get());
                     pendingShot = "ai-02-mid";
@@ -1265,8 +1311,50 @@ public final class AutoShot {
                 }
             }
             case 3 -> {
-                // 家具特写拍完后等几帧再退出，给截图落盘时间
-                if (tick > 40) {
+                // r37 取证（顺序）：
+                //   ai-05-shrine-front / ai-06-shrine-back：神龛正面 / 背面近景，验证朝向；
+                //   ai-04-far：视距调到 6 区块（96 格）后把相机拉到展台前 72 格，
+                //     距离已超过默认 64 格 TESR 剔除半径，验证「靠远了不消失」
+                //     （Outlands 的 RenderGlobal 无 isGlobalRenderer 通道：只按
+                //     getRenderBoundingBox 视锥剔除 + getMaxRenderDistanceSquared 距离剔除）。
+                if (mc.player == null) {
+                    return;
+                }
+                if (tick == 2) {
+                    // 把时间锁回正午（服务端 + 客户端），避免自检跑完已入夜拍成黑图
+                    mc.world.setWorldTime(6000L);
+                    if (mc.getIntegratedServer() != null && mc.getIntegratedServer().getWorld(0) != null) {
+                        mc.getIntegratedServer().getWorld(0).setWorldTime(6000L);
+                    }
+                } else if (tick >= 4 && tick <= 12) {
+                    // 神龛默认 facing=north（正面朝北 = -Z），相机站在北侧朝南看它；
+                    // 每 tick 重钉一次，抵消重力/服务端位置同步。
+                    teleportCamera(mc, shrineStageX + 0.5D, shrineStageY + 1.6D,
+                            shrineStageZ - 4.2D, 0.0F, 18.0F);
+                    if (tick == 10) {
+                        pendingShot = "ai-05-shrine-front";
+                    }
+                } else if (tick >= 14 && tick <= 22) {
+                    teleportCamera(mc, shrineStageX + 0.5D, shrineStageY + 1.6D,
+                            shrineStageZ + 4.2D, 180.0F, 18.0F);
+                    if (tick == 20) {
+                        pendingShot = "ai-06-shrine-back";
+                    }
+                } else if (tick >= 26) {
+                    if (tick == 26) {
+                        mc.gameSettings.renderDistanceChunks = 6;
+                        mc.renderGlobal.loadRenderers();
+                    }
+                    if (tick >= 28) {
+                        double cx = stageCenterX - stageForwardX * 72.0D;
+                        double cz = stageCenterZ - stageForwardZ * 72.0D;
+                        teleportCamera(mc, cx, stageCenterY + 20.0D, cz, stageYaw, 16.0F);
+                    }
+                    if (tick == 90) {
+                        pendingShot = "ai-04-far";
+                    }
+                }
+                if (tick > 100) {
                     LOG.info("[autoshot-furniture] 家具取证结束，关闭客户端");
                     mc.shutdown();
                 }
@@ -1354,6 +1442,88 @@ public final class AutoShot {
             spots[i] = new net.minecraft.util.math.BlockPos(x, by, z);
             world.setBlockState(spots[i], blocks[i].getDefaultState(), 3);
         }
+        // r36 探针扩展：后排再摆 书架/电脑/键盘、信标、稻草人、墓碑，验证
+        // Bedrock 3D 模型 + CUTOUT 层 + 墓碑渲染；玩家手里拿御币验证 3D 手持模型。
+        net.minecraft.block.Block[] extra = {MaidBlocks.BOOKSHELF, MaidBlocks.COMPUTER,
+                MaidBlocks.KEYBOARD, MaidBlocks.MAID_BEACON, MaidBlocks.SCARECROW,
+                MaidBlocks.MODEL_SWITCHER};
+
+        double ex = px + fx * 3.2D;
+        double ez = pz + fz * 3.2D;
+        for (int i = 0; i < extra.length; i++) {
+            int x = net.minecraft.util.math.MathHelper.floor(ex + rx * (i - 2.5) * 2.0D);
+            int z = net.minecraft.util.math.MathHelper.floor(ez + rz * (i - 2.5) * 2.0D);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    world.setBlockState(new net.minecraft.util.math.BlockPos(x + dx, by - 1, z + dz),
+                            Blocks.STONE.getDefaultState(), 3);
+                    for (int dy = 0; dy <= 3; dy++) {
+                        world.setBlockToAir(new net.minecraft.util.math.BlockPos(x + dx, by + dy, z + dz));
+                    }
+                }
+            }
+            world.setBlockState(new net.minecraft.util.math.BlockPos(x, by, z),
+                    extra[i].getDefaultState(), 3);
+        }
+        // r37 取证：神龛放在后阵北侧 10.5 格的空地上（离后阵 5 格以上，
+        // 这样北侧机位看向神龛正面时不会被电脑/书架挡住视线）
+        int sxp = net.minecraft.util.math.MathHelper.floor(ex - rx * 10.5D);
+        int szp = net.minecraft.util.math.MathHelper.floor(ez - rz * 10.5D);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                world.setBlockState(new net.minecraft.util.math.BlockPos(sxp + dx, by - 1, szp + dz),
+                        Blocks.STONE.getDefaultState(), 3);
+                for (int dy = 0; dy <= 3; dy++) {
+                    world.setBlockToAir(new net.minecraft.util.math.BlockPos(sxp + dx, by + dy, szp + dz));
+                }
+            }
+        }
+        world.setBlockState(new net.minecraft.util.math.BlockPos(sxp, by, szp),
+                MaidBlocks.SHRINE.getDefaultState(), 3);
+        // 墓碑放在最右侧（+rx 方向再远一点），主人 = 当前玩家
+        int tx = net.minecraft.util.math.MathHelper.floor(px + rx * 4.5D + fx * 3.2D);
+        int tz = net.minecraft.util.math.MathHelper.floor(pz + rz * 4.5D + fz * 3.2D);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                world.setBlockState(new net.minecraft.util.math.BlockPos(tx + dx, by - 1, tz + dz),
+                        Blocks.STONE.getDefaultState(), 3);
+                world.setBlockToAir(new net.minecraft.util.math.BlockPos(tx + dx, by, tz + dz));
+                world.setBlockToAir(new net.minecraft.util.math.BlockPos(tx + dx, by + 1, tz + dz));
+            }
+        }
+        com.github.tartaricacid.touhoulittlemaid.entity.EntityTombstone tomb =
+                new com.github.tartaricacid.touhoulittlemaid.entity.EntityTombstone(world,
+                        player.getUniqueID(), tx + 0.5D, by, tz + 0.5D);
+        tomb.setMaidName(new net.minecraft.util.text.TextComponentString("Maid"));
+        world.spawnEntity(tomb);
+        // 手里的御币：验证第一人称 3D 手持模型（hotbar 槽 0）
+        net.minecraft.item.ItemStack gohei = new net.minecraft.item.ItemStack(
+                com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.HAKUREI_GOHEI);
+        player.inventory.mainInventory.set(0, gohei);
+        player.inventory.currentItem = 0;
+
+        // r36b：为验证朝向，三件家具分别朝向 南/西/北/东 四向中的不同方向；
+        // 同时零食柜上方放蛋糕 → 应显示 full 部件（7 面以上），不再叠画 half。
+        world.setBlockState(spots[2].up(), net.minecraft.init.Blocks.CAKE.getDefaultState(), 3);
+        // 用 state 显式设 facing（世界刚放置的 default 全为 north）
+        world.setBlockState(spots[0], MaidBlocks.GARAGE_KIT.getDefaultState()
+                .withProperty(net.minecraft.block.BlockHorizontal.FACING, net.minecraft.util.EnumFacing.SOUTH), 3);
+        world.setBlockState(spots[1], MaidBlocks.PICNIC_BASKET.getDefaultState()
+                .withProperty(net.minecraft.block.BlockHorizontal.FACING, net.minecraft.util.EnumFacing.WEST), 3);
+        world.setBlockState(spots[2], MaidBlocks.SNACK_CABINET.getDefaultState()
+                .withProperty(net.minecraft.block.BlockHorizontal.FACING, net.minecraft.util.EnumFacing.EAST), 3);
+
+        // r37 取证锚点：记下神龛位置与展台中心/朝向，供后续近景与远景截图定位。
+        shrineStageX = sxp;
+        shrineStageY = by;
+        shrineStageZ = szp;
+        stageCenterX = px;
+        stageCenterY = by;
+        stageCenterZ = pz;
+        stageForwardX = fx;
+        stageForwardZ = fz;
+        stageYaw = yaw;
+
         // 正午 + 玩家退到阵列前方 6 格、抬高 3 格俯视，保证能看清 3 个家具
         world.setWorldTime(6000L);
         double standX = px - fx * 6.0D;

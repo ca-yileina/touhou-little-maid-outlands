@@ -186,10 +186,14 @@ def main():
           "MaidCombatLogic.isValidTarget(maid, e)" in fire_danmaku)
 
     print("[E] 武器补给与追击")
-    check("近战/远程/弹幕统一从背包补武器（含 DANMAKU）",
-          "if (this.ranged == NONE) {" in exec_src
+    # r38：背包补武器上移为 ensureTaskWeapon 门控；isTaskWeapon 静态分派覆盖
+    # 近战（isAssaultWeapon）/ 弹幕（isGohei）/ 远程（弓/弩/三叉戟/法杖）。
+    check("近战/远程/弹幕统一从背包补武器（含 DANMAKU；r38 走 isTaskWeapon）",
+          "if (!MaidCombatLogic.ensureTaskWeapon(maid))" in exec_src
+          and "public static boolean isTaskWeapon(String taskId" in exec_src
+          and 'case "danmaku_attack":' in exec_src
+          and "ItemGohei.isGohei(stack)" in exec_src
           and "MaidCombatLogic.isAssaultWeapon(stack)" in exec_src
-          and "else if (!usesWeapon(maid.getHeldItemMainhand())) {" in exec_src
           and "this.ranged != NONE && this.ranged != DANMAKU" not in exec_src)
     check("追击进度同时看距离缩短与女仆自身位移",
           "else if (movedFromProgress(maid)) {" in exec_src

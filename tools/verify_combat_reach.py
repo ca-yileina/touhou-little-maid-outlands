@@ -145,12 +145,15 @@ def group_exec():
     check("reset 复位追击计时",
           code.find("this.chaseNoPathTicks = 0;") < code.find("public void reset()") + 400)
 
-    # build214：从 has(Items.BOW) 升级为遍历背包 + usesWeapon(stack) 判定，
-    # 兼容 FFD 弩/三叉戟与 Wizardry 法杖；语义仍是「有可用武器才换」。
-    check("只在背包有可用武器时换武器（usesWeapon 遍历）",
-          "getMaidInventory().getSizeInventory()" in code and "if (usesWeapon(stack))" in code
-          and "maid.equipFromBackpack" in code)
-    check("换弓后重新判定 canShoot", code.find("maid.equipFromBackpack") < code.find("boolean canShoot"))
+    # build214：从 has(Items.BOW) 升级为遍历背包 + 武器判定；
+    # r38：补武器上移为 MaidCombatLogic.ensureTaskWeapon（遍历背包 + equipFromBackpack +
+    # AttackTaskExecutor.isTaskWeapon 谓词），并在 tick 开头、canShoot 之前执行。
+    logic = (PKG / "entity/ai/MaidCombatLogic.java").read_text(encoding="utf-8")
+    check("只在背包有可用武器时换武器（ensureTaskWeapon + isTaskWeapon 遍历）",
+          "if (!MaidCombatLogic.ensureTaskWeapon(maid))" in code
+          and "maid.equipFromBackpack(" in logic
+          and "AttackTaskExecutor.isTaskWeapon(taskId, stack)" in logic)
+    check("换弓后重新判定 canShoot", code.find("ensureTaskWeapon(maid)") < code.find("boolean canShoot"))
     check("攻击执行器无苦力怕专属退避（上游由苦力怕避让目标 + 女仆恐慌处理）",
           "isCreeperFusing" not in code
           and "nearestFusingCreeper" not in code

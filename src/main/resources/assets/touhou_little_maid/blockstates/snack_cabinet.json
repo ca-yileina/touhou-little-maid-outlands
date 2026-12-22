@@ -1,7 +1,19 @@
 {
   "variants": {
-    "normal": {
+    "facing=north": {
       "model": "touhou_little_maid:snack_cabinet"
+    },
+    "facing=east": {
+      "model": "touhou_little_maid:snack_cabinet",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "touhou_little_maid:snack_cabinet",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "touhou_little_maid:snack_cabinet",
+      "y": 270
     }
   }
 }

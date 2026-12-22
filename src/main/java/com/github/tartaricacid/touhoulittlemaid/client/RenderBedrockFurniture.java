@@ -40,17 +40,45 @@ public class RenderBedrockFurniture extends TileEntitySpecialRenderer<TileEntity
         if (id == null) {
             return;  // 其他共用 TileEntityMaidStorage 的方块不画
         }
-        BedrockFurnitureModel model = BedrockFurnitureModel.get(id);
-        if (model.quads.isEmpty()) {
+        // 上游 SnackCabinetRenderer：柜体 root 永远画，柜顶蛋糕/派（full / half）
+        // 由「方块上方是否有蛋糕 / 派类方块」决定，互斥显示。
+        java.util.List<BedrockFurnitureModel> models = new java.util.ArrayList<>();
+        if ("snack_cabinet".equals(id)) {
+            BedrockFurnitureModel base = BedrockFurnitureModel.get("snack_cabinet");
+            if (!base.quads.isEmpty()) models.add(base);
+            int top = snackTopType(world, te.getPos());
+            if (top == 1) {
+                BedrockFurnitureModel full = BedrockFurnitureModel.get("snack_cabinet_full");
+                if (!full.quads.isEmpty()) models.add(full);
+            } else if (top == 2) {
+                BedrockFurnitureModel half = BedrockFurnitureModel.get("snack_cabinet_half");
+                if (!half.quads.isEmpty()) models.add(half);
+            }
+        } else {
+            BedrockFurnitureModel single = BedrockFurnitureModel.get(id);
+            if (!single.quads.isEmpty()) models.add(single);
+        }
+        if (models.isEmpty()) {
             return;
         }
+        BedrockFurnitureModel model = models.get(0);
 
-        // 方块朝向：零食柜/展台按玩家放置朝向旋转（上游 rotateAround Y）
+        // 方块朝向：三个储物方块（BlockMaidStorage extends BlockHorizontal）按放置
+        // 朝向旋转（对齐上游 rotateAround Y）
         float yaw = 0.0F;
         net.minecraft.block.Block block = state.getBlock();
         if (block instanceof net.minecraft.block.BlockHorizontal) {
             EnumFacing facing = state.getValue(net.minecraft.block.BlockHorizontal.FACING);
-            yaw = -facing.getHorizontalIndex() * 90.0F;
+            // 上游 SnackCabinetRenderer/PicnicMatRender: T(0.5,1.5,0.5)·Rz(180)·YN(180-d*90)，
+            // d = get2DDataValue()（与 1.12.2 getHorizontalIndex 同值：南0/西1/北2/东3）。
+            // 编译产物已折叠 T·Rz(180)，剩余 GL 角 = 180 - d*90（南180/西90/北0/东-90）
+            yaw = switch (facing) {
+                case NORTH -> 0.0F;
+                case SOUTH -> 180.0F;
+                case WEST -> 90.0F;
+                case EAST -> -90.0F;
+                default -> 0.0F;
+            };
         }
 
         // ---- GL 状态快照（必须与退出恢复一一对应）----
@@ -90,10 +118,18 @@ public class RenderBedrockFurniture extends TileEntitySpecialRenderer<TileEntity
             GlStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
             GlStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
 
-            // 绕方块中心旋转 + 平移到世界位置
-            GlStateManager.translate(x + 0.5D, y, z + 0.5D);
-            GlStateManager.rotate(yaw, 0.0F, 1.0F, 0.0F);
-            GlStateManager.translate(-0.5D, 0.0D, -0.5D);
+            if ("garage_kit".equals(id)) {
+                // 上游 GarageKitRenderer: scale(0.5) · translate(1,1.5,1) · Rz180。
+                // 编译产物 q = T(0.5,1.5,0.5)·Rz180·p/16，折算后等价于
+                // T(x+0.25, y, z+0.25) · S(0.5) · q。
+                GlStateManager.translate(x + 0.25D, y, z + 0.25D);
+                GlStateManager.scale(0.5D, 0.5D, 0.5D);
+            } else {
+                // 绕方块中心旋转 + 平移到世界位置
+                GlStateManager.translate(x + 0.5D, y, z + 0.5D);
+                GlStateManager.rotate(yaw, 0.0F, 1.0F, 0.0F);
+                GlStateManager.translate(-0.5D, 0.0D, -0.5D);
+            }
 
             int packedLight = world.getCombinedLight(te.getPos(), 0);
             int skyLight = (packedLight >> 20) & 0xF;
@@ -102,17 +138,21 @@ public class RenderBedrockFurniture extends TileEntitySpecialRenderer<TileEntity
 
             Tessellator tess = Tessellator.getInstance();
             BufferBuilder buf = tess.getBuffer();
-            buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
-            for (BedrockFurnitureModel.Quad q : model.quads) {
-                float l = Math.min(1.0F, q.light * worldBrightness);
-                for (int i = 0; i < 4; i++) {
-                    buf.pos(q.v[i][0], q.v[i][1], q.v[i][2])
-                            .tex(q.uv[i][0], q.uv[i][1])
-                            .color(l, l, l, 1.0F)
-                            .endVertex();
+            for (BedrockFurnitureModel part : models) {
+                // full/half 共用 snack_cabinet.png，贴图一致；若未来拆图只需换绑
+                Minecraft.getMinecraft().getTextureManager().bindTexture(part.texture);
+                buf.begin(GL11.GL_QUADS, DefaultVertexFormats.POSITION_TEX_COLOR);
+                for (BedrockFurnitureModel.Quad q : part.quads) {
+                    float l = Math.min(1.0F, q.light * worldBrightness);
+                    for (int i = 0; i < 4; i++) {
+                        buf.pos(q.v[i][0], q.v[i][1], q.v[i][2])
+                                .tex(q.uv[i][0], q.uv[i][1])
+                                .color(l, l, l, 1.0F)
+                                .endVertex();
+                    }
                 }
+                tess.draw();
             }
-            tess.draw();
         } finally {
             // ---- 对称恢复全部 GL 状态 ----
             GlStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, oldMinFilter);
@@ -158,6 +198,34 @@ public class RenderBedrockFurniture extends TileEntitySpecialRenderer<TileEntity
     @Override
     public boolean isGlobalRenderer(TileEntityMaidStorage te) {
         return true;
+    }
+
+    /**
+     * 柜顶类型：0 空 / 1 整块（full）/ 2 半块（half）。
+     * 对齐上游 BlockSnackCabinet.updateShape 读 {@code snack_cabinet_full} /
+     * {@code snack_cabinet_half} 方块标签：1.12.2 没有标签系统，按方块判定
+     * （原版蛋糕 = full；注册名含 pie / cheesecake / cake 的非蛋糕方块 = half）。
+     */
+    private static int snackTopType(World world, net.minecraft.util.math.BlockPos pos) {
+        IBlockState above = world.getBlockState(pos.up());
+        net.minecraft.block.Block b = above.getBlock();
+        if (b == net.minecraft.init.Blocks.AIR) {
+            return 0;
+        }
+        if (b == net.minecraft.init.Blocks.CAKE) {
+            return 1;
+        }
+        net.minecraft.util.ResourceLocation name = b.getRegistryName();
+        if (name != null) {
+            String path = name.getPath().toLowerCase(java.util.Locale.ROOT);
+            if (path.contains("pie") || path.contains("cheesecake")) {
+                return 2;
+            }
+            if (path.contains("cake")) {
+                return 1;
+            }
+        }
+        return 0;
     }
 
     /** 只对三个家具方块画网格；其余共用 TileEntity 的方块返回 null。 */

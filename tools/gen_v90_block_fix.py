@@ -96,6 +96,14 @@ def edge_extend_transparent(img: Image.Image) -> Image.Image:
 # ---------------------------------------------------------------------------
 # 1) 神龛：Bedrock 几何 → 1.12.2 模型（保留全部面）+ 边缘扩展贴图
 # ---------------------------------------------------------------------------
+_Z_NUDGE = {
+    (2.0, 3.0, 2.0): ("y", 0.001, None),
+    (4.0, 6.0, 4.0): ("y", 0.001, -0.001),
+    (-3.0, 17.0, 0.0): ("z", 0.001, -0.001),
+    (5.0, 19.0, 0.0): ("z", 0.002, -0.002),
+}
+
+
 def fix_shrine() -> None:
     geo = json.loads((UPSTREAM / "models/bedrock/block/shrine.json")
                      .read_text(encoding="utf-8"))["minecraft:geometry"][0]
@@ -109,6 +117,23 @@ def fix_shrine() -> None:
             sx, sy, sz = cube["size"]
             x1, y1, z1 = ox + 8, oy, oz + 8
             x2, y2, z2 = x1 + sx, y1 + sy, z1 + sz
+            # r38：消除共面重叠面的 z-fighting（部分像素闪烁）。上游 Bedrock 模型里
+            # 这几组立方体有完全共面且同向的面片：
+            #   [2,3,2] 底面 与 [0,3,0] 底面同在 y=3；
+            #   [4,6,4] 内芯顶/底 与 [3,6,3] 外壳顶/底同在 y=15 / y=6；
+            #   左侧屋顶坡 [-3,17,0] 与屋脊块 [5,19,0] 的 z 端面同在 z=0 / z=16（与 [5,17,0] 重叠）。
+            # 给后画的立方体一个 1~2/1000 格的缩进，肉眼不可见但深度冲突消失。
+            nudge = _Z_NUDGE.get((float(x1), float(y1), float(z1)))
+            if nudge:
+                axis, lo, hi = nudge
+                if axis == "y":
+                    y1 += lo
+                    if hi is not None:
+                        y2 += hi
+                elif axis == "z":
+                    z1 += lo
+                    if hi is not None:
+                        z2 += hi
             faces: dict[str, dict] = {}
             for face in FACES:
                 spec = cube.get("uv", {}).get(face)
@@ -131,7 +156,11 @@ def fix_shrine() -> None:
                 px, py, pz = cube.get("pivot", [0, 0, 0])
                 el["rotation"] = {
                     "origin": [round(px + 8, 3), round(py, 3), round(pz + 8, 3)],
-                    "axis": "z", "angle": rot[2], "rescale": False,
+                    "axis": "z",
+                    # r37：Bedrock 的 z 轴旋转方向与 Java 模型 JSON 相反，直接照抄会把
+                    # 神龛屋顶翻成“中间低两边高”的 V 形（蝴蝶顶）。取反后与上游
+                    # SimpleBedrockModel 的编译结果逐角点一致（屋脊 23/16 居中最高）。
+                    "angle": -rot[2], "rescale": False,
                 }
             elements.append(el)
 

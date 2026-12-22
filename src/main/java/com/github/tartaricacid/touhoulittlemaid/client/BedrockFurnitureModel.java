@@ -106,8 +106,12 @@ public final class BedrockFurnitureModel {
             }
             quads.add(new Quad(v, uv, q.get("l").getAsFloat()));
         }
-        ResourceLocation texture = new ResourceLocation(
-                "touhou_little_maid", "textures/bedrock_furniture/" + id + ".png");
+        // snack_cabinet_full / _half 复用 snack_cabinet.png 图集：
+        // 编译产物用可选字段 texture 指定贴图路径，缺省仍是 <id>.png。
+        String texPath = root.has("texture")
+                ? root.get("texture").getAsString()
+                : "textures/bedrock_furniture/" + id + ".png";
+        ResourceLocation texture = new ResourceLocation("touhou_little_maid", texPath);
         return new BedrockFurnitureModel(quads, texture);
     }
 }

@@ -2705,6 +2705,14 @@ public final class EntityMaid extends EntityTameable
      * @return 当前是否持有一个合法攻击目标（无论本 tick 是否真的扫描了）
      */
     public boolean tryRefreshAttackTarget() {
+        // r38：空手 / 主手没有适用武器时不索敌、不执行攻击任务（对齐上游 TaskAttack
+        // 的 hasAssaultWeapon 前置）。先从背包补一把适用武器，补不到就清目标返回。
+        if (com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCombatLogic.isCombatTask(this)
+                && !com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCombatLogic
+                        .ensureTaskWeapon(this)) {
+            if (this.getAttackTarget() != null) this.setAttackTarget(null);
+            return false;
+        }
         net.minecraft.entity.EntityLivingBase target = this.getAttackTarget();
         if (com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCombatLogic
                 .isValidTarget(this, target)) {
@@ -2906,13 +2914,29 @@ public final class EntityMaid extends EntityTameable
             // 26.1 Type.DEATH：死亡扣 2 点好感但不掉级（build245，对齐上游 reduce()）
             reduceFavorabilityOnDeath();
             playMaidSound(com.github.tartaricacid.touhoulittlemaid.sound.MaidSounds.AI_DEATH);
-            // v33：真实死亡掉一张装着该女仆数据的胶片，供祭坛 reborn_maid 复活。
-            // 只对已驯服女仆掉：野生的 / 未归属的不该给玩家留下可复活数据。
+            // r36：已驯服女仆死亡时生成墓碑，背包/装备/饰品/背包/胶片全部进墓碑
+            // （对齐上游 MaidDeathManager.dropEquipment + MaidItemManager.addItemsToTomb）。
+            // 胶片必须在清空库存之后生成，否则墓碑与胶片会各有一份物品。
+            // 无主的（未驯服 / 无 ownerId）仍走旧逻辑直接掉胶片，供祭坛 reborn_maid 复活。
             // 注意 setDead()（石板 / 相机收纳）不走 onDeath，因此不会误掉胶片。
             if (this.isTamed()) {
+                EntityTombstone tombstone = null;
+                java.util.UUID ownerId = this.getOwnerId();
+                if (ownerId != null) {
+                    tombstone = MaidTombstones.build(this, ownerId);
+                }
                 net.minecraft.item.ItemStack film =
                         com.github.tartaricacid.touhoulittlemaid.item.ItemFilm.maidToFilm(this);
-                this.entityDropItem(film, 0.0F);
+                if (tombstone != null) {
+                    tombstone.insertItem(film);
+                    this.world.spawnEntity(tombstone);
+                    if (this.getOwner() instanceof net.minecraft.entity.player.EntityPlayer) {
+                        MaidTombstones.sendDeathPosition(this,
+                                (net.minecraft.entity.player.EntityPlayer) this.getOwner());
+                    }
+                } else {
+                    this.entityDropItem(film, 0.0F);
+                }
             }
         }
         super.onDeath(cause);
