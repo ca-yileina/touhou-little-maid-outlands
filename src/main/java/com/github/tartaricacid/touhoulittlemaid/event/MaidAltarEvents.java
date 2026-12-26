@@ -18,8 +18,6 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.text.TextComponentString;
-import net.minecraft.util.text.translation.I18n;
 import net.minecraft.world.World;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.world.BlockEvent;
@@ -117,7 +115,12 @@ public final class MaidAltarEvents {
     private static void putInItem(World world, TileEntityMaidAltar altar, int slot,
                                   EntityPlayer player, ItemStack held) {
         if (!altar.getItem(slot).isEmpty()) {
-            return;  // 这个柱子顶上已经有东西了
+            // 6 件已放齐、只因 P 点不足而卡住时，补足 P 后直接再右键柱顶即可重试，
+            // 不必把最后一件取下来再放回去（上游那套绕法很容易让人以为祭坛坏了）。
+            if (altar.itemCount() == TileEntityMaidAltar.SLOTS) {
+                tryCraft(world, altar, player);
+            }
+            return;
         }
         // 每种材料只收 1 个（上游 copyWithCount(1) + shrink(1)）
         ItemStack one = held.copy();
@@ -144,13 +147,21 @@ public final class MaidAltarEvents {
 
         AltarRecipes.Entry recipe = AltarCrafting.match(slots);
         if (recipe == null) {
+            // 6 件放齐仍不匹配时给一行明确反馈，避免玩家对着满槽柱子反复右键却毫无反应
+            if (altar.itemCount() == TileEntityMaidAltar.SLOTS) {
+                player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation(
+                        "message.touhou_little_maid.altar.recipe_mismatch"), true);
+            }
             return;
         }
 
         if (!MaidPower.consume(player, recipe.power())) {
-            // 上游文案：「你没有足够多的P点」
-            player.sendStatusMessage(new TextComponentString(
-                    I18n.translateToLocal("message.touhou_little_maid.altar.not_enough_power")), true);
+            // TextComponentTranslation 由客户端按本地语言渲染，专用服上不会露出原始键；
+            // 同时给出需要的 P 点与当前 P 点，玩家知道该去刷多少妖精。
+            player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation(
+                    "message.touhou_little_maid.altar.not_enough_power",
+                    String.format("%.2f", recipe.power()),
+                    String.format("%.2f", MaidPower.get(player))), true);
             return;
         }
 

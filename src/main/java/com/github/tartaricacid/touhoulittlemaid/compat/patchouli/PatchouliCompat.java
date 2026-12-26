@@ -28,6 +28,6 @@ public final class PatchouliCompat {
         OpenPatchouliBookEvent event = new OpenPatchouliBookEvent(maid, taskId);
         MinecraftForge.EVENT_BUS.post(event);
         if (event.isCanceled()) return true;
-        return OpenDefaultBook.open();
+        return OpenDefaultBook.open(event.getTaskId());
     }
 }

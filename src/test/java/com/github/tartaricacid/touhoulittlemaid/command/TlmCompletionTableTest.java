@@ -26,6 +26,7 @@ class TlmCompletionTableTest {
         @Override public List<String> configValues(String key) { asked.add("value:" + key); return List.of("true", "false"); }
         @Override public List<String> entityIds() { return one("entity"); }
         @Override public List<String> configuredEntityIds() { return one("configured"); }
+        @Override public List<String> recipeIds() { return one("recipe"); }
     }
 
     private static List<String> c(String... args) {
@@ -66,7 +67,8 @@ class TlmCompletionTableTest {
         assertEquals(List.of("key"), TlmCompletionTable.candidates(new String[]{"config", "set", ""}, f));
         assertEquals(List.of("true", "false"), TlmCompletionTable.candidates(new String[]{"config", "set", "AutoFetchInfo", ""}, f));
         assertEquals(List.of("friendly", "neutral", "hostile"), TlmCompletionTable.candidates(new String[]{"attack", "set", "zombie", ""}, f));
-        assertEquals(List.of("item", "model", "pack", "event", "entity", "configured", "key", "key", "value:AutoFetchInfo"), f.asked);
+        assertEquals(List.of("recipe"), TlmCompletionTable.candidates(new String[]{"altar", "recipe", ""}, f));
+        assertEquals(List.of("item", "model", "pack", "event", "entity", "configured", "key", "key", "value:AutoFetchInfo", "recipe"), f.asked);
     }
 
     @Test

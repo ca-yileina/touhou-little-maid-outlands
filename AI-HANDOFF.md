@@ -1,14 +1,32 @@
-# AI 交接说明 · 当前 r45（2026-12-26）
+# AI 交接说明 · 当前 r46（2026-12-26）
 
 > 这是当前唯一权威的接手入口。
 >
-> build 265 后按日期和修订号迭代，当前为 r45（2026-12-26），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
+> build 265 后按日期和修订号迭代，当前为 r46（2026-12-26），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
 >
 > 早期 build 253/265 时代的交接文档与历史审查报告已清理；版本历史与测试数字统一以 `CHANGELOG.md` 和 `PROJECT-FACTS.json` 为准。
 
-## 0. 当前交付（r45）速查
+## 0. 当前交付（r46）速查
 
-- **r45（当前）· 更好用：界面提示 / 文案上手 / 命令配置 / 模型引擎开关**：
+- **r46（当前）· 手册与祭坛体验闭环**：
+  主 jar **`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`**（class major 69），JUnit **251/251**（43 类，+3），
+  `verify_all` **189/7/2**（198 脚本，7 为缺 PIL/numpy），`verify_manual_port` **56/0**、
+  `verify_altar_completeness` **22/0**、`verify_altar_manual_closed_loop` **15/0**；离线验证，未跑真机。
+  1. **祭坛交互预览**：恢复上游 `multiblock` 交互页（可旋转 3D 预览 + 眼睛世界投影），
+     新增零 vazkii 编译依赖的 `compat/patchouli/MultiblockRegistry.java` 反射注册
+     `touhou_little_maid:altar`，匹配器复用 `MaidAltarBuilder::isPillar`/`isTorii`；
+     中英条目补 8×6×8 逐层坐标、四朝向点击点、6 柱顶与核心/产物坐标；`book.json` version 2→3。
+  2. **手册闭环**：新增 `overview/altar_recipes.json` 配方索引（45 条带锚点 `spotlight` 页 +
+     3 页索引，由 `tools/gen_altar_book.py` 生成，零 Patchouli 硬依赖）；`OpenDefaultBook.open(taskId)`
+     双参 `openBookGUI` 反射兑现「打开手册对应章节」；修复英 `maid_skin.json` 页面序列、删除 2 份孤儿模板。
+  3. **建造与合成体验**：`MaidAltarBuilder.tryBuild` 增加 4×38 容错扫描（38 格任意一格可建）；
+     满槽右键柱顶可重试合成、不匹配与 P 点不足（需要/当前）均给客户端渲染提示；
+     `/tlm altar recipes|recipe` 与 Tab 补全查询 45 条配方的 1.12.2 材料；`/tlm power` 非数字报错。
+  4. **门禁**：`verify_manual_port` 新增 [G]（106 内链/锚点、图片、双语页面序列、45 配方覆盖、
+     章节跳转与闭环锚点）；`verify_altar_completeness` 上游目录解析兼容两棵树；新增专项门禁。
+
+
+- **r45（上一版 / 更好用版）· 更好用：界面提示 / 文案上手 / 命令配置 / 模型引擎开关**：
   主 jar **`dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`**（class major 69），JUnit **248/248**（42 类，新增 16），
   `verify_all` **188/7/2**（197 脚本，7 为缺 PIL/numpy），`verify_r45_usability` **65/0**、
   `verify_r43_model_engine` **44/0**、`verify_attack_config_feature` **17/0**；真机硬件 FLAT 全新世界
@@ -151,13 +169,13 @@
 
 ## 1. 当前交付物与仓库
 
-> 当前交付为 **r45（2026-12-26）**，回退首选 r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。Git 工作树已本地提交、快进合并到 `main` 并推送到 GitHub。
+> 当前交付为 **r46（2026-12-26）**，回退首选 r45（更好用版）、r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。r46 已提交并推送到 GitHub main，且已发布 Release（含主 jar 与硬前置 SauriaLib）。
 
-- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，main 已快进合并并推送，HEAD 以 git log 为准）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
-- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`（class major 69）。
+- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，r46 已推送；HEAD 以 git log 为准）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
+- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`（class major 69）。
 - **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
-- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-26-r45-src.zip`（顶层 `工程/` + `r45说明.txt`；清单条目见 `SHA256SUMS.txt`）。
-- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-26-r45/`（+同名 `.zip`/`.sha256`）；r44/r43/r42/r41/r40/r39 全部原样保留。
+- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-26-r46-src.zip`（顶层 `工程/` + `r46说明.txt` + `上手指南.txt`；清单条目见 `SHA256SUMS.txt`）。
+- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-26-r46/`（+同名 `.zip`/`.sha256`）；r45/r44/r43/r42/r41/r40/r39 全部原样保留。
 - **完整归档源码树**：`02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/`（目录名 r7 为历史原因）。
 - **离线依赖**：`TLM-check.edDUUK/pinned-libs/` 与 `~/.gradle/caches/unimined/maven`，勿删。
 
@@ -195,7 +213,7 @@ export TLM_UNIMINED_MAVEN=/home/Gold/.gradle/caches/unimined/maven
 ## 4. build 265 时代改动（历史，详见 `CHANGELOG.md`）
 
 1. **女仆 AI 对齐上游**：水中行为（`MaidWater` 正交层、`WATER_SWIMMING`）；按上游重做苦力怕处理（8 格威胁记忆、家园半径逃跑、同乘载具规则；其中「苦力怕躲女仆」`CreeperAvoidMaidGoal` 已在 r17 按用户要求移除）；REST/Joy 分层；进食黑名单与任务 `enableEating`；雪球主/副手；引雷三叉戟 6 格内不掷、远程射程 48/64/64/48；家模式岗位中心与越界清理；`isRideable` 载具门控。
-2. **Patchouli 手册联动**：主界面第 0 位「任务手册」按钮；`OpenPatchouliBookEvent` + 零硬依赖反射打开默认手册；缺 Patchouli 提示页与首次登录聊天提示；创造栏/配方修复（`memorizable_gensokyo` Forge 1.12.2 格式）；78 页 `altar_recipe` → `spotlight`、2 页内联 `multiblock` → `text`。
+2. **Patchouli 手册联动**：主界面第 0 位「任务手册」按钮；`OpenPatchouliBookEvent` + 零硬依赖反射打开默认手册；缺 Patchouli 提示页与首次登录聊天提示；创造栏/配方修复（`memorizable_gensokyo` Forge 1.12.2 格式）；78 页 `altar_recipe` → `spotlight`、2 页内联 `multiblock` → `text`（r45 后已恢复祭坛 `multiblock` 交互预览与反射注册，见 `compat/patchouli/MultiblockRegistry.java`）。
 3. **装备背包渲染**：
    - 原生 BEDROCK 无定位骨骼分支：恢复上游 `translate(0, -0.5, 0.25)`（旧误写 `+0.45` 把三档背包推到脚底/地下）。
    - GECKO 分支：改用 `BackpackLocator` 骨骼链矩阵挂载，不忽略定位骨骼。

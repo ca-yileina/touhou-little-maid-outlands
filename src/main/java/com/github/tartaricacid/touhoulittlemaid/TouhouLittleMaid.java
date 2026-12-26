@@ -467,6 +467,8 @@ public final class TouhouLittleMaid {
         com.github.tartaricacid.touhoulittlemaid.entity.task.MaidTaskExecutors.registerContentBridges();
         LOGGER.info("[TLM/lifecycle] task executors: {}",
                 com.github.tartaricacid.touhoulittlemaid.entity.task.MaidTaskExecutors.oneLine());
+        // 手册祭坛多方块预览：此时 Patchouli preInit 已就绪，注册后手册可用「眼睛」实景对齐
+        com.github.tartaricacid.touhoulittlemaid.compat.patchouli.MultiblockRegistry.init();
         // P2 继续：任务行为、容器、网络同步、L3 模型渲染
     }
 

@@ -1,5 +1,14 @@
 # Changelog
 
+### r46 · 手册与祭坛体验闭环（2026-12-26）
+
+- **主 jar**：`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`（class major 69）。回退首选 r45（`dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`）、r44（`0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37`）。
+- **用户方向**：「继续整体完善一下」+ 选择「手册与祭坛体验闭环」；当时约定不 commit、不 push，r31–r45 发布包保持不动。后按用户要求将 r46 提交并推送至 GitHub main，同时发布 Release（附主 jar 与硬前置 SauriaLib）。
+- **内容 A（建造与合成反馈）**：`MaidAltarBuilder.tryBuild` 保留 4 朝向标准点击快路径并新增 4×38 容错扫描（38 格任意一格可建）；`MaidAltarEvents` 满槽右键柱顶可重试合成、材料不匹配给提示、P 点不足改 `TextComponentTranslation` 并带需要/当前数值；中英语言键补齐。
+- **内容 B（配方查询与手册闭环）**：新增零 MC 依赖 `crafting/AltarRecipeHelp` + JUnit；`/tlm altar recipes [页码]`、`/tlm altar recipe <id|关键词>` 查询 45 条配方的 1.12.2 材料，Tab 补全同步；`/tlm power set|add` 非数字报错；`tools/gen_altar_book.py` 生成中英 `overview/altar_recipes.json`（45 条带锚点 spotlight + 3 页索引）；`OpenDefaultBook.open(taskId)` 双参 `openBookGUI` 反射兑现章节跳转；`MultiblockRegistry` 加 `get()`/`instance` 兜底；`book.json` version 2→3；删 2 份孤儿模板；修 `maid_skin.json` 中英页面序列、`AltarCrafting` 注释；`上手指南.txt` 补祭坛搭建与配方查询。
+- **内容 C（门禁）**：`verify_manual_port` 56/0（新增 [G] 106 内链/锚点、图片、双语页面序列、45 配方覆盖、book version、章节映射与闭环锚点）；`verify_altar_completeness` 22/0（上游目录解析兼容 git 与归档两棵树）；新增 `verify_altar_manual_closed_loop` 15/0。
+- **验证**：JUnit **251/251**（43 类，+3）；`verify_all` **189/7/2**（198 脚本；7 项为固定缺 PIL/numpy 环境项）；r46 **未跑真机**，AI 行为契约与模型引擎默认值未动，r45 真机基线（FLAT 86/86 + `[TLM/model-check] PASS` + 6 张截图）仍适用于底层引擎。
+
 ### r45 · 更好用：界面提示 / 文案上手 / 命令配置 / 模型引擎开关（2026-12-26）
 
 - **主 jar**：`dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`（class major 69）。回退首选 r44（`0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37`）。

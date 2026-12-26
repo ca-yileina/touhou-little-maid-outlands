@@ -6,11 +6,41 @@
   "pages": [
     {
       "type": "text",
-      "text": "The altar is the multiblock structure used for crafting in this mod. $(br2)The book lists altar recipes. Crafting also takes the player’s $(l:overview/power_point)power$()."
+      "text": "The altar is the multiblock structure used for crafting in this mod. $(br2)All 45 recipes are in the $(l:overview/altar_recipes)Altar Recipe Index$(); in-game you can also run /tlm altar recipes to list them or /tlm altar recipe <id> for ingredients. Crafting also takes the player’s $(l:overview/power_point)power$()."
+    },
+    {
+      "type": "multiblock",
+      "name": "Altar Structure (rotatable preview)",
+      "multiblock_id": "touhou_little_maid:altar",
+      "enable_visualize": true,
+      "text": "O = any log (18 blocks), R = red wool / red concrete (20 blocks). $(br2)Click the eye button at bottom right to overlay a ghost preview in the world; it rotates with your facing and follows your crosshair. Right-click a block to anchor it. $(br2)Layer coordinates are on the next page.",
+      "multiblock": {
+        "pattern": [
+          ["        ", "       R", "       R", "       R", "       R", "       R", "       R", "        "],
+          ["        ", "        ", "       R", "        ", "        ", "       R", "        ", "        "],
+          ["        ", "       R", "       R", "       R", "       R", "       R", "       R", "        "],
+          ["  O  O  ", "        ", "O      R", "        ", "        ", "O      R", "        ", "  O  O  "],
+          ["  O  O  ", "        ", "O      R", "        ", "        ", "O      R", "        ", "  O  O  "],
+          ["  O  O  ", "        ", "O      R", "        ", "       0", "O      R", "        ", "  O  O  "]
+        ],
+        "mapping": {
+          "O": "minecraft:log",
+          "R": "minecraft:wool[color=red]",
+          " ": "ANY",
+          "0": "AIR"
+        },
+        "symmetrical": false,
+        "offset": [0, 0, 0]
+      }
     },
     {
       "type": "text",
-      "text": "Altar Structure$(br2)Use the $(l:overview/gohei_and_danmaku)gohei$() to right click on the red wool located 4 blocks high in the center left, to build the altar."
+      "text": "Layer-by-layer build (torii facing south +Z)$(br2)Take the minimum corner of the 8×6×8 bounding box as the origin O. All coordinates below are relative to O, written (x,y,z), with y=0 the bottom layer.$(li)6 log pillars, 3 blocks tall (18 logs total, any logWood log): (x,z) = (0,2), (0,5), (2,0), (5,0), (7,2), (7,5), each at y=0..2.$(li)Two red torii legs: (2,y,7) and (5,y,7), y=0..2 (6 red wool / red concrete).$(li)Lower and upper lintels: z=7, x=1..6 at y=3 and y=5 (6 blocks each).$(li)Short middle lintel: z=7, x=2 and x=5 at y=4 (2 blocks).$(li)20 red blocks in total, 38 blocks for the whole structure; leave the interior empty."
+    },
+    {
+      "type": "text",
+      "title": "Activate with the Gohei",
+      "text": "Hold a $(l:overview/gohei_and_danmaku)gohei$() and right-click a red wool block on the lower torii lintel (y=3) to build the altar. Any of the 38 blocks works, but these click points are the safest (all relative to O):$(li)Torii facing south +Z: click O+(3,3,7)$(li)Torii facing north -Z: click O+(4,3,0)$(li)Torii facing west -X: click O+(0,3,3)$(li)Torii facing east +X: click O+(7,3,4)$(br2)When all 38 blocks match and the core cell O+(3,4,3) is empty, the altar activates with a beacon sound. OPs can run /tlm altar test for a full in-world build-and-teardown check."
     },
     {
       "type": "image",
@@ -21,7 +51,7 @@
     },
     {
       "type": "text",
-      "text": "Place ingredients on the six pillar tops. Sneak or use an empty hand to remove one. $(br2)Crafting starts when the ingredients match and you have enough Power. If you need more Power, remove and replace the last ingredient once ready."
+      "text": "Placing ingredients and crafting$(li)The 6 pillar tops (y=2 logs: O+(0,2,2), O+(0,2,5), O+(2,2,0), O+(5,2,0), O+(7,2,2), O+(7,2,5)) are the ingredient slots. Hold an ingredient and right-click a pillar top to place 1 item; sneak or use an empty hand to take it back.$(li)When all 6 items match a recipe and you have enough Power, the altar consumes the Power and spawns the result at O+(3,2,3).$(li)If Power is short, the message shows the required and current values; refill Power and right-click any pillar top again to retry without taking items out.$(li)Breaking any of the 38 blocks collapses the altar and drops its items."
     },
     {
       "type": "spotlight",

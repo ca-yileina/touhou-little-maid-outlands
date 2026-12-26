@@ -20,7 +20,7 @@ public final class TlmCompletionTable {
 
     /** 一级子命令（与 {@code CommandMaidSkin#execute} 的分发分支一一对应）。 */
     public static final List<String> ROOT = List.of("altar", "attack", "config", "give", "power", "sit", "skin", "sound");
-    public static final List<String> ALTAR = List.of("info", "test");
+    public static final List<String> ALTAR = List.of("info", "recipes", "recipe", "test");
     public static final List<String> POWER = List.of("get", "set", "add");
     public static final List<String> SIT = List.of("on", "off");
     public static final List<String> SKIN = List.of("list", "refresh", "download", "urls", "set", "gui");
@@ -49,6 +49,9 @@ public final class TlmCompletionTable {
 
         /** 目标女仆当前已配置的实体 id（{@code /tlm attack clear} 用）。 */
         List<String> configuredEntityIds();
+
+        /** 祭坛配方 id（{@code /tlm altar recipe} 用）。 */
+        List<String> recipeIds();
     }
 
     private TlmCompletionTable() { }
@@ -65,7 +68,9 @@ public final class TlmCompletionTable {
         String sub = lower(args[0]);
         switch (sub) {
             case "altar":
-                return args.length == 2 ? ALTAR : Collections.emptyList();
+                if (args.length == 2) return ALTAR;
+                if (args.length == 3 && "recipe".equals(lower(args[1]))) return src.recipeIds();
+                return Collections.emptyList();
             case "power":
                 return args.length == 2 ? POWER : Collections.emptyList();
             case "sit":

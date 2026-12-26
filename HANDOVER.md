@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `2.0.0-outlands` |
-| 当前交付 | **r45（2026-12-26）**，主 jar `dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09` |
-| 当前验证 | JUnit **248/248**（42 类）；verify_all **188 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP**；真机 FLAT 自检 **86/86** + `[TLM/model-check] PASS` |
+| 当前交付 | **r46（2026-12-26）**，主 jar `6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea` |
+| 当前验证 | JUnit **251/251**（43 类）；verify_all **189 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP**；r46 离线验证未跑真机，r45 真机基线 FLAT 自检 **86/86** + `[TLM/model-check] PASS` |
 | 内部构建 | build 265 及更早为历史基线；r10–r38 变更见 `CHANGELOG.md` 与 `AI-HANDOFF.md` |
 | 目标端 | Minecraft 1.12.2 + Outlands（Forge/Cleanroom 分支，Foundation 启动层 + LWJGL3） |
 | 上游基准 | Touhou Little Maid **26.1.2**（NeoForge / 1.21 风格 API） |

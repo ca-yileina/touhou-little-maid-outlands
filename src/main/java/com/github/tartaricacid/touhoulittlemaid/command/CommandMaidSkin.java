@@ -104,6 +104,10 @@ public final class CommandMaidSkin extends CommandBase {
                 return sender instanceof EntityPlayerMP player
                         ? CommandMaidAttack.configuredIds(player) : List.of();
             }
+
+            @Override public List<String> recipeIds() {
+                return CommandMaidAltar.recipeIds();
+            }
         };
     }
 

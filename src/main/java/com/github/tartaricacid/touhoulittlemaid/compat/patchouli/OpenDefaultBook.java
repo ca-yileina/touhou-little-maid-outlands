@@ -5,6 +5,7 @@ import net.minecraft.util.ResourceLocation;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Map;
 
 /**
  * <b>默认打开《记忆中的幻想乡》手册</b> —— 对齐 26.1
@@ -20,6 +21,26 @@ public final class OpenDefaultBook {
     private static final ResourceLocation BOOK_ID =
             new ResourceLocation(TouhouLittleMaid.MOD_ID, "memorizable_gensokyo");
     private static final String BOOK_ID_STRING = BOOK_ID.toString();
+
+    /**
+     * 任务 id → 手册条目（相对 {@code memorizable_gensokyo/<lang>/entries/}）。
+     * 没有专属条目的任务统一落到「女仆工作模式」，兑现主界面「打开手册对应章节」。
+     */
+    private static final Map<String, String> TASK_ENTRIES = Map.ofEntries(
+            Map.entry("danmaku_attack", "overview/gohei_and_danmaku"),
+            Map.entry("farm", "maid/farm"),
+            Map.entry("grass", "maid/farm"),
+            Map.entry("snow", "maid/farm"),
+            Map.entry("shears", "maid/farm"),
+            Map.entry("cocoa", "maid/farm"),
+            Map.entry("melon", "maid/farm"),
+            Map.entry("sugar_cane", "maid/farm"),
+            Map.entry("fishing", "maid/fishing"),
+            Map.entry("feed", "maid/maid_meal"),
+            Map.entry("milk", "maid/maid_meal"),
+            Map.entry("honey", "other/honey"),
+            Map.entry("board_games", "other/gomoku"),
+            Map.entry("extinguishing", "other/extinguisher"));
 
     private OpenDefaultBook() {}
 
@@ -43,7 +64,35 @@ public final class OpenDefaultBook {
         return false;
     }
 
-    private static Object resolveApi(Class<?> apiClass) {
+    /**
+     * 打开与当前女仆任务对应的手册章节；无法解析或反射失败时回退到落地页。
+     */
+    public static boolean open(String taskId) {
+        String entry = taskId == null ? "maid/maid_task"
+                : TASK_ENTRIES.getOrDefault(taskId, "maid/maid_task");
+        try {
+            Class<?> apiClass = Class.forName("vazkii.patchouli.api.PatchouliAPI");
+            Object api = resolveApi(apiClass);
+            Object target = api != null ? api : apiClass;
+            Object entryRes = new ResourceLocation(TouhouLittleMaid.MOD_ID, entry);
+            String entryStr = entryRes.toString();
+            if (invokeOpen(target, true, BOOK_ID, entryRes)) return true;
+            if (invokeOpen(target, true, BOOK_ID_STRING, entryStr)) return true;
+            if (invokeOpen(apiClass, false, BOOK_ID, entryRes)) return true;
+            if (invokeOpen(apiClass, false, BOOK_ID_STRING, entryStr)) return true;
+        } catch (Throwable t) {
+            TouhouLittleMaid.LOGGER.debug("[TLM/patchouli] 打开手册章节 {} 失败: {}", entry, t.toString());
+        }
+        return open();
+    }
+
+    /** 任务 id 对应的手册条目路径（门禁可核对与实际资源一致）。 */
+    public static String entryForTask(String taskId) {
+        return taskId == null ? "maid/maid_task"
+                : TASK_ENTRIES.getOrDefault(taskId, "maid/maid_task");
+    }
+
+    static Object resolveApi(Class<?> apiClass) {
         // 大多数 1.12.2 版本：public static IPatchouliAPI get()
         try {
             Method get = apiClass.getMethod("get");
@@ -76,8 +125,8 @@ public final class OpenDefaultBook {
                     method.invoke(instanceCall ? target : null, book);
                     return true;
                 }
-                if (params.length == 2 && params[0].isInstance(book)) {
-                    if (entry == null && params[1].isPrimitive()) continue;
+                if (params.length == 2 && params[0].isInstance(book)
+                        && entry != null && params[1].isInstance(entry)) {
                     method.invoke(instanceCall ? target : null, book, entry);
                     return true;
                 }

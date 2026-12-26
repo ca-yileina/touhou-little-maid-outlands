@@ -55,16 +55,25 @@ public final class CommandMaidAltar {
     // 入口（由 CommandMaidSkin 分发过来）
     // ------------------------------------------------------------------
 
+    public static final List<String> RECIPE_SUBS = List.of("info", "recipes", "recipe", "test");
+
     public static void handleAltar(MinecraftServer server, ICommandSender sender, String[] args) {
         String sub = args.length > 1 ? args[1].toLowerCase(java.util.Locale.ROOT) : "info";
         switch (sub) {
             case "info" -> info(sender);
+            case "recipes" -> recipes(sender, args);
+            case "recipe" -> recipe(sender, args);
             // r45：自检会在世界里搭拆祭坛结构，仅 OP 可用（服务端启动钩子直接调 runSelfTest，不经此处）
             case "test" -> {
                 if (CommandMaidSkin.requireOp(sender, "/tlm altar test")) runSelfTest(server, sender);
             }
-            default -> msg(sender, "/tlm altar <info|test>");
+            default -> msg(sender, "/tlm altar <info|recipes [页码]|recipe <id|关键词>|test>");
         }
+    }
+
+    /** 供 Tab 补全使用的全部配方 id。 */
+    public static List<String> recipeIds() {
+        return AltarRecipes.ALL.stream().map(AltarRecipes.Entry::id).toList();
     }
 
     public static void handlePower(MinecraftServer server, ICommandSender sender, String[] args) {
@@ -81,12 +90,14 @@ public final class CommandMaidAltar {
             case "get" -> msg(sender, String.format("[TLM] P 点 = %.2f / %.2f",
                     MaidPower.get(player), MaidPower.MAX));
             case "set" -> {
-                float v = parseFloat(args, 2, 0.0F);
+                Float v = parseFloat(args, 2);
+                if (v == null) { msg(sender, "/tlm power set <数字>"); return; }
                 MaidPower.set(player, v);
                 msg(sender, String.format("[TLM] P 点已设为 %.2f", MaidPower.get(player)));
             }
             case "add" -> {
-                float v = parseFloat(args, 2, 1.0F);
+                Float v = parseFloat(args, 2);
+                if (v == null) { msg(sender, "/tlm power add <数字>"); return; }
                 MaidPower.add(player, v);
                 msg(sender, String.format("[TLM] P 点 = %.2f", MaidPower.get(player)));
             }
@@ -94,14 +105,13 @@ public final class CommandMaidAltar {
         }
     }
 
-    private static float parseFloat(String[] args, int index, float fallback) {
-        if (args.length <= index) {
-            return fallback;
-        }
+    /** 非法数字返回 null，绝不静默把 P 点写成 0 或 1。 */
+    private static Float parseFloat(String[] args, int index) {
+        if (args.length <= index) return null;
         try {
             return Float.parseFloat(args[index]);
         } catch (NumberFormatException e) {
-            return fallback;
+            return null;
         }
     }
 
@@ -110,8 +120,8 @@ public final class CommandMaidAltar {
     // ------------------------------------------------------------------
 
     private static void info(ICommandSender sender) {
-        msg(sender, "[TLM] 祭坛配方 " + AltarRecipes.ALL.size() + " 条（上游 44 条，"
-                + "其余产物是尚未移植的方块）");
+        msg(sender, "[TLM] 祭坛配方 " + AltarRecipes.ALL.size() + " 条，全部已移植可合成；"
+                + "用 /tlm altar recipes 查看，/tlm altar recipe <id|关键词> 查看材料");
         List<String> dead = AltarCrafting.deadIngredients();
         if (dead.isEmpty()) {
             msg(sender, "[TLM] 材料映射自检：全部命中 OreDictionary / 具体物品");
@@ -121,6 +131,90 @@ public final class CommandMaidAltar {
                 msg(sender, "  - " + s);
             }
         }
+    }
+
+    // ------------------------------------------------------------------
+    // recipes / recipe：所有人可用的配方速查（解决本地无 JEI 的查配方痛点）
+    // ------------------------------------------------------------------
+
+    private static void recipes(ICommandSender sender, String[] args) {
+        String query = args.length > 2 ? args[2] : "";
+        List<AltarRecipes.Entry> found = com.github.tartaricacid.touhoulittlemaid.crafting
+                .AltarRecipeHelp.search(AltarRecipes.ALL, query);
+        if (found.isEmpty()) {
+            msg(sender, "[TLM] 没有匹配的祭坛配方：" + query);
+            return;
+        }
+        int pages = com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipeHelp.pageCount(found.size());
+        int page = 1;
+        if (args.length > 3) {
+            try {
+                page = Integer.parseInt(args[3]);
+            } catch (NumberFormatException ignored) {
+                msg(sender, "[TLM] 页码必须是数字");
+                return;
+            }
+        }
+        msg(sender, String.format("[TLM] 祭坛配方 %d 条，第 %d/%d 页（/tlm altar recipe <id> 看材料）",
+                found.size(), Math.max(1, Math.min(pages, page)), pages));
+        for (AltarRecipes.Entry entry : com.github.tartaricacid.touhoulittlemaid.crafting
+                .AltarRecipeHelp.page(found, page)) {
+            msg(sender, com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipeHelp
+                    .summary(entry, resultName(entry)));
+        }
+    }
+
+    private static void recipe(ICommandSender sender, String[] args) {
+        if (args.length <= 2) {
+            msg(sender, "/tlm altar recipe <id|关键词>");
+            return;
+        }
+        String query = args[2];
+        List<AltarRecipes.Entry> found = com.github.tartaricacid.touhoulittlemaid.crafting
+                .AltarRecipeHelp.search(AltarRecipes.ALL, query);
+        if (found.isEmpty()) {
+            msg(sender, "[TLM] 没有匹配的祭坛配方：" + query);
+            return;
+        }
+        if (found.size() > 1 && !found.get(0).id().equalsIgnoreCase(query)) {
+            msg(sender, "[TLM] 匹配到 " + found.size() + " 条，输入完整 id 查看其中一条：");
+            for (AltarRecipes.Entry entry : found) {
+                msg(sender, com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipeHelp
+                        .summary(entry, resultName(entry)));
+            }
+            return;
+        }
+        AltarRecipes.Entry entry = found.get(0);
+        for (String line : com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipeHelp
+                .detail(entry, resultName(entry), ingredientNames(entry))) {
+            msg(sender, line);
+        }
+    }
+
+    private static String resultName(AltarRecipes.Entry entry) {
+        if ("spawn_lightning_bolt".equals(entry.id())) return "闪电";
+        if ("touhou_little_maid:maid".equals(entry.entity())) {
+            return "spawn_box".equals(entry.id()) ? "召唤女仆" : "从胶片复活女仆";
+        }
+        net.minecraft.item.Item item = net.minecraft.item.Item.getByNameOrId(
+                com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid.MOD_ID + ":" + entry.resultId());
+        if (item == null) return entry.resultId();
+        return com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipeHelp
+                .stripFormatting(new ItemStack(item).getDisplayName());
+    }
+
+    private static List<String> ingredientNames(AltarRecipes.Entry entry) {
+        List<String> names = new ArrayList<>();
+        for (AltarRecipes.Ing ing : entry.ingredients()) {
+            List<ItemStack> fallbacks = ing.fallbacks();
+            if (!fallbacks.isEmpty() && !fallbacks.get(0).isEmpty()) {
+                names.add(com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipeHelp
+                        .stripFormatting(fallbacks.get(0).getDisplayName()));
+            } else {
+                names.add(ing.label());
+            }
+        }
+        return names;
     }
 
     // ------------------------------------------------------------------

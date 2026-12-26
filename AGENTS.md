@@ -1,4 +1,4 @@
-> 当前交付为 **r45（2026-12-26）**，主 jar `dbd3fa44…`（class major 69；JUnit 248/248；verify_all 188/7/2，7 项为缺 PIL/numpy 的环境项；真机 AI 自检 FLAT 86/86 且 [TLM/model-check] PASS，6 张界面截图核对）。build 265 及 r10–r44 为历史基线，权威版本号、哈希与测试数以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
+> 当前交付为 **r46（2026-12-26）**，主 jar `6a065b3c…`（class major 69；JUnit 251/251；verify_all 189/7/2，7 项为缺 PIL/numpy 的环境项；r46 离线验证未跑真机，r45 基线真机 FLAT 86/86 + `[TLM/model-check] PASS`）。build 265 及 r10–r45 为历史基线，权威版本号、哈希与测试数以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
 
 # AGENTS.md — 工程入口
 

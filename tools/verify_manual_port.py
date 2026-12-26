@@ -82,7 +82,7 @@ def main():
     check("PatchouliCompat 发布事件，取消则交给附属处理",
           "MinecraftForge.EVENT_BUS.post(event)" in compat
           and "if (event.isCanceled()) return true;" in compat
-          and "return OpenDefaultBook.open();" in compat)
+          and "return OpenDefaultBook.open(event.getTaskId());" in compat)
     check("PatchouliCompat 零硬依赖，无 vazkii import",
           "Loader.isModLoaded(MOD_ID)" in compat
           and "import vazkii" not in compat)
@@ -137,7 +137,7 @@ def main():
 
     print("[E] 手册书页兼容 Patchouli 1.12.2 内建页面")
     builtin = {"text", "crafting", "smelting", "entity", "image", "spotlight",
-               "link", "relations", "quest"}
+               "link", "relations", "quest", "multiblock"}
     bad = []
     pages_total = 0
     files = 0
@@ -150,9 +150,82 @@ def main():
                 if p.get("type") not in builtin:
                     bad.append(f"{f.name}:{p.get('type')}")
     check("中英文条目齐全（>=100 文件）", files >= 100, str(files))
-    check("全部书页均为 1.12.2 内建类型（无 altar_recipe/内联 multiblock 等）",
+    check("全部书页均为 1.12.2 内建类型（含 multiblock，无 altar_recipe 自定义页）",
           not bad, str(bad[:5]))
     check("书页数量完整（>=250 页）", pages_total >= 250, str(pages_total))
+
+    print("[F] 祭坛多方块手册功能（3D 预览 + 逐层搭建 + 反射注册）")
+    altar_entries = {}
+    for lang in ("zh_cn", "en_us"):
+        altar_entries[lang] = json.loads((
+                RES / "patchouli_books/memorizable_gensokyo" / lang
+                / "entries/overview/multiblocks_altar.json").read_text(encoding="utf-8"))
+    mb_pages = {lang: [p for p in d["pages"] if p.get("type") == "multiblock"]
+                for lang, d in altar_entries.items()}
+    check("中英祭坛条目各有 1 页 multiblock 交互预览",
+          all(len(v) == 1 for v in mb_pages.values()))
+    check("multiblock 页声明 altar id 与眼睛按钮",
+          all(p.get("multiblock_id") == "touhou_little_maid:altar"
+              and p.get("enable_visualize") is True
+              for p in (v[0] for v in mb_pages.values())))
+    check("内联 SerializedMultiblock 兜底与 1.12.2 字段名一致",
+          all(set(p.get("multiblock", {})) >= {"pattern", "mapping", "symmetrical", "offset"}
+              for p in (v[0] for v in mb_pages.values())))
+
+    # 内联 pattern 必须与 MaidAltarStructure.SOUTH 的 38 格逐格一致
+    south_src = read("block/MaidAltarStructure.java").split("static final Cell[] SOUTH = {")[1].split("};")[0]
+    south = {(int(x), int(y), int(z)): k
+             for x, y, z, k in re.findall(r"new Cell\((\d+), (\d+), (\d+), Kind\.(\w+)\)", south_src)}
+    pattern = mb_pages["zh_cn"][0]["multiblock"]["pattern"]
+    mapping = mb_pages["zh_cn"][0]["multiblock"]["mapping"]
+    cells = {}
+    anchor = None
+    if len(pattern) == 6 and all(len(row) == 8 and all(len(s) == 8 for s in row) for row in pattern):
+        for row, strings in enumerate(pattern):
+            y = 5 - row
+            for x, line in enumerate(strings):
+                for z, c in enumerate(line):
+                    if c == "0":
+                        anchor = (x, y, z)
+                    elif c in ("O", "R"):
+                        cells[(x, y, z)] = "PILLAR" if c == "O" else "TORII"
+    expect = {"O": "minecraft:log", "R": "minecraft:wool[color=red]", " ": "ANY", "0": "AIR"}
+    check("pattern 为 6×8×8、mapping 涵盖 O/R/空格/锚点",
+          len(pattern) == 6 and mapping == expect and anchor == (4, 0, 7), str(anchor))
+    check("内联 pattern 的 38 格与 MaidAltarStructure.SOUTH 逐格一致",
+          len(cells) == 38 and cells == south, f"{len(cells)} vs {len(south)}")
+    check("中英 multiblock 模板逐字一致",
+          mb_pages["zh_cn"][0]["multiblock"] == mb_pages["en_us"][0]["multiblock"])
+
+    zh_text = "\n".join(json.dumps(p, ensure_ascii=False) for p in altar_entries["zh_cn"]["pages"])
+    en_text = "\n".join(json.dumps(p, ensure_ascii=False) for p in altar_entries["en_us"]["pages"])
+    for token in ["18", "20", "38", "(3,3,7)", "(4,3,0)", "(0,3,3)", "(7,3,4)",
+                  "(3,2,3)", "(3,4,3)", "/tlm altar test"]:
+        check("双语搭建指引含 " + token, token in zh_text and token in en_text)
+    check("中英祭坛条目页面类型序列一致",
+          [p["type"] for p in altar_entries["zh_cn"]["pages"]]
+          == [p["type"] for p in altar_entries["en_us"]["pages"]])
+
+    registry = strip(read("compat/patchouli/MultiblockRegistry.java"))
+    check("反射注册类零 vazkii 编译依赖", "import vazkii" not in registry
+          and '"vazkii.patchouli.api.PatchouliAPI"' in registry
+          and 'new ResourceLocation(TouhouLittleMaid.MOD_ID, "altar")' in registry)
+    check("注册用 makeMultiblock / registerMultiblock",
+          '"makeMultiblock"' in registry and '"registerMultiblock"' in registry)
+    check("匹配器复用 MaidAltarBuilder 的 isPillar / isTorii",
+          "MaidAltarBuilder::isPillar" in registry and "MaidAltarBuilder::isTorii" in registry)
+    reg_tpl = registry.split("String[][] TEMPLATE = {")[1].split("};")[0]
+    reg_cells = {}
+    for row, line in enumerate(re.findall(r'\{([^}]*)\}', reg_tpl)):
+        strings = re.findall(r'"([^"]*)"', line)
+        for x, s in enumerate(strings):
+            for z, c in enumerate(s):
+                if c in ("O", "R"):
+                    reg_cells[(x, 5 - row, z)] = "PILLAR" if c == "O" else "TORII"
+    check("反射注册模板与手册内联模板、SOUTH 布局三方一致",
+          reg_cells == cells == south, f"{len(reg_cells)} cells")
+    check("主类 onInit 调用 MultiblockRegistry.init()",
+          "MultiblockRegistry.init();" in main and "onInit(FMLInitializationEvent" in main)
 
     lang_zh = (RES / "lang/zh_cn.lang").read_text(encoding="utf-8")
     lang_en = (RES / "lang/en_us.lang").read_text(encoding="utf-8")
@@ -166,6 +239,121 @@ def main():
             "message.touhou_little_maid.missing_patchouli.url"]
     missing = [k for k in keys if k + "=" not in lang_zh or k + "=" not in lang_en]
     check("中英语言键齐全", not missing, str(missing))
+
+    print("[G] 手册链接/资源/配方覆盖与祭坛闭环")
+    book_root = RES / "patchouli_books/memorizable_gensokyo"
+    tex_root = RES / "textures/book"
+    entries = {}
+    for lang in ("zh_cn", "en_us"):
+        entries[lang] = {}
+        for f in (book_root / lang / "entries").rglob("*.json"):
+            rel = f.relative_to(book_root / lang / "entries").with_suffix("").as_posix()
+            entries[lang][rel] = json.loads(f.read_text(encoding="utf-8"))
+
+    # $(l:entry#anchor) 全部指向真实存在的条目与页锚点（外链豁免）
+    bad_links = []
+    link_count = 0
+    anchors = {}
+    for lang, lang_entries in entries.items():
+        for rel, d in lang_entries.items():
+            anchors[(lang, rel)] = {p["anchor"] for p in d.get("pages", []) if "anchor" in p}
+            for p in d.get("pages", []):
+                for token in re.findall(r"\$\(l:([^)]+)\)", json.dumps(p, ensure_ascii=False)):
+                    if token.startswith(("http://", "https://")):
+                        continue
+                    link_count += 1
+                    target, _, anchor = token.partition("#")
+                    if target not in lang_entries:
+                        bad_links.append(f"{lang}:{rel}->{token}")
+                    elif anchor and anchor not in anchors.get((lang, target), set()):
+                        # 锚点可能在目标条目后面的页面里，等两轮循环填完再统一判
+                        pass
+    for lang, lang_entries in entries.items():
+        for rel, d in lang_entries.items():
+            for p in d.get("pages", []):
+                for token in re.findall(r"\$\(l:([^)]+)\)", json.dumps(p, ensure_ascii=False)):
+                    if token.startswith(("http://", "https://")):
+                        continue
+                    target, _, anchor = token.partition("#")
+                    if anchor and target in lang_entries and anchor not in anchors[(lang, target)]:
+                        bad_links.append(f"{lang}:{rel}->{token}(anchor)")
+    check(f"全部 {link_count} 个手册内链与锚点有效", not bad_links, str(bad_links[:6]))
+
+    # 图片路径真实存在
+    bad_images = []
+    for lang, lang_entries in entries.items():
+        for rel, d in lang_entries.items():
+            for p in d.get("pages", []):
+                for img in p.get("images", []):
+                    name = img.rsplit("/", 1)[-1]
+                    if not name.endswith(".png"):
+                        name += ".png"
+                    if not (tex_root / name).exists():
+                        bad_images.append(f"{lang}:{rel}:{img}")
+    check("全部书页图片资源存在", not bad_images, str(bad_images[:6]))
+
+    # 条目级中英一一对应、页面类型序列一致（祭坛条目已在 [F] 检查）
+    mismatch = []
+    for rel in entries["zh_cn"]:
+        if rel not in entries["en_us"]:
+            mismatch.append(rel + "(missing en)")
+            continue
+        a = [p["type"] for p in entries["zh_cn"][rel]["pages"]]
+        b = [p["type"] for p in entries["en_us"][rel]["pages"]]
+        if a != b:
+            mismatch.append(f"{rel}:{len(a)} vs {len(b)}")
+    check("全部条目中英页面序列一致", not mismatch, str(mismatch[:6]))
+
+    # 配方索引覆盖 AltarRecipes.ALL 的 45 条，且不使用 1.13+ 标签写法
+    recipes_src = read("crafting/AltarRecipes.java")
+    recipe_ids = set(re.findall(r'new Entry\("([^"]+)",', recipes_src))
+    idx = entries["zh_cn"]["overview/altar_recipes"]
+    idx_en = entries["en_us"]["overview/altar_recipes"]
+    spot = {p.get("anchor"): p for p in idx["pages"] if p.get("type") == "spotlight"}
+    spot_en = {p.get("anchor"): p for p in idx_en["pages"] if p.get("type") == "spotlight"}
+    check("配方索引覆盖全部 45 条祭坛配方（中英一致）",
+          len(recipe_ids) == 45 and set(spot) == recipe_ids and set(spot_en) == recipe_ids,
+          f"all={len(recipe_ids)} zh={len(spot)} en={len(spot_en)}")
+    bad_ings = [aid for aid, p in spot.items() if "#c:" in p.get("text", "")]
+    check("配方页材料为 1.12.2 物品/OreDictionary 名", not bad_ings, str(bad_ings[:6]))
+
+    book_meta = json.loads((book_root / "book.json").read_text(encoding="utf-8"))
+    check("book.json version >= 3（旧玩家可收到手册更新提示）",
+          isinstance(book_meta.get("version"), int) and book_meta["version"] >= 3)
+
+    # 章节跳转映射指向真实条目
+    default_book = strip(read("compat/patchouli/OpenDefaultBook.java"))
+    mapped = re.findall(r'Map\.entry\("[^"]+",\s*"([^"]+)"\)', default_book) + ["maid/maid_task"]
+    bad_entries = [e for e in mapped if e not in entries["zh_cn"]]
+    check("任务手册章节映射全部指向真实条目", not bad_entries, str(bad_entries[:6]))
+    check("章节跳转用双参 openBookGUI 反射实现",
+          "entry != null && params[1].isInstance(entry)" in default_book
+          and "OpenDefaultBook.open(event.getTaskId())" in compat)
+
+    # 祭坛命令与交互反馈闭环
+    altar_cmd = strip(read("command/CommandMaidAltar.java"))
+    events = strip(read("event/MaidAltarEvents.java"))
+    builder = strip(read("block/MaidAltarBuilder.java"))
+    comp = strip(read("command/TlmCompletionTable.java"))
+    check("/tlm altar recipes|recipe 查配方且补全 id",
+          '"recipes" -> recipes(sender, args)' in altar_cmd
+          and '"recipe" -> recipe(sender, args)' in altar_cmd
+          and '"recipes", "recipe"' in comp
+          and '"recipe".equals(lower(args[1]))' in comp
+          and "AltarRecipeHelp" in altar_cmd)
+    check("建造容错扫描 4 朝向 × 38 格",
+          "for (MaidAltarStructure.Cell cell : MaidAltarStructure.of(horizontal).cells())" in builder
+          and "click.subtract(new BlockPos(cell.x(), cell.y(), cell.z()))" in builder)
+    check("满槽重试合成 + 不匹配提示 + 客户端渲染 P 点不足消息",
+          "altar.itemCount() == TileEntityMaidAltar.SLOTS" in events
+          and "altar.recipe_mismatch" in events
+          and "TextComponentTranslation" in events
+          and "altar.not_enough_power" in events)
+    check("中英语言键含新增祭坛反馈文案",
+          "message.touhou_little_maid.altar.recipe_mismatch=" in lang_zh
+          and "message.touhou_little_maid.altar.recipe_mismatch=" in lang_en
+          and "（需要 %s，当前 %s）" in lang_zh
+          and "(need %s, have %s)" in lang_en)
 
     print(f"\n结果: {PASS} PASS / {FAIL} FAIL")
     return 1 if FAIL else 0

@@ -1,0 +1,335 @@
+{
+  "sortnum": 5,
+  "name": "祭坛配方索引",
+  "icon": "touhou_little_maid:power_point",
+  "category": "overview",
+  "pages": [
+    {
+      "type": "text",
+      "text": "祭坛配方索引（共 45 条）点击配方名可跳到对应材料页；游戏内也可输入 /tlm altar recipes 分页查看，/tlm altar recipe <id> 查询 1.12.2 材料。$(br2)$(li)$(l:overview/altar_recipes#black_maid_bed)black_maid_bed$()$(br2)$(li)$(l:overview/altar_recipes#blue_maid_bed)blue_maid_bed$()$(br2)$(li)$(l:overview/altar_recipes#bookshelf)bookshelf$()$(br2)$(li)$(l:overview/altar_recipes#broom)broom$()$(br2)$(li)$(l:overview/altar_recipes#camera)camera$()$(br2)$(li)$(l:overview/altar_recipes#cchess)cchess$()$(br2)$(li)$(l:overview/altar_recipes#chisel)chisel$()$(br2)$(li)$(l:overview/altar_recipes#computer)computer$()$(br2)$(li)$(l:overview/altar_recipes#drown_protect_bauble)drown_protect_bauble$()$(br2)$(li)$(l:overview/altar_recipes#explosion_protect_bauble)explosion_protect_bauble$()$(br2)$(li)$(l:overview/altar_recipes#extinguisher)extinguisher$()$(br2)$(li)$(l:overview/altar_recipes#fall_protect_bauble)fall_protect_bauble$()$(br2)$(li)$(l:overview/altar_recipes#fire_protect_bauble)fire_protect_bauble$()$(br2)$(li)$(l:overview/altar_recipes#gomoku)gomoku$()$(br2)$(li)$(l:overview/altar_recipes#green_maid_bed)green_maid_bed$()"
+    },
+    {
+      "type": "text",
+      "text": "祭坛配方索引（共 45 条）$(br2)$(li)$(l:overview/altar_recipes#hakurei_gohei)hakurei_gohei$()$(br2)$(li)$(l:overview/altar_recipes#item_magnet_bauble)item_magnet_bauble$()$(br2)$(li)$(l:overview/altar_recipes#kappa_compass)kappa_compass$()$(br2)$(li)$(l:overview/altar_recipes#keyboard)keyboard$()$(br2)$(li)$(l:overview/altar_recipes#magic_protect_bauble)magic_protect_bauble$()$(br2)$(li)$(l:overview/altar_recipes#maid_backpack_big)maid_backpack_big$()$(br2)$(li)$(l:overview/altar_recipes#maid_backpack_middle)maid_backpack_middle$()$(br2)$(li)$(l:overview/altar_recipes#maid_backpack_small)maid_backpack_small$()$(br2)$(li)$(l:overview/altar_recipes#maid_beacon)maid_beacon$()$(br2)$(li)$(l:overview/altar_recipes#mute_bauble)mute_bauble$()$(br2)$(li)$(l:overview/altar_recipes#nimble_fabric)nimble_fabric$()$(br2)$(li)$(l:overview/altar_recipes#picnic_basket)picnic_basket$()$(br2)$(li)$(l:overview/altar_recipes#pink_maid_bed)pink_maid_bed$()$(br2)$(li)$(l:overview/altar_recipes#projectile_protect_bauble)projectile_protect_bauble$()$(br2)$(li)$(l:overview/altar_recipes#purple_maid_bed)purple_maid_bed$()"
+    },
+    {
+      "type": "text",
+      "text": "祭坛配方索引（共 45 条）$(br2)$(li)$(l:overview/altar_recipes#reborn_maid)复活女仆$()（reborn_maid）$(br2)$(li)$(l:overview/altar_recipes#red_fox_scroll)red_fox_scroll$()$(br2)$(li)$(l:overview/altar_recipes#sanae_gohei)sanae_gohei$()$(br2)$(li)$(l:overview/altar_recipes#scarecrow)scarecrow$()$(br2)$(li)$(l:overview/altar_recipes#servant_bell)servant_bell$()$(br2)$(li)$(l:overview/altar_recipes#snack_cabinet)snack_cabinet$()$(br2)$(li)$(l:overview/altar_recipes#spawn_box)召唤女仆$()（spawn_box）$(br2)$(li)$(l:overview/altar_recipes#spawn_lightning_bolt)生成闪电$()（spawn_lightning_bolt）$(br2)$(li)$(l:overview/altar_recipes#trumpet)trumpet$()$(br2)$(li)$(l:overview/altar_recipes#ultramarine_orb_elixir)ultramarine_orb_elixir$()$(br2)$(li)$(l:overview/altar_recipes#wchess)wchess$()$(br2)$(li)$(l:overview/altar_recipes#white_fox_scroll)white_fox_scroll$()$(br2)$(li)$(l:overview/altar_recipes#white_maid_bed)white_maid_bed$()$(br2)$(li)$(l:overview/altar_recipes#wireless_io)wireless_io$()$(br2)$(li)$(l:overview/altar_recipes#yellow_maid_bed)yellow_maid_bed$()"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:black_maid_bed",
+      "title": "black_maid_bed",
+      "anchor": "black_maid_bed",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:wool:15$(br2)$(li)ore:plankWood,minecraft:planks"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:blue_maid_bed",
+      "title": "blue_maid_bed",
+      "anchor": "blue_maid_bed",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:wool:11$(br2)$(li)ore:plankWood,minecraft:planks"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:bookshelf",
+      "title": "bookshelf",
+      "anchor": "bookshelf",
+      "text": "消耗：0.10 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)minecraft:book$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:broom",
+      "title": "broom",
+      "anchor": "broom",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:hay_block$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:ender_eye"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:camera",
+      "title": "camera",
+      "anchor": "camera",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:quartz_block$(br2)$(li)minecraft:quartz_block$(br2)$(li)minecraft:quartz_block$(br2)$(li)minecraft:quartz_block$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:cchess",
+      "title": "cchess",
+      "anchor": "cchess",
+      "text": "消耗：0.10 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeRed,minecraft:dye$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:chisel",
+      "title": "chisel",
+      "anchor": "chisel",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:dyeYellow,minecraft:dye:11$(br2)$(li)ore:dyeRed,minecraft:dye"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:computer",
+      "title": "computer",
+      "anchor": "computer",
+      "text": "消耗：0.10 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)minecraft:noteblock$(br2)$(li)minecraft:lever$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:drown_protect_bauble",
+      "title": "drown_protect_bauble",
+      "anchor": "drown_protect_bauble",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeLime,minecraft:dye$(br2)$(li)minecraft:book$(br2)$(li)minecraft:book$(br2)$(li)minecraft:book$(br2)$(li)minecraft:book"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:explosion_protect_bauble",
+      "title": "explosion_protect_bauble",
+      "anchor": "explosion_protect_bauble",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeOrange,minecraft:dye$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:extinguisher",
+      "title": "extinguisher",
+      "anchor": "extinguisher",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)ore:dyeOrange,minecraft:dye$(br2)$(li)ore:dyeRed,minecraft:dye"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:fall_protect_bauble",
+      "title": "fall_protect_bauble",
+      "anchor": "fall_protect_bauble",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeYellow,minecraft:dye:11$(br2)$(li)ore:feather,minecraft:feather$(br2)$(li)ore:feather,minecraft:feather$(br2)$(li)ore:feather,minecraft:feather$(br2)$(li)ore:feather,minecraft:feather"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:fire_protect_bauble",
+      "title": "fire_protect_bauble",
+      "anchor": "fire_protect_bauble",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeRed,minecraft:dye$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:gomoku",
+      "title": "gomoku",
+      "anchor": "gomoku",
+      "text": "消耗：0.10 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:green_maid_bed",
+      "title": "green_maid_bed",
+      "anchor": "green_maid_bed",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:wool$(br2)$(li)ore:plankWood,minecraft:planks"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:hakurei_gohei",
+      "title": "hakurei_gohei",
+      "anchor": "hakurei_gohei",
+      "text": "消耗：0.15 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:item_magnet_bauble",
+      "title": "item_magnet_bauble",
+      "anchor": "item_magnet_bauble",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:kappa_compass",
+      "title": "kappa_compass",
+      "anchor": "kappa_compass",
+      "text": "消耗：0.10 Power$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:dyeCyan,minecraft:dye$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:keyboard",
+      "title": "keyboard",
+      "anchor": "keyboard",
+      "text": "消耗：0.10 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)minecraft:noteblock$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:magic_protect_bauble",
+      "title": "magic_protect_bauble",
+      "anchor": "magic_protect_bauble",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeCyan,minecraft:dye$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_big",
+      "title": "maid_backpack_big",
+      "anchor": "maid_backpack_big",
+      "text": "消耗：0.30 Power$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)minecraft:wool"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_middle",
+      "title": "maid_backpack_middle",
+      "anchor": "maid_backpack_middle",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)minecraft:wool"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_backpack_small",
+      "title": "maid_backpack_small",
+      "anchor": "maid_backpack_small",
+      "text": "消耗：0.10 Power$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:wool:14"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_beacon",
+      "title": "maid_beacon",
+      "anchor": "maid_beacon",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeRed,minecraft:dye$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:obsidian,minecraft:obsidian"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:mute_bauble",
+      "title": "mute_bauble",
+      "anchor": "mute_bauble",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:wool,minecraft:wool$(br2)$(li)minecraft:clay_ball"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:nimble_fabric",
+      "title": "nimble_fabric",
+      "anchor": "nimble_fabric",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:enderpearl,minecraft:ender_pearl$(br2)$(li)ore:wool,minecraft:wool"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:picnic_basket",
+      "title": "picnic_basket",
+      "anchor": "picnic_basket",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:chestWood,minecraft:chest$(br2)$(li)minecraft:reeds$(br2)$(li)minecraft:reeds$(br2)$(li)minecraft:reeds$(br2)$(li)minecraft:reeds$(br2)$(li)ore:carpet,minecraft:carpet"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:pink_maid_bed",
+      "title": "pink_maid_bed",
+      "anchor": "pink_maid_bed",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:wool$(br2)$(li)ore:plankWood,minecraft:planks"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:projectile_protect_bauble",
+      "title": "projectile_protect_bauble",
+      "anchor": "projectile_protect_bauble",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeBlue,minecraft:dye:4$(br2)$(li)minecraft:shield$(br2)$(li)minecraft:shield$(br2)$(li)minecraft:shield$(br2)$(li)minecraft:shield"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:purple_maid_bed",
+      "title": "purple_maid_bed",
+      "anchor": "purple_maid_bed",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:wool$(br2)$(li)ore:plankWood,minecraft:planks"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_spawn_egg",
+      "title": "复活女仆",
+      "anchor": "reborn_maid",
+      "text": "消耗：0.50 Power$(br2)$(li)touhou_little_maid:film$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:red_fox_scroll",
+      "title": "red_fox_scroll",
+      "anchor": "red_fox_scroll",
+      "text": "消耗：0.10 Power$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)ore:dyeRed,minecraft:dye$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:sanae_gohei",
+      "title": "sanae_gohei",
+      "anchor": "sanae_gohei",
+      "text": "消耗：0.15 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:scarecrow",
+      "title": "scarecrow",
+      "anchor": "scarecrow",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:stone$(br2)$(li)minecraft:stone$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:servant_bell",
+      "title": "servant_bell",
+      "anchor": "servant_bell",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:nuggetGold,minecraft:gold_nugget$(br2)$(li)ore:nuggetGold,minecraft:gold_nugget$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:snack_cabinet",
+      "title": "snack_cabinet",
+      "anchor": "snack_cabinet",
+      "text": "消耗：0.10 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:glassPane,minecraft:glass_pane$(br2)$(li)ore:glassPane,minecraft:glass_pane$(br2)$(li)minecraft:chest"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:maid_spawn_egg",
+      "title": "召唤女仆",
+      "anchor": "spawn_box",
+      "text": "消耗：0.50 Power$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:power_point",
+      "title": "生成闪电",
+      "anchor": "spawn_lightning_bolt",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:gunpowder,minecraft:gunpowder$(br2)$(li)ore:gunpowder,minecraft:gunpowder$(br2)$(li)ore:gunpowder,minecraft:gunpowder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:trumpet",
+      "title": "trumpet",
+      "anchor": "trumpet",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:noteblock"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:ultramarine_orb_elixir",
+      "title": "ultramarine_orb_elixir",
+      "anchor": "ultramarine_orb_elixir",
+      "text": "消耗：0.30 Power$(br2)$(li)ore:gemEmerald,minecraft:emerald$(br2)$(li)ore:enderpearl,minecraft:ender_pearl$(br2)$(li)ore:dyeCyan,minecraft:dye$(br2)$(li)ore:dyeCyan,minecraft:dye$(br2)$(li)ore:dyeCyan,minecraft:dye$(br2)$(li)ore:dyeCyan,minecraft:dye"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:wchess",
+      "title": "wchess",
+      "anchor": "wchess",
+      "text": "消耗：0.10 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemEmerald,minecraft:emerald"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:white_fox_scroll",
+      "title": "white_fox_scroll",
+      "anchor": "white_fox_scroll",
+      "text": "消耗：0.10 Power$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:white_maid_bed",
+      "title": "white_maid_bed",
+      "anchor": "white_maid_bed",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:wool$(br2)$(li)ore:plankWood,minecraft:planks"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:wireless_io",
+      "title": "wireless_io",
+      "anchor": "wireless_io",
+      "text": "消耗：0.20 Power$(br2)$(li)ore:enderpearl,minecraft:ender_pearl$(br2)$(li)ore:chestWood,minecraft:chest$(br2)$(li)minecraft:hopper"
+    },
+    {
+      "type": "spotlight",
+      "item": "touhou_little_maid:yellow_maid_bed",
+      "title": "yellow_maid_bed",
+      "anchor": "yellow_maid_bed",
+      "text": "消耗：0.20 Power$(br2)$(li)minecraft:wool$(br2)$(li)ore:plankWood,minecraft:planks"
+    }
+  ]
+}

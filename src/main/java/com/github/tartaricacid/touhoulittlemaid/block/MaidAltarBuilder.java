@@ -115,16 +115,32 @@ public final class MaidAltarBuilder {
      * <p>上游 {@code ItemGohei#useOn} 会把 4 个水平方向各试一遍
      * （{@code for (Direction direction : Direction.Plane.HORIZONTAL)}），
      * 第一个匹配的方向就是「玩家面朝的那个方向」，所以不需要玩家朝向参数 ——
-     * 结构本身会告诉我们它是朝哪建的。这里照搬这个策略。
+     * 结构本身会告诉我们它是朝哪建的。这里照搬这个策略，并补一层容错：
      *
-     * @param click 玩家点击的方块（必须是鸟居上的一块，上游要求「第四层中间偏左」）
+     * <ul>
+     *   <li>快路径：按 4 个朝向的标准点击格反推原点（上游要求「第四层中间偏左」）；</li>
+     *   <li>容错扫描：把点击的方块当作 38 格中的任意一格，反推 4 朝向 × 38 个候选原点。
+     *       这样玩家点到鸟居另一根立柱或另一层原木也能建成，不再因为「没点中那一格」
+     *       而毫无反应；{@code matches} 校验全部 38 格，不会误认半搭的结构。</li>
+     * </ul>
+     *
+     * @param click 玩家点击的方块（属于祭坛结构 38 格之一）
      * @return 建好了返回 {@code true}
      */
     public static boolean tryBuild(World world, BlockPos click, EntityPlayer player) {
         for (EnumFacing facing : EnumFacing.Plane.HORIZONTAL) {
-            int horizontal = facing.getHorizontalIndex();
-            if (buildOne(world, click, horizontal, player)) {
+            if (buildOne(world, click, facing.getHorizontalIndex(), player)) {
                 return true;
+            }
+        }
+        // 容错：点击的是结构里其它格时，以该格为锚点反推原点
+        for (EnumFacing facing : EnumFacing.Plane.HORIZONTAL) {
+            int horizontal = facing.getHorizontalIndex();
+            for (MaidAltarStructure.Cell cell : MaidAltarStructure.of(horizontal).cells()) {
+                BlockPos origin = click.subtract(new BlockPos(cell.x(), cell.y(), cell.z()));
+                if (buildAt(world, click, origin, horizontal, player)) {
+                    return true;
+                }
             }
         }
         return false;
@@ -136,6 +152,12 @@ public final class MaidAltarBuilder {
                 layout.originX(click.getX()),
                 layout.originY(click.getY()),
                 layout.originZ(click.getZ()));
+        return buildAt(world, click, origin, horizontal, player);
+    }
+
+    private static boolean buildAt(World world, BlockPos click, BlockPos origin,
+                                   int horizontal, EntityPlayer player) {
+        MaidAltarStructure.Layout layout = MaidAltarStructure.of(horizontal);
 
         // 点击的方块必须真的属于这个结构，否则「站在别处点空气」也能建出祭坛
         boolean clickInside = false;
