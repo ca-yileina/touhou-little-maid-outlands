@@ -6,7 +6,7 @@
 | 当前交付 | **r45（2026-12-26）**，主 jar `dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09` |
 | 当前验证 | JUnit **248/248**（42 类）；verify_all **188 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP**；真机 FLAT 自检 **86/86** + `[TLM/model-check] PASS` |
 | 内部构建 | build 265 及更早为历史基线；r10–r38 变更见 `CHANGELOG.md` 与 `AI-HANDOFF.md` |
-| 目标端 | Minecraft 1.12.2 + Outlands Loader（Cleanroom 系 / LWJGL3 / Foundation） |
+| 目标端 | Minecraft 1.12.2 + Outlands（Forge/Cleanroom 分支，Foundation 启动层 + LWJGL3） |
 | 上游基准 | Touhou Little Maid **26.1.2**（NeoForge / 1.21 风格 API） |
 | 构建 | JDK 25 toolchain + Gradle 9.8.2（Wrapper），联网/离线均可构建 |
 | 运行端 | JVM ≥ 25 |

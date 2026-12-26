@@ -2,7 +2,7 @@
 
 [![Auto Build](actions/workflows/build.yml/badge.svg)](actions/workflows/build.yml)
 
-[车万女仆（Touhou Little Maid）](https://github.com/tartaricacid/TouhouLittleMaid) 的 Minecraft 1.12.2 非官方回移植版本，目标运行环境为 **Minecraft 1.12.2 + Outlands Loader**。
+[车万女仆（Touhou Little Maid）](https://github.com/tartaricacid/TouhouLittleMaid) 的 Minecraft 1.12.2 非官方回移植版本，目标运行环境为 **Minecraft 1.12.2 + Outlands**。
 
 本移植以上游 **26.1.2（NeoForge）** 为基准，将玩法、模型、动画、AI、GUI、语音与方块等内容按 1.12.2 / Outlands 的 API 重新实现；资源与数值尽量对齐上游，并非在原版 1.12.2 女仆模组上修改。
 
@@ -15,7 +15,7 @@
 | 版本 | `2.0.0-outlands` |
 | Mod ID | `touhou_little_maid` |
 | 游戏版本 | Minecraft 1.12.2 |
-| 加载器 | Outlands Loader（Cleanroom 系 / LWJGL3 / Foundation） |
+| 加载器 | Outlands（1.12.2 Forge/Cleanroom 分支，Foundation 启动层 + LWJGL3） |
 | 上游版本 | Touhou Little Maid 26.1.2（NeoForge） |
 | 构建环境 | JDK 25 + Gradle 9.8.2（Wrapper） |
 | 运行端 JVM | ≥ 25 |
@@ -24,7 +24,7 @@
 
 ## 安装
 
-1. 准备一个包含 Outlands Loader 的 Minecraft 1.12.2 实例。
+1. 准备一个包含 Outlands 的 Minecraft 1.12.2 实例。
 2. 构建模组，或从 Actions 的 Artifacts / Release 下载构建好的 jar。
 3. 将以下两个文件放入实例的 `mods/` 目录：
 
@@ -166,7 +166,7 @@ python3 tools/verify_r39_fixes.py
 
 - 上游项目：[Touhou Little Maid](https://github.com/tartaricacid/TouhouLittleMaid)，作者 TartaricAcid 及贡献者。
 - 运行前置：[GeckoLib](https://github.com/bernie-g/geckolib)（MIT）及其 1.12.2 分叉 SauriaLib。
-- 运行平台：[Outlands Loader](https://github.com/OutlandsMC) / Cleanroom 系、Unimined。
+- 运行平台：[Outlands](https://github.com/Project-Outlands/Outlands)（1.12.2 Forge/Cleanroom 分支，Foundation / LWJGL3）；Unimined。
 - 本项目采用 **MIT** 许可，详见 [`LICENSE.md`](LICENSE.md)。
 - `licenses/` 下的第三方依赖保留各自许可，其中 chess / xqwlight 为 GPL-2.0，geckolib / mclib / mocha 为 MIT，vorbis-java-core 为 Apache-2.0。
 - `libs/SauriaLib-3.2.0-outlands-test.jar` 版权归其作者，不属于本项目产物。
