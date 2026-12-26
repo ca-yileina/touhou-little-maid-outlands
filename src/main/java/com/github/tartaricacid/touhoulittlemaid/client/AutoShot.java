@@ -94,26 +94,34 @@ public final class AutoShot {
 
     /**
      * r45：界面取证（{@code TLM_UI_SHOT=1}，只在 AI 自检模式下生效）。自检跑完、关服前，
-     * 在正午高空石台上依次拍：御币 P 点 HUD、准星对着女仆的操作提示、攻击目标配置页、
-     * 同一机位同一女仆「关键帧扩展语义」开 / 关两张。只拍照和写日志，不参与判定；
-     * 任何一步出错都跳到下一步，不影响前面的自检结果。
+     * 在正午高空石台上依次拍 6 张：御币 P 点 HUD、准星对着女仆的操作提示、攻击目标配置页、
+     * 全局配置页、同一机位同一女仆「关键帧扩展语义」开 / 关各一张。只拍照和写日志，
+     * 不参与判定；任何一步出错都跳到下一步，不影响前面的自检结果。
      */
     private static final boolean UI_SHOTS = "1".equals(System.getenv("TLM_UI_SHOT"));
 
-    /** 界面取证里「攻击目标配置页开着」的那一步：stepAi 顶部的关屏守卫对它放行。 */
-    private static final int UI_ATTACK_PANEL = 5;
+    /** 界面取证里有配置页开着的步骤：stepAi 顶部的「保持无 GUI」守卫对它们放行。 */
+    private boolean uiGuiOpen;
     private int uiStep;
     private int uiTick;
     private int uiTotal;
     private int uiShots;
     private int uiAimTries;
     private EntityMaid uiMaid;
+    /** 服务端生成的女仆实体 id（服务端线程写、客户端线程读）；-1 = 还没生成。 */
+    private volatile int uiMaidServerId = -1;
     private double uiMaidX, uiMaidY, uiMaidZ;
     private double uiCamX, uiCamY, uiCamZ;
     private float uiPitch;
     private ItemStack uiWant;
     /** A/B 之前「关键帧扩展语义」开关的原值，拍完还原。 */
     private boolean uiCfgExtended;
+    /** 打开配置页那一刻的 uiTick，用来安排「拍 → 等 → 关」。 */
+    private int uiOpenedAt;
+    /** 攻击目标面板的示例配置：7 条，第 2 页留 1 条。 */
+    private static final String[] UI_ATTACK_IDS = {"minecraft:zombie", "minecraft:skeleton",
+            "minecraft:creeper", "minecraft:spider", "minecraft:enderman", "minecraft:wolf",
+            "minecraft:zombie_pigman"};
 
     /** 展台已布置完成标记。 */
     private boolean showcaseDone;
@@ -1640,7 +1648,7 @@ public final class AutoShot {
         }
         // 世界内：保持无 GUI，按 tick 拍照
         // （r45 界面取证拍攻击目标配置页的那一步例外：配置页必须开着才拍得到）
-        if (mc.currentScreen != null && !(UI_SHOTS && uiStep == UI_ATTACK_PANEL)) {
+        if (mc.currentScreen != null && !(UI_SHOTS && uiGuiOpen)) {
             mc.displayGuiScreen(null);
         }
         switch (aiPhase) {
@@ -1756,6 +1764,10 @@ public final class AutoShot {
      * r45 界面取证的状态机（{@link #UI_SHOTS}）。每步用 {@link #uiTick} 计时，
      * {@code uiTick == N} 的那一 tick 触发动作；{@link #pendingShot} 在渲染帧末落盘。
      * 顶部有 1200 tick 的总兜底，任何一步卡住都会关服，不会把这一轮真机跑挂。
+     *
+     * <p>步骤：0 布场 → 1 备好御币与 P 点 → 2 拍 P 点 → 3 拍操作提示 → 4 服务端写任务与
+     * 攻击目标表 → 5 等同步后开攻击目标页 → 6 拍 → 7 开全局配置页 → 8 拍 →
+     * 9 / 10 同一机位同一女仆拍「关键帧扩展语义」开 / 关。
      */
     private void stepUiShots(Minecraft mc) {
         if (mc.world == null || mc.player == null) return;
@@ -1765,23 +1777,38 @@ public final class AutoShot {
             mc.shutdown();
             return;
         }
+        // 女仆在服务端生成：等生成包到了，再按实体 id 取客户端那份（与配置页的查找方式一致）
+        if (uiMaid == null && uiMaidServerId >= 0
+                && mc.world.getEntityByID(uiMaidServerId) instanceof EntityMaid synced) {
+            uiMaid = synced;
+            LOG.info("[TLM/ui-shot] 客户端已收到女仆 entityId={} model={}",
+                    synced.getEntityId(), synced.getModelId());
+            if (uiStep == 1) uiTick = 0;
+        }
         try {
             switch (uiStep) {
                 case 0 -> {
                     // 等 ai-02-mid 那张落盘再布场，别把自检的收尾画面挡掉
                     if (tick < 20 || pendingShot != null) return;
                     uiCfgExtended = TouhouLittleMaid.BEDROCK_CLIP_EXTENDED;
+                    // 新建世界的「WASD 移动」教程气泡会盖在界面右上角，取证期间关掉
+                    try {
+                        mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                    } catch (Throwable ignored) {
+                        // 关不掉也只是画面右上角多一块气泡
+                    }
                     buildUiStage(mc);
                     uiStep = 1;
                     uiTick = 0;
                 }
                 case 1 -> {
                     pinUiScene(mc);
+                    if (uiMaid == null) return;   // 生成包未到；超过总兜底会自动关服
                     // 进场就把御币和 P 点准备好：P 点走真实的 服务端 set → 包 → clientValue 链路
                     if (uiTick == 1) {
                         holdItem(mc, new ItemStack(
                                 com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.HAKUREI_GOHEI));
-                        onServer(mc, sp -> com.github.tartaricacid.touhoulittlemaid.data.MaidPower
+                        onServer(mc, (sw, sp) -> com.github.tartaricacid.touhoulittlemaid.data.MaidPower
                                 .set(sp, 3.42F));
                     }
                     // 等模型贴图加载 + 服务端把位置 / P 点同步过来
@@ -1825,54 +1852,56 @@ public final class AutoShot {
                     }
                 }
                 case 4 -> {
+                    pinUiScene(mc);
                     if (uiTick > 20 && pendingShot == null) {
                         holdItem(mc, ItemStack.EMPTY);
-                        // 女仆是客户端本地生成的：任务 id 与攻击目标表直接写本地数据槽
-                        uiMaid.setTaskId("attack");
-                        for (String id : new String[]{"minecraft:zombie", "minecraft:skeleton",
-                                "minecraft:creeper", "minecraft:spider", "minecraft:enderman",
-                                "minecraft:wolf", "minecraft:zombie_pigman"}) {
-                            uiMaid.setAttackType(id, switch (id) {
-                                case "minecraft:spider", "minecraft:enderman", "minecraft:zombie_pigman" ->
-                                        com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26.NEUTRAL;
-                                case "minecraft:wolf" ->
-                                        com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26.FRIENDLY;
-                                default -> com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26.HOSTILE;
-                            });
-                        }
-                        uiStep = UI_ATTACK_PANEL;
+                        // 任务 id 与攻击目标表在服务端写，经数据槽同步到客户端（与正常玩法同一条链路）
+                        onServer(mc, (sw, sp) -> {
+                            if (!(sw.getEntityByID(uiMaidServerId) instanceof EntityMaid m)) return;
+                            m.setTaskId("attack");
+                            for (String id : UI_ATTACK_IDS) {
+                                m.setAttackType(id, attackTypeOf(id));
+                            }
+                        });
+                        uiStep = 5;
                         uiTick = 0;
                     }
                 }
-                case UI_ATTACK_PANEL -> {
-                    if (uiTick == 5) {
-                        mc.displayGuiScreen(new GuiMaidTaskConfig(
-                                MaidScreenFactory.newSession(uiMaid.getEntityId())));
-                        LOG.info("[TLM/ui-shot] attack-panel opened task={} groups={}",
-                                uiMaid.getTaskId(), uiMaid.syncedAttackGroups().size());
-                    }
-                    // GUI 开着时整合服务端暂停，这里不再钉相机 / 女仆（钉了也同步不过去）
-                    if (uiTick == 50) {
-                        pendingShot = "ui-03-attack-panel";
-                        uiShots++;
-                    }
-                    if (uiTick > 70 && pendingShot == null) {
-                        mc.displayGuiScreen(null);
+                case 5 -> {
+                    pinUiScene(mc);
+                    // 等客户端真的收到任务 id 与整张攻击目标表再开页
+                    boolean synced = uiMaid != null && "attack".equals(uiMaid.getTaskId())
+                            && uiMaid.syncedAttackGroups().size() == UI_ATTACK_IDS.length;
+                    if ((synced && uiTick >= 10) || uiTick > 100) {
+                        LOG.info("[TLM/ui-shot] attack-panel opening task={} groups={}",
+                                uiMaid == null ? "?" : uiMaid.getTaskId(),
+                                uiMaid == null ? -1 : uiMaid.syncedAttackGroups().size());
+                        openUiScreen(mc, new GuiMaidTaskConfig(
+                                MaidScreenFactory.newSession(uiMaidServerId)));
                         uiStep = 6;
-                        uiTick = 0;
                     }
                 }
-                case 6 -> {
+                case 6 -> shotUiScreen(mc, "ui-03-attack-panel", 7);
+                case 7 -> {
+                    if (uiTick >= 10) {
+                        LOG.info("[TLM/ui-shot] global-config opening entries={}",
+                                com.github.tartaricacid.touhoulittlemaid.playbook.MaidGlobalConfigSpec
+                                        .ENTRIES.size());
+                        openUiScreen(mc, new GuiGlobalConfig(MaidScreenFactory.newSession(uiMaidServerId)));
+                        uiStep = 8;
+                    }
+                }
+                case 8 -> shotUiScreen(mc, "ui-04-global-config", 9);
+                case 9 -> {
                     pinUiScene(mc);
                     if (uiTick == 1) {
                         // A/B 换成目录里第一个原生 BEDROCK 模型：关键帧扩展只作用于这条渲染链
                         var def = firstBedrockDef();
                         if (def != null) uiMaid.setModelId(def.modelId());
                         TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = true;
-                        LOG.info("[TLM/ui-shot] ab-model={} bedrock={} clipEmpty={} cfgBefore={}",
-                                uiMaid.getModelId(), def != null,
-                                def == null || MaidModelCatalog.get().bedrockClip(def).isEmpty(),
-                                uiCfgExtended);
+                        LOG.info("[TLM/ui-shot] ab-model={} bedrock={} clipEmpty={}", uiMaid.getModelId(),
+                                def != null,
+                                def == null || MaidModelCatalog.get().bedrockClip(def).isEmpty());
                     }
                     if (uiTick == 60) {
                         LOG.info("[TLM/ui-shot] ab-scale-on extended={}", BedrockClip.isExtended());
@@ -1882,11 +1911,11 @@ public final class AutoShot {
                     if (uiTick > 80 && pendingShot == null) {
                         // 与全局配置 GUI 同一条路径：改开关 → 下一帧渲染时 syncToggles 作废旧 clip
                         TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = false;
-                        uiStep = 7;
+                        uiStep = 10;
                         uiTick = 0;
                     }
                 }
-                case 7 -> {
+                case 10 -> {
                     pinUiScene(mc);
                     if (uiTick == 40) {
                         LOG.info("[TLM/ui-shot] ab-scale-off extended={}", BedrockClip.isExtended());
@@ -1894,30 +1923,68 @@ public final class AutoShot {
                         uiShots++;
                     }
                     if (uiTick > 60 && pendingShot == null) {
-                        TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = uiCfgExtended;
-                        uiStep = 8;
+                        uiStep = 11;
                         uiTick = 0;
                     }
                 }
                 default -> {
+                    TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = uiCfgExtended;
                     LOG.info("[TLM/ui-shot] 界面取证结束，共 {} 张，关闭客户端", uiShots);
                     mc.shutdown();
                 }
             }
         } catch (Throwable t) {
-            // 取证流程不参与判定：出错就记下来跳到下一步，别让整个 run 卡死
-            LOG.error("[TLM/ui-shot] FAIL uiStep={} 抛异常，跳到下一步", uiStep, t);
+            // 取证流程不参与判定：出错就记下来跳过后面所有配置页步骤、直接去拍 A/B，
+            // 别让整个 run 卡死；开关一律还原成布场前的值
+            LOG.error("[TLM/ui-shot] FAIL uiStep={} 抛异常，跳过后续界面步骤", uiStep, t);
             if (mc.currentScreen != null) mc.displayGuiScreen(null);
+            uiGuiOpen = false;
             TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = uiCfgExtended;
-            uiStep = Math.max(uiStep, UI_ATTACK_PANEL) + 1;
+            uiStep = uiStep < 9 ? 9 : uiStep + 1;
+            uiTick = 0;
+        }
+    }
+
+    private static com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26 attackTypeOf(String id) {
+        return switch (id) {
+            case "minecraft:spider", "minecraft:enderman", "minecraft:zombie_pigman" ->
+                    com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26.NEUTRAL;
+            case "minecraft:wolf" ->
+                    com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26.FRIENDLY;
+            default -> com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26.HOSTILE;
+        };
+    }
+
+    /** 打开一张配置页（包一层，见 {@link ParkedMouseScreen}），记下开页时刻。 */
+    private void openUiScreen(Minecraft mc, net.minecraft.client.gui.GuiScreen screen) {
+        mc.displayGuiScreen(new ParkedMouseScreen(screen));
+        uiGuiOpen = true;
+        uiOpenedAt = uiTick;
+    }
+
+    /** 配置页开着时的节奏：打开后 40 tick 拍一张，落盘后再关页；超过 120 tick 强制关。 */
+    private void shotUiScreen(Minecraft mc, String name, int next) {
+        int since = uiTick - uiOpenedAt;
+        if (since == 40) {
+            pendingShot = name;
+            uiShots++;
+        }
+        if ((since > 60 && pendingShot == null) || since > 120) {
+            mc.displayGuiScreen(null);
+            uiGuiOpen = false;
+            uiStep = next;
             uiTick = 0;
         }
     }
 
     /**
      * r45 界面取证布场：正午高空石台（避开自检留下的地形 / 水位 / 残留实体），
-     * 玩家站石台一端平视，女仆站在正前方 3 格、面向镜头，身后 6 格一道石英墙做背景。
-     * 石台在客户端与服务端各铺一份：服务端那份让服务端玩家站得住、不被拉回原地。
+     * 玩家站石台一端平视，女仆站在正前方 3 格、面向镜头，身后一道石英墙做背景。
+     * 石台在客户端与服务端各铺一份（服务端那份让服务端玩家与女仆站得住）。
+     *
+     * <p><b>女仆必须在服务端生成</b>：客户端本地 {@code spawnEntity} 的实体不进客户端的
+     * 实体 id 索引，配置页按会话里的 id 找不到她，会回落成只读的普通页面（r45 第一轮
+     * 真机拍到的就是这个假象）。服务端生成 → 生成包 → 客户端实体，与正常玩法同链路。
      */
     private void buildUiStage(Minecraft mc) {
         net.minecraft.entity.player.EntityPlayer player = mc.player;
@@ -1928,6 +1995,9 @@ public final class AutoShot {
         uiCamX = bx + 0.5D;
         uiCamY = by;
         uiCamZ = bz + 0.5D;
+        uiMaidX = bx + 0.5D;
+        uiMaidY = by;
+        uiMaidZ = bz + 3.5D;
         uiPitch = (float) Math.toDegrees(Math.atan2(1.62D - 0.75D, 3.0D));
 
         java.util.List<net.minecraft.util.math.BlockPos> air = new java.util.ArrayList<>();
@@ -1950,48 +2020,46 @@ public final class AutoShot {
                 wall.add(new net.minecraft.util.math.BlockPos(bx + dx, by + dy, bz + 9));
             }
         }
-        Runnable clientSide = () -> {
-            for (var p : air) mc.world.setBlockToAir(p);
-            for (var p : floor) mc.world.setBlockState(p, Blocks.STONE.getDefaultState(), 3);
-            for (var p : wall) mc.world.setBlockState(p, Blocks.QUARTZ_BLOCK.getDefaultState(), 3);
-            mc.world.setWorldTime(6000L);
-        };
-        clientSide.run();
+        mc.world.setWorldTime(6000L);
+        for (var p : air) mc.world.setBlockToAir(p);
+        for (var p : floor) mc.world.setBlockState(p, Blocks.STONE.getDefaultState(), 3);
+        for (var p : wall) mc.world.setBlockState(p, Blocks.QUARTZ_BLOCK.getDefaultState(), 3);
         var server = mc.getIntegratedServer();
         if (server != null) {
             server.addScheduledTask(() -> {
                 var sw = server.getWorld(0);
                 if (sw == null) return;
+                sw.setWorldTime(6000L);
                 for (var p : air) sw.setBlockToAir(p);
                 for (var p : floor) sw.setBlockState(p, Blocks.STONE.getDefaultState(), 3);
                 for (var p : wall) sw.setBlockState(p, Blocks.QUARTZ_BLOCK.getDefaultState(), 3);
-                sw.setWorldTime(6000L);
+            });
+            // 石台之后（同一队列，先铺后生成）在服务端生成女仆
+            onServer(mc, (sw, sp) -> {
+                EntityMaid m = EntityMaid.createTamed(sw, sp);
+                m.setPosition(uiMaidX, uiMaidY, uiMaidZ);
+                m.setNoAI(true);
+                // 女仆面向镜头：yaw=0 朝 +Z，镜头在 -Z 侧 → 180。渲染朝向三件套一起设。
+                m.rotationYaw = 180.0F;
+                m.rotationYawHead = 180.0F;
+                m.renderYawOffset = 180.0F;
+                sw.spawnEntity(m);
+                uiMaidServerId = m.getEntityId();
             });
         }
-
-        uiMaid = EntityMaid.createTamed(mc.world, player);
-        uiMaidX = bx + 0.5D;
-        uiMaidY = by;
-        uiMaidZ = bz + 3.5D;
-        uiMaid.setPosition(uiMaidX, uiMaidY, uiMaidZ);
-        uiMaid.setNoAI(true);
-        // 女仆面向镜头：yaw=0 朝 +Z，镜头在 -Z 侧 → 180。
-        // 渲染朝向三件套必须一起设，否则身体朝向残留 0 会出现「扭头背身」的假象。
-        uiMaid.rotationYaw = 180.0F;
-        uiMaid.rotationYawHead = 180.0F;
-        uiMaid.prevRotationYaw = 180.0F;
-        uiMaid.prevRotationYawHead = 180.0F;
-        uiMaid.renderYawOffset = 180.0F;
-        uiMaid.prevRenderYawOffset = 180.0F;
-        mc.world.spawnEntity(uiMaid);
         teleportCamera(mc, uiCamX, uiCamY, uiCamZ, 0.0F, uiPitch);
-        LOG.info("[TLM/ui-shot] 布场完成: 石台=({},{},{}) 相机=({},{},{}) pitch={} 女仆 entityId={} model={}",
-                bx, by, bz, uiCamX, uiCamY, uiCamZ, uiPitch, uiMaid.getEntityId(), uiMaid.getModelId());
+        LOG.info("[TLM/ui-shot] 布场完成: 石台=({},{},{}) 相机=({},{},{}) pitch={} server={}",
+                bx, by, bz, uiCamX, uiCamY, uiCamZ, uiPitch, server != null);
     }
 
     /** 界面取证每 tick 把相机与女仆钉回布场坐标（服务端位置同步会覆盖客户端设置）。 */
     private void pinUiScene(Minecraft mc) {
         teleportCamera(mc, uiCamX, uiCamY, uiCamZ, 0.0F, uiPitch);
+        // 主手物品被服务端同步回空时立即补回（HUD 读的是客户端这份）
+        ItemStack held = mc.player.getHeldItemMainhand();
+        if (uiWant != null && !ItemStack.areItemStacksEqual(held, uiWant)) {
+            mc.player.inventory.mainInventory.set(mc.player.inventory.currentItem, uiWant.copy());
+        }
         if (uiMaid == null || uiMaid.isDead) return;
         uiMaid.setPosition(uiMaidX, uiMaidY, uiMaidZ);
         uiMaid.prevPosX = uiMaid.posX;
@@ -2003,27 +2071,25 @@ public final class AutoShot {
         uiMaid.motionX = 0.0D;
         uiMaid.motionY = 0.0D;
         uiMaid.motionZ = 0.0D;
-        // 主手物品被服务端同步回空时立即补回（HUD 读的是客户端这份）
-        ItemStack held = mc.player.getHeldItemMainhand();
-        if (uiWant != null && !ItemStack.areItemStacksEqual(held, uiWant)) {
-            mc.player.inventory.mainInventory.set(mc.player.inventory.currentItem, uiWant.copy());
-        }
     }
 
     /** 主手换成指定物品：客户端立即生效，服务端同步一份，避免下一 tick 被同步回去。 */
     private void holdItem(Minecraft mc, ItemStack stack) {
         uiWant = stack;
         mc.player.inventory.mainInventory.set(mc.player.inventory.currentItem, stack.copy());
-        onServer(mc, sp -> sp.inventory.mainInventory.set(sp.inventory.currentItem, stack.copy()));
+        onServer(mc, (sw, sp) -> sp.inventory.mainInventory.set(sp.inventory.currentItem, stack.copy()));
     }
 
     /** 在整合服务端线程上执行（单人世界的世界 / 玩家数据只能在那里改）。 */
     private static void onServer(Minecraft mc,
-                                 java.util.function.Consumer<net.minecraft.entity.player.EntityPlayerMP> action) {
+                                 java.util.function.BiConsumer<net.minecraft.world.WorldServer,
+                                         net.minecraft.entity.player.EntityPlayerMP> action) {
         var server = mc.getIntegratedServer();
         if (server == null) return;
         server.addScheduledTask(() -> {
-            for (var sp : server.getPlayerList().getPlayers()) action.accept(sp);
+            var sw = server.getWorld(0);
+            if (sw == null) return;
+            for (var sp : server.getPlayerList().getPlayers()) action.accept(sw, sp);
         });
     }
 
@@ -2035,6 +2101,40 @@ public final class AutoShot {
             if (cand != null && cand.isBedrock()) return cand;
         }
         return null;
+    }
+
+    /**
+     * 取证用包装屏：内部页面照常初始化与绘制，只是绘制坐标传画面外的点。
+     * 截图时鼠标正好停在屏幕中央、也就是面板上，悬浮提示会盖住半张配置页。
+     * 只在 {@link #UI_SHOTS} 里用，不转发鼠标键盘输入。
+     */
+    private static final class ParkedMouseScreen extends net.minecraft.client.gui.GuiScreen {
+        private final net.minecraft.client.gui.GuiScreen inner;
+
+        ParkedMouseScreen(net.minecraft.client.gui.GuiScreen inner) { this.inner = inner; }
+
+        @Override
+        public void initGui() {
+            inner.setWorldAndResolution(this.mc, this.width, this.height);
+        }
+
+        @Override
+        public void updateScreen() {
+            inner.updateScreen();
+        }
+
+        @Override
+        public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+            inner.drawScreen(-1000, -1000, partialTicks);
+        }
+
+        @Override
+        public boolean doesGuiPauseGame() { return true; }
+
+        @Override
+        public void onGuiClosed() {
+            inner.onGuiClosed();
+        }
     }
 
     /**

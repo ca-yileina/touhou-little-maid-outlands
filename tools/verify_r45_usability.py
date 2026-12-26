@@ -273,6 +273,14 @@ def main():
           and "private static volatile boolean extended = true;" in clip
           and "BedrockClip.isExtended() ? clips.weight(name, vars) : 1f" in player
           and "if (sample.scale != null && BedrockClip.isExtended()) {" in player)
+    # 真机截图暴露的两处版式缺陷：占位符溢出压住「添加」、14 宽的按钮把「-4」裁成「-」
+    # （FlatColorButton 把文字裁到「按钮宽 − 4」，两个字符要 17 宽）
+    check("攻击面板：占位符按输入框宽度裁剪，半径按钮宽到放得下 -4/+4",
+          "trimStringToWidth(INPUT_PLACEHOLDER, 73)" in task_cfg
+          and "bx + 28, by + 25, 17, 13, \"-4\")" in task_cfg
+          and "bx + 85, by + 25, 17, 13, \"+4\")" in task_cfg
+          and ', 14, 13, "-4")' not in task_cfg
+          and "fitName(entityName(" in task_cfg)
     gg = (JAVA / "client/GuiGlobalConfig.java").read_text(encoding="utf-8")
     check("全局配置页按钮高度跟着行距走（15 项时小窗口不再重叠）",
           "Math.min(18, rowH - 1)" in gg)
@@ -327,8 +335,13 @@ def main():
     check("界面截图流程不改默认开关：A/B 前记原值、拍完还原",
           "uiCfgExtended = TouhouLittleMaid.BEDROCK_CLIP_EXTENDED;" in shot
           and "TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = uiCfgExtended;" in ui)
-    check("拍配置页时 stepAi 顶部的关屏守卫放行",
-          "!(UI_SHOTS && uiStep == UI_ATTACK_PANEL)" in shot)
+    check("配置页开着时 stepAi 顶部的关屏守卫放行",
+          "!(UI_SHOTS && uiGuiOpen)" in shot and "uiGuiOpen = true;" in shot and "uiGuiOpen = false;" in shot)
+    build = method(shot, "private void buildUiStage(Minecraft mc)")
+    check("取证女仆在服务端生成（客户端本地生成的实体不进 id 索引，配置页找不到她）",
+          "sw.spawnEntity(m);" in build and "uiMaidServerId = m.getEntityId();" in build
+          and "mc.world.spawnEntity(uiMaid)" not in build
+          and "mc.world.getEntityByID(uiMaidServerId) instanceof EntityMaid synced" in shot)
 
     print(f"\nRESULT: {PASS} PASS / {FAIL} FAIL")
     return 1 if FAIL else 0

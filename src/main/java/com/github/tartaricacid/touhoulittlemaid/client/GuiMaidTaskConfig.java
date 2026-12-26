@@ -146,10 +146,12 @@ public final class GuiMaidTaskConfig extends GuiMaidConfigBase {
         int by = top + PY;
         this.buttonList.add(new FlatColorButton(BTN_ADD, bx + 90, by + 7, 34, 16,
                 tr(TYPE_LANG_PREFIX + "add", "添加")));
-        this.buttonList.add(new FlatColorButton(BTN_MINUS_4, bx + 28, by + 25, 14, 13, "-4"));
-        this.buttonList.add(new FlatColorButton(BTN_MINUS_1, bx + 44, by + 25, 14, 13, "-1"));
-        this.buttonList.add(new FlatColorButton(BTN_PLUS_1, bx + 60, by + 25, 14, 13, "+1"));
-        this.buttonList.add(new FlatColorButton(BTN_PLUS_4, bx + 76, by + 25, 14, 13, "+4"));
+        // FlatColorButton 会把文字裁到「按钮宽 − 4」：14 宽只放得下一个字符，
+        // 真机上「-4」被裁成「-」。17 宽才放得下两个字符。
+        this.buttonList.add(new FlatColorButton(BTN_MINUS_4, bx + 28, by + 25, 17, 13, "-4"));
+        this.buttonList.add(new FlatColorButton(BTN_MINUS_1, bx + 47, by + 25, 17, 13, "-1"));
+        this.buttonList.add(new FlatColorButton(BTN_PLUS_1, bx + 66, by + 25, 17, 13, "+1"));
+        this.buttonList.add(new FlatColorButton(BTN_PLUS_4, bx + 85, by + 25, 17, 13, "+4"));
         this.buttonList.add(new FlatColorButton(BTN_PAGE_PREV, bx + 126, by + 25, 14, 13, "<"));
         this.buttonList.add(new FlatColorButton(BTN_PAGE_NEXT, bx + 161, by + 25, 14, 13, ">"));
         this.buttonList.add(new FlatColorButton(BTN_BACK, bx + 126, by + 117, 44, 13, "返回"));
@@ -369,8 +371,7 @@ public final class GuiMaidTaskConfig extends GuiMaidConfigBase {
         } else {
             int from = page * ROWS_PER_PAGE;
             for (int i = 0; i < ROWS_PER_PAGE && from + i < rows.size(); i++) {
-                this.fontRenderer.drawString(
-                        this.fontRenderer.trimStringToWidth(entityName(rows.get(from + i).getKey()), 100),
+                this.fontRenderer.drawString(fitName(entityName(rows.get(from + i).getKey())),
                         x, by + 42 + 13 * i, 0x333333, false);
             }
         }
@@ -383,12 +384,23 @@ public final class GuiMaidTaskConfig extends GuiMaidConfigBase {
                 showingStatus ? 0xA03030 : 0x333333, false);
     }
 
+    /**
+     * 列表里的实体显示名：名称条宽 100px，放不下就裁到 82px 再补「...」——
+     * 直接按 100 裁会停在半个单词上（真机上「minecraft:zombie_pigman」显示成「…zombie_pi」）。
+     */
+    private String fitName(String name) {
+        String kept = this.fontRenderer.trimStringToWidth(name, 82);
+        return kept.length() < name.length() ? kept + "..." : kept;
+    }
+
     /** 输入框为空且未聚焦时画占位符（必须画在输入框之后，见 {@code GuiMaidDownload} 同款）。 */
     @Override
     protected void drawOverlay(int mouseX, int mouseY, float partialTicks) {
         if (!attackMode || this.searchField == null) return;
         if (!this.searchField.getText().isEmpty() || this.searchField.isFocused()) return;
-        this.fontRenderer.drawString(INPUT_PLACEHOLDER, left + PX + 11, top + PY + 12, 0x999999, false);
+        // 占位符要按输入框宽度裁剪：不裁的话整句溢出输入框，压在「添加」按钮上
+        this.fontRenderer.drawString(this.fontRenderer.trimStringToWidth(INPUT_PLACEHOLDER, 73),
+                left + PX + 11, top + PY + 12, 0x999999, false);
     }
 
     /**
