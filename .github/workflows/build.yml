@@ -79,7 +79,8 @@ jobs:
           cp build/libs/touhou_little_maid-2.0.0-outlands-dev.jar dist/ 2>/dev/null || true
           # 玩家安装所需的硬前置与说明一并随 Release 发布
           cp libs/SauriaLib-3.2.0-outlands-test.jar dist/ 2>/dev/null || true
-          cp 安装说明.txt 上手指南.txt dist/ 2>/dev/null || true
+          cp 安装说明.txt dist/INSTALL.txt 2>/dev/null || true
+          cp 上手指南.txt dist/GUIDE.txt 2>/dev/null || true
           ls -lh dist/
           if [ ! -f dist/touhou_little_maid-2.0.0-outlands.jar ]; then
             echo "::error::Main jar not found — build did not produce the remapped mod jar"
