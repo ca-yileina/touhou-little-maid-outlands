@@ -1,6 +1,9 @@
 package com.github.tartaricacid.touhoulittlemaid.client;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
+import com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip;
+import com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClipPlayer;
+import com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.gui.MaidGuiTab;
 import com.github.tartaricacid.touhoulittlemaid.inventory.ContainerMaidBackpack;
@@ -13,6 +16,7 @@ import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.client.gui.inventory.GuiContainerCreative;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraftforge.common.MinecraftForge;
@@ -87,6 +91,29 @@ public final class AutoShot {
      * 相机改成俯视棋盘 —— 棋盘是 2 像素厚的面片，平视只会拍到一条线。
      */
     private static final boolean SHOWCASE_BOARD = "1".equals(System.getenv("TLM_SHOWCASE_BOARD"));
+
+    /**
+     * r45：界面取证（{@code TLM_UI_SHOT=1}，只在 AI 自检模式下生效）。自检跑完、关服前，
+     * 在正午高空石台上依次拍：御币 P 点 HUD、准星对着女仆的操作提示、攻击目标配置页、
+     * 同一机位同一女仆「关键帧扩展语义」开 / 关两张。只拍照和写日志，不参与判定；
+     * 任何一步出错都跳到下一步，不影响前面的自检结果。
+     */
+    private static final boolean UI_SHOTS = "1".equals(System.getenv("TLM_UI_SHOT"));
+
+    /** 界面取证里「攻击目标配置页开着」的那一步：stepAi 顶部的关屏守卫对它放行。 */
+    private static final int UI_ATTACK_PANEL = 5;
+    private int uiStep;
+    private int uiTick;
+    private int uiTotal;
+    private int uiShots;
+    private int uiAimTries;
+    private EntityMaid uiMaid;
+    private double uiMaidX, uiMaidY, uiMaidZ;
+    private double uiCamX, uiCamY, uiCamZ;
+    private float uiPitch;
+    private ItemStack uiWant;
+    /** A/B 之前「关键帧扩展语义」开关的原值，拍完还原。 */
+    private boolean uiCfgExtended;
 
     /** 展台已布置完成标记。 */
     private boolean showcaseDone;
@@ -933,7 +960,14 @@ public final class AutoShot {
      * 3) 目录 clip resolver 修复验证：内置 BEDROCK 模型 findOrDefault 可命中，
      *    且运行时合成条目（含 animation_controllers / animation JSON）能编译出非空 clip/controller；
      * 4) BedrockClip 新格式（pre/post、lerp_mode=hold、scale 轨道）采样值；
-     * 5) MaidGeoBatch.needsBlend pass 位掩码（pass 3 也要混合）。
+     * 5) MaidGeoBatch.needsBlend pass 位掩码（pass 3 也要混合）；
+     * 6) r45 关键帧扩展写回（{@code BedrockClipPlayer}：片段权重、缩放从 1 混合、
+     *    pre/post）与应急回退（{@code BedrockClipExtended} 关掉后重解析 = r43 语义）；
+     * 7) r45 多控制器：两个控制器各自求值、初始 {@code on_entry} / 离开时 {@code on_exit}、
+     *    {@code {"walk":"query.ground_speed"}} 简写层的权重；
+     * 8) r45 配置开关接进引擎：{@code BedrockAnimation#syncToggles} 翻转语义并作废已解析的 clip；
+     * 9) r45 真实数据扫描：目录里全部 BEDROCK 条目的 clip + jar 内自带的 animation.json，
+     *    每条动画逐骨骼采样，旋转 / 位移 / 缩放必须是有限数，缩放落在 [0.01, 50]。
      * 失败打 [TLM/model-check] FAIL 并置 modelCheckFailed，成功打 PASS。
      */
     private static boolean modelCheckDone;
@@ -1002,6 +1036,154 @@ public final class AutoShot {
                     || !com.github.tartaricacid.touhoulittlemaid.client.MaidGeoBatch.needsBlend(2)) {
                 error += 1; note.append("blend-mask;");
             }
+            // 6) r45 关键帧扩展写回 + 应急回退
+            var probeJson = com.google.gson.JsonParser.parseString("""
+                    {"animations":{
+                      "a":{"animation_length":1,"blend_weight":0.5,"bones":{"body":{
+                        "rotation":{"0.0":[0,0,0],"1.0":[90,0,0]},
+                        "scale":{"0.0":[1,1,1],"1.0":[3,3,3]}}}},
+                      "b":{"animation_length":1,"bones":{"body":{
+                        "rotation":{"0.0":{"pre":[0,0,0],"post":[10,0,0]},"1.0":[20,0,0]}}}}}}
+                    """).getAsJsonObject();
+            var probe = new ProbeBone("body");
+            BedrockClipPlayer.apply(BedrockClip.parse(probeJson),
+                    "a", 0.5F, 1.0F, java.util.Map.of(), n -> probe, false, 16.0F);
+            // 扩展开：45° × 片段权重 0.5 = 22.5°；缩放 2 从 1 按权重 0.5 混合 = 1.5
+            if (Math.abs(probe.rotX() - (float) Math.toRadians(22.5D)) > 1e-5F
+                    || Math.abs(probe.scaleX() - 1.5F) > 1e-5F
+                    || Math.abs(probe.scaleZ() - 1.5F) > 1e-5F) {
+                error += 1; note.append("ext-apply;");
+            }
+            var prePostOn = BedrockClip.parse(probeJson);
+            // 关键帧时刻起取 post：t=0 → 10°，t=0.5 → post(10°)~下一关键帧 pre(20°) 的中点
+            if (Math.abs(prePostOn.sample("b", 0.0F).get("body").rotDeg[0] - 10.0F) > 1e-3F
+                    || Math.abs(prePostOn.sample("b", 0.5F).get("body").rotDeg[0] - 15.0F) > 1e-3F) {
+                error += 1; note.append("pre-post-on;");
+            }
+            boolean extendedBefore = BedrockClip.isExtended();
+            try {
+                BedrockClip.setExtended(false);
+                // 回退语义只体现在「关掉之后重解析」的 clip 上（syncToggles 负责作废旧 clip）
+                var legacy = BedrockClip.parse(probeJson);
+                if (Math.abs(legacy.sample("b", 0.0F).get("body").rotDeg[0]) > 1e-3F
+                        || Math.abs(legacy.sample("b", 0.5F).get("body").rotDeg[0] - 10.0F) > 1e-3F) {
+                    error += 1; note.append("pre-post-off;");
+                }
+                var legacyBone = new ProbeBone("body");
+                BedrockClipPlayer.apply(legacy, "a", 0.5F, 1.0F, java.util.Map.of(),
+                        n -> legacyBone, false, 16.0F);
+                // 旧语义：片段权重恒 1（45° 全量写回），缩放轨道不写回
+                if (Math.abs(legacyBone.rotX() - (float) Math.toRadians(45.0D)) > 1e-5F
+                        || Math.abs(legacyBone.scaleX() - 1.0F) > 1e-6F) {
+                    error += 1; note.append("legacy-apply;");
+                }
+            } finally {
+                BedrockClip.setExtended(extendedBefore);
+            }
+            // 7) r45 多控制器 / on_entry / on_exit / 简写层
+            var multi = BedrockController.parse(com.google.gson.JsonParser.parseString("""
+                            {"format_version":"1.8.0","animation_controllers":{
+                              "controller.animation.tlm.a":{"initial_state":"idle","states":{
+                                "idle":{"animations":["idle"],"on_entry":["v.seen = 1;"],
+                                        "transitions":[{"walk":"query.go > 0.5"}]},
+                                "walk":{"animations":[{"walk":"query.ground_speed","run":"0.25"}],
+                                        "on_exit":["v.left = v.left + 1;"],
+                                        "transitions":[{"idle":"query.go < 0.5"}]}}},
+                              "controller.animation.tlm.b":{"states":{"base":{"animations":["base"]}}}}}
+                            """).getAsJsonObject());
+            var multiNames = new java.util.ArrayList<>(multi.controllerNames());
+            if (multiNames.size() != 2 || !multiNames.contains("controller.animation.tlm.a")
+                    || !multiNames.contains("controller.animation.tlm.b")) {
+                error += 1; note.append("multi-names;");
+            }
+            // 显式 initial_state；没写时取第一个声明的状态
+            if (!"idle".equals(multi.initialState("controller.animation.tlm.a"))
+                    || !"base".equals(multi.initialState("controller.animation.tlm.b"))) {
+                error += 1; note.append("initial-state;");
+            }
+            var multiRt = new BedrockController.Runtime(multi);
+            // 第一帧先执行初始状态的 on_entry（v.seen = 1），不满足转移条件则停在 idle
+            var ma1 = multiRt.step("controller.animation.tlm.a", java.util.Map.of("query.go", 0.0D));
+            if (!"idle".equals(ma1.state()) || ma1.layers().size() != 1
+                    || Math.abs(multiRt.variables(java.util.Map.of()).getOrDefault("v.seen", 0.0D) - 1.0D) > 1e-9D) {
+                error += 1; note.append("initial-on-entry;");
+            }
+            // go=1 → 走到 walk；简写层 {"walk":"query.ground_speed","run":"0.25"} 按声明顺序给出 0.8 / 0.25
+            var ma2 = multiRt.step("controller.animation.tlm.a",
+                    java.util.Map.of("query.go", 1.0D, "query.ground_speed", 0.8D));
+            if (!"walk".equals(ma2.state()) || ma2.layers().size() != 2
+                    || !"walk".equals(ma2.layers().get(0).animation())
+                    || Math.abs(ma2.layers().get(0).weight() - 0.8D) > 1e-6D
+                    || !"run".equals(ma2.layers().get(1).animation())
+                    || Math.abs(ma2.layers().get(1).weight() - 0.25D) > 1e-6D) {
+                error += 1; note.append("shorthand-layers;");
+            }
+            // 第二个控制器独立求值，不与 a 共享状态
+            var mb1 = multiRt.step("controller.animation.tlm.b", java.util.Map.of());
+            if (!"base".equals(mb1.state()) || mb1.layers().size() != 1
+                    || Math.abs(mb1.layers().getFirst().weight() - 1.0D) > 1e-9D) {
+                error += 1; note.append("second-controller;");
+            }
+            // go=0 → 离开 walk 时执行 on_exit（v.left + 1），回到 idle
+            var ma3 = multiRt.step("controller.animation.tlm.a", java.util.Map.of("query.go", 0.0D));
+            if (!"idle".equals(ma3.state()) || ma3.layers().size() != 1
+                    || Math.abs(multiRt.variables(java.util.Map.of()).getOrDefault("v.left", 0.0D) - 1.0D) > 1e-9D) {
+                error += 1; note.append("on-exit;");
+            }
+            // 8) 配置开关接进引擎：syncToggles 翻转语义；有可缓存 clip 的条目时，旧 clip 必须被作废
+            boolean cfgExtended = TouhouLittleMaid.BEDROCK_CLIP_EXTENDED;
+            MaidModelCatalog.Def cacheable = null;
+            for (String id : catalog.modelIds()) {
+                var cand = catalog.findOrDefault(id);
+                if (cand != null && cand.isBedrock() && cand.animation() != null) { cacheable = cand; break; }
+            }
+            try {
+                var cached = cacheable == null ? null : catalog.bedrockClip(cacheable);
+                TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = false;
+                BedrockAnimation.syncToggles();
+                if (BedrockClip.isExtended()) { error += 1; note.append("toggle-off;"); }
+                TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = true;
+                BedrockAnimation.syncToggles();
+                if (!BedrockClip.isExtended()) { error += 1; note.append("toggle-on;"); }
+                if (cacheable != null && catalog.bedrockClip(cacheable) == cached) {
+                    error += 1; note.append("clip-not-invalidated;");
+                }
+            } finally {
+                TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = cfgExtended;
+                BedrockAnimation.syncToggles();
+            }
+            // 9) 真实数据扫描：目录里全部 BEDROCK 条目实际使用的 clip（含运行时皮肤包）
+            //    + jar 内自带的 animation.json
+            int bedrockDefs = 0, nonEmpty = 0, anims = 0, scaleTracks = 0, bad = 0;
+            for (String id : catalog.modelIds()) {
+                var cand = catalog.findOrDefault(id);
+                if (cand == null || !cand.isBedrock()) continue;
+                bedrockDefs++;
+                int[] stats = scanRealClip(catalog.bedrockClip(cand));
+                if (stats[0] > 0) nonEmpty++;
+                anims += stats[0];
+                scaleTracks += stats[1];
+                bad += stats[2];
+            }
+            for (String path : new String[]{"touhou_little_maid:animations/chair/qingluka.animation.json"}) {
+                try {
+                    var res = Minecraft.getMinecraft().getResourceManager()
+                            .getResource(new net.minecraft.util.ResourceLocation(path));
+                    int[] stats = scanRealClip(BedrockClip.parse(com.google.gson.JsonParser
+                            .parseString(drainUtf8(res.getInputStream())).getAsJsonObject()));
+                    if (stats[0] > 0) nonEmpty++;
+                    anims += stats[0];
+                    scaleTracks += stats[1];
+                    bad += stats[2];
+                } catch (Throwable tex) {
+                    bad++;
+                    note.append("real-read:").append(path).append(';');
+                }
+            }
+            if (bedrockDefs == 0) { error += 1; note.append("no-bedrock-entries;"); }
+            if (bad > 0) { error += 1; note.append("real-samples:").append(bad).append(';'); }
+            LOG.info("[TLM/model-check] real-scan bedrockEntries={} nonEmptyClips={} animations={} "
+                    + "scaleTracks={} bad={}", bedrockDefs, nonEmpty, anims, scaleTracks, bad);
         } catch (Throwable err) {
             error = -1;
             note.append(err.getClass().getName()).append(':').append(err.getMessage());
@@ -1012,6 +1194,84 @@ public final class AutoShot {
         } else {
             LOG.info("[TLM/model-check] PASS molang+controller+clip+blend all ok");
         }
+    }
+
+    private static String drainUtf8(java.io.InputStream in) throws java.io.IOException {
+        try (in) {
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * r45：把一份 clip 的每条动画在 8 个时刻逐骨骼采样，返回
+     * {@code {动画数, 带缩放轨道的动画数, 非法样本 (动画, 时刻) 数}}。
+     * 非法 = 旋转、位移、缩放出现 NaN/无穷，或缩放不在 [0.01, 50]。
+     */
+    private static int[] scanRealClip(BedrockClip clip) {
+        int[] out = {0, 0, 0};
+        if (clip == null || clip.isEmpty()) return out;
+        float[] times = {0.0F, 0.25F, 0.5F, 0.75F, 1.0F, 2.0F, 4.0F, 8.0F};
+        for (String anim : clip.names()) {
+            out[0]++;
+            boolean hasScale = false;
+            for (float t : times) {
+                boolean badHere = false;
+                for (var e : clip.sample(anim, t).entrySet()) {
+                    var s = e.getValue();
+                    if (s.scale != null) hasScale = true;
+                    if (!sane(s.rotDeg, false) || !sane(s.pos, false) || !sane(s.scale, true)) badHere = true;
+                }
+                if (badHere) out[2]++;
+            }
+            if (hasScale) out[1]++;
+        }
+        return out;
+    }
+
+    private static boolean sane(float[] v, boolean isScale) {
+        if (v == null) return true;
+        for (float x : v) {
+            if (!Float.isFinite(x)) return false;
+            if (isScale && (x < 0.01F || x > 50.0F)) return false;
+        }
+        return true;
+    }
+
+    /** {@link com.github.tartaricacid.touhoulittlemaid.client.bedrock.AnimBone} 的最小实现：只记数值。 */
+    private static final class ProbeBone
+            implements com.github.tartaricacid.touhoulittlemaid.client.bedrock.AnimBone {
+        private final String name;
+        private float rx, ry, rz, px, py, pz, sx = 1.0F, sy = 1.0F, sz = 1.0F;
+        private boolean hidden;
+
+        ProbeBone(String name) { this.name = name; }
+
+        @Override public String name() { return name; }
+        @Override public float rotX() { return rx; }
+        @Override public void rotX(float rad) { rx = rad; }
+        @Override public float rotY() { return ry; }
+        @Override public void rotY(float rad) { ry = rad; }
+        @Override public float rotZ() { return rz; }
+        @Override public void rotZ(float rad) { rz = rad; }
+        @Override public float posX() { return px; }
+        @Override public void posX(float value) { px = value; }
+        @Override public float posY() { return py; }
+        @Override public void posY(float value) { py = value; }
+        @Override public float posZ() { return pz; }
+        @Override public void posZ(float value) { pz = value; }
+        @Override public float scaleX() { return sx; }
+        @Override public void scaleX(float value) { sx = value; }
+        @Override public float scaleY() { return sy; }
+        @Override public void scaleY(float value) { sy = value; }
+        @Override public float scaleZ() { return sz; }
+        @Override public void scaleZ(float value) { sz = value; }
+        @Override public boolean hidden() { return hidden; }
+        @Override public void hidden(boolean value) { hidden = value; }
+        @Override public int ownCubeCount() { return 0; }
+        @Override public List<? extends com.github.tartaricacid.touhoulittlemaid.client.bedrock.AnimBone>
+                children() { return List.of(); }
+        @Override public com.github.tartaricacid.touhoulittlemaid.client.bedrock.AnimBone parent() { return null; }
+        @Override public float[] initialTransform() { return new float[0]; }
     }
 
     /** 本轮展台布下的女仆，供表情刷新与 GUI 取证复用。 */
@@ -1379,7 +1639,8 @@ public final class AutoShot {
             return;
         }
         // 世界内：保持无 GUI，按 tick 拍照
-        if (mc.currentScreen != null) {
+        // （r45 界面取证拍攻击目标配置页的那一步例外：配置页必须开着才拍得到）
+        if (mc.currentScreen != null && !(UI_SHOTS && uiStep == UI_ATTACK_PANEL)) {
             mc.displayGuiScreen(null);
         }
         switch (aiPhase) {
@@ -1479,12 +1740,301 @@ public final class AutoShot {
                     }
                     return;
                 }
+                if (UI_SHOTS) {
+                    stepUiShots(mc);
+                    return;
+                }
                 if (tick > 900) {
                     LOG.info("[autoshot-ai] AI 取证结束，关闭客户端");
                     mc.shutdown();
                 }
             }
         }
+    }
+
+    /**
+     * r45 界面取证的状态机（{@link #UI_SHOTS}）。每步用 {@link #uiTick} 计时，
+     * {@code uiTick == N} 的那一 tick 触发动作；{@link #pendingShot} 在渲染帧末落盘。
+     * 顶部有 1200 tick 的总兜底，任何一步卡住都会关服，不会把这一轮真机跑挂。
+     */
+    private void stepUiShots(Minecraft mc) {
+        if (mc.world == null || mc.player == null) return;
+        uiTick++;
+        if (++uiTotal > 1200) {
+            LOG.error("[TLM/ui-shot] FAIL 超时：uiStep={} 已拍 {} 张，关闭客户端", uiStep, uiShots);
+            mc.shutdown();
+            return;
+        }
+        try {
+            switch (uiStep) {
+                case 0 -> {
+                    // 等 ai-02-mid 那张落盘再布场，别把自检的收尾画面挡掉
+                    if (tick < 20 || pendingShot != null) return;
+                    uiCfgExtended = TouhouLittleMaid.BEDROCK_CLIP_EXTENDED;
+                    buildUiStage(mc);
+                    uiStep = 1;
+                    uiTick = 0;
+                }
+                case 1 -> {
+                    pinUiScene(mc);
+                    // 进场就把御币和 P 点准备好：P 点走真实的 服务端 set → 包 → clientValue 链路
+                    if (uiTick == 1) {
+                        holdItem(mc, new ItemStack(
+                                com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.HAKUREI_GOHEI));
+                        onServer(mc, sp -> com.github.tartaricacid.touhoulittlemaid.data.MaidPower
+                                .set(sp, 3.42F));
+                    }
+                    // 等模型贴图加载 + 服务端把位置 / P 点同步过来
+                    if (uiTick > 60) { uiStep = 2; uiTick = 0; }
+                }
+                case 2 -> {
+                    pinUiScene(mc);
+                    if (uiTick == 20) {
+                        LOG.info("[TLM/ui-shot] power-hud held={} power={} thirdPerson={} hideGUI={}",
+                                mc.player.getHeldItemMainhand(),
+                                com.github.tartaricacid.touhoulittlemaid.data.MaidPower.clientValue,
+                                mc.gameSettings.thirdPersonView, mc.gameSettings.hideGUI);
+                        pendingShot = "ui-01-power-hud";
+                        uiShots++;
+                    }
+                    if (uiTick > 40 && pendingShot == null) {
+                        holdItem(mc, new ItemStack(net.minecraft.init.Items.GOLDEN_APPLE));
+                        uiStep = 3;
+                        uiTick = 0;
+                        uiAimTries = 0;
+                    }
+                }
+                case 3 -> {
+                    pinUiScene(mc);
+                    // 准星必须真的命中女仆（mc.objectMouseOver 是渲染帧里算的）：
+                    // 没命中就上下微调俯仰，最多试 12 次
+                    var hit = mc.objectMouseOver;
+                    boolean onMaid = hit != null && hit.typeOfHit == net.minecraft.util.math.RayTraceResult.Type.ENTITY
+                            && hit.entityHit == uiMaid;
+                    if (!onMaid && uiTick % 5 == 0 && uiAimTries < 12) {
+                        uiPitch += (uiAimTries & 1) == 0 ? 2.0F : -3.0F;
+                        uiAimTries++;
+                    }
+                    if ((onMaid && uiTick >= 10) || uiTick > 120) {
+                        LOG.info("[TLM/ui-shot] tips hit={} held={} pitch={} tries={}",
+                                onMaid, mc.player.getHeldItemMainhand(), uiPitch, uiAimTries);
+                        pendingShot = "ui-02-tips";
+                        uiShots++;
+                        uiStep = 4;
+                        uiTick = 0;
+                    }
+                }
+                case 4 -> {
+                    if (uiTick > 20 && pendingShot == null) {
+                        holdItem(mc, ItemStack.EMPTY);
+                        // 女仆是客户端本地生成的：任务 id 与攻击目标表直接写本地数据槽
+                        uiMaid.setTaskId("attack");
+                        for (String id : new String[]{"minecraft:zombie", "minecraft:skeleton",
+                                "minecraft:creeper", "minecraft:spider", "minecraft:enderman",
+                                "minecraft:wolf", "minecraft:zombie_pigman"}) {
+                            uiMaid.setAttackType(id, switch (id) {
+                                case "minecraft:spider", "minecraft:enderman", "minecraft:zombie_pigman" ->
+                                        com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26.NEUTRAL;
+                                case "minecraft:wolf" ->
+                                        com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26.FRIENDLY;
+                                default -> com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26.HOSTILE;
+                            });
+                        }
+                        uiStep = UI_ATTACK_PANEL;
+                        uiTick = 0;
+                    }
+                }
+                case UI_ATTACK_PANEL -> {
+                    if (uiTick == 5) {
+                        mc.displayGuiScreen(new GuiMaidTaskConfig(
+                                MaidScreenFactory.newSession(uiMaid.getEntityId())));
+                        LOG.info("[TLM/ui-shot] attack-panel opened task={} groups={}",
+                                uiMaid.getTaskId(), uiMaid.syncedAttackGroups().size());
+                    }
+                    // GUI 开着时整合服务端暂停，这里不再钉相机 / 女仆（钉了也同步不过去）
+                    if (uiTick == 50) {
+                        pendingShot = "ui-03-attack-panel";
+                        uiShots++;
+                    }
+                    if (uiTick > 70 && pendingShot == null) {
+                        mc.displayGuiScreen(null);
+                        uiStep = 6;
+                        uiTick = 0;
+                    }
+                }
+                case 6 -> {
+                    pinUiScene(mc);
+                    if (uiTick == 1) {
+                        // A/B 换成目录里第一个原生 BEDROCK 模型：关键帧扩展只作用于这条渲染链
+                        var def = firstBedrockDef();
+                        if (def != null) uiMaid.setModelId(def.modelId());
+                        TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = true;
+                        LOG.info("[TLM/ui-shot] ab-model={} bedrock={} clipEmpty={} cfgBefore={}",
+                                uiMaid.getModelId(), def != null,
+                                def == null || MaidModelCatalog.get().bedrockClip(def).isEmpty(),
+                                uiCfgExtended);
+                    }
+                    if (uiTick == 60) {
+                        LOG.info("[TLM/ui-shot] ab-scale-on extended={}", BedrockClip.isExtended());
+                        pendingShot = "ab-scale-on";
+                        uiShots++;
+                    }
+                    if (uiTick > 80 && pendingShot == null) {
+                        // 与全局配置 GUI 同一条路径：改开关 → 下一帧渲染时 syncToggles 作废旧 clip
+                        TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = false;
+                        uiStep = 7;
+                        uiTick = 0;
+                    }
+                }
+                case 7 -> {
+                    pinUiScene(mc);
+                    if (uiTick == 40) {
+                        LOG.info("[TLM/ui-shot] ab-scale-off extended={}", BedrockClip.isExtended());
+                        pendingShot = "ab-scale-off";
+                        uiShots++;
+                    }
+                    if (uiTick > 60 && pendingShot == null) {
+                        TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = uiCfgExtended;
+                        uiStep = 8;
+                        uiTick = 0;
+                    }
+                }
+                default -> {
+                    LOG.info("[TLM/ui-shot] 界面取证结束，共 {} 张，关闭客户端", uiShots);
+                    mc.shutdown();
+                }
+            }
+        } catch (Throwable t) {
+            // 取证流程不参与判定：出错就记下来跳到下一步，别让整个 run 卡死
+            LOG.error("[TLM/ui-shot] FAIL uiStep={} 抛异常，跳到下一步", uiStep, t);
+            if (mc.currentScreen != null) mc.displayGuiScreen(null);
+            TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = uiCfgExtended;
+            uiStep = Math.max(uiStep, UI_ATTACK_PANEL) + 1;
+            uiTick = 0;
+        }
+    }
+
+    /**
+     * r45 界面取证布场：正午高空石台（避开自检留下的地形 / 水位 / 残留实体），
+     * 玩家站石台一端平视，女仆站在正前方 3 格、面向镜头，身后 6 格一道石英墙做背景。
+     * 石台在客户端与服务端各铺一份：服务端那份让服务端玩家站得住、不被拉回原地。
+     */
+    private void buildUiStage(Minecraft mc) {
+        net.minecraft.entity.player.EntityPlayer player = mc.player;
+        int bx = net.minecraft.util.math.MathHelper.floor(player.posX) + 64;
+        int bz = net.minecraft.util.math.MathHelper.floor(player.posZ);
+        int by = 120;
+        // 相机 yaw=0 朝 +Z；女仆中心 (bx+0.5, by+0.75, bz+3.5)，眼睛到女仆中心 3 格
+        uiCamX = bx + 0.5D;
+        uiCamY = by;
+        uiCamZ = bz + 0.5D;
+        uiPitch = (float) Math.toDegrees(Math.atan2(1.62D - 0.75D, 3.0D));
+
+        java.util.List<net.minecraft.util.math.BlockPos> air = new java.util.ArrayList<>();
+        java.util.List<net.minecraft.util.math.BlockPos> floor = new java.util.ArrayList<>();
+        java.util.List<net.minecraft.util.math.BlockPos> wall = new java.util.ArrayList<>();
+        for (int dx = -10; dx <= 10; dx++) {
+            for (int dz = -10; dz <= 10; dz++) {
+                for (int dy = -2; dy <= 8; dy++) {
+                    air.add(new net.minecraft.util.math.BlockPos(bx + dx, by + dy, bz + dz));
+                }
+            }
+        }
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                floor.add(new net.minecraft.util.math.BlockPos(bx + dx, by - 1, bz + dz));
+            }
+        }
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dy = 0; dy <= 5; dy++) {
+                wall.add(new net.minecraft.util.math.BlockPos(bx + dx, by + dy, bz + 9));
+            }
+        }
+        Runnable clientSide = () -> {
+            for (var p : air) mc.world.setBlockToAir(p);
+            for (var p : floor) mc.world.setBlockState(p, Blocks.STONE.getDefaultState(), 3);
+            for (var p : wall) mc.world.setBlockState(p, Blocks.QUARTZ_BLOCK.getDefaultState(), 3);
+            mc.world.setWorldTime(6000L);
+        };
+        clientSide.run();
+        var server = mc.getIntegratedServer();
+        if (server != null) {
+            server.addScheduledTask(() -> {
+                var sw = server.getWorld(0);
+                if (sw == null) return;
+                for (var p : air) sw.setBlockToAir(p);
+                for (var p : floor) sw.setBlockState(p, Blocks.STONE.getDefaultState(), 3);
+                for (var p : wall) sw.setBlockState(p, Blocks.QUARTZ_BLOCK.getDefaultState(), 3);
+                sw.setWorldTime(6000L);
+            });
+        }
+
+        uiMaid = EntityMaid.createTamed(mc.world, player);
+        uiMaidX = bx + 0.5D;
+        uiMaidY = by;
+        uiMaidZ = bz + 3.5D;
+        uiMaid.setPosition(uiMaidX, uiMaidY, uiMaidZ);
+        uiMaid.setNoAI(true);
+        // 女仆面向镜头：yaw=0 朝 +Z，镜头在 -Z 侧 → 180。
+        // 渲染朝向三件套必须一起设，否则身体朝向残留 0 会出现「扭头背身」的假象。
+        uiMaid.rotationYaw = 180.0F;
+        uiMaid.rotationYawHead = 180.0F;
+        uiMaid.prevRotationYaw = 180.0F;
+        uiMaid.prevRotationYawHead = 180.0F;
+        uiMaid.renderYawOffset = 180.0F;
+        uiMaid.prevRenderYawOffset = 180.0F;
+        mc.world.spawnEntity(uiMaid);
+        teleportCamera(mc, uiCamX, uiCamY, uiCamZ, 0.0F, uiPitch);
+        LOG.info("[TLM/ui-shot] 布场完成: 石台=({},{},{}) 相机=({},{},{}) pitch={} 女仆 entityId={} model={}",
+                bx, by, bz, uiCamX, uiCamY, uiCamZ, uiPitch, uiMaid.getEntityId(), uiMaid.getModelId());
+    }
+
+    /** 界面取证每 tick 把相机与女仆钉回布场坐标（服务端位置同步会覆盖客户端设置）。 */
+    private void pinUiScene(Minecraft mc) {
+        teleportCamera(mc, uiCamX, uiCamY, uiCamZ, 0.0F, uiPitch);
+        if (uiMaid == null || uiMaid.isDead) return;
+        uiMaid.setPosition(uiMaidX, uiMaidY, uiMaidZ);
+        uiMaid.prevPosX = uiMaid.posX;
+        uiMaid.prevPosY = uiMaid.posY;
+        uiMaid.prevPosZ = uiMaid.posZ;
+        uiMaid.prevRotationYaw = uiMaid.rotationYaw;
+        uiMaid.prevRotationYawHead = uiMaid.rotationYawHead;
+        uiMaid.prevRenderYawOffset = uiMaid.renderYawOffset;
+        uiMaid.motionX = 0.0D;
+        uiMaid.motionY = 0.0D;
+        uiMaid.motionZ = 0.0D;
+        // 主手物品被服务端同步回空时立即补回（HUD 读的是客户端这份）
+        ItemStack held = mc.player.getHeldItemMainhand();
+        if (uiWant != null && !ItemStack.areItemStacksEqual(held, uiWant)) {
+            mc.player.inventory.mainInventory.set(mc.player.inventory.currentItem, uiWant.copy());
+        }
+    }
+
+    /** 主手换成指定物品：客户端立即生效，服务端同步一份，避免下一 tick 被同步回去。 */
+    private void holdItem(Minecraft mc, ItemStack stack) {
+        uiWant = stack;
+        mc.player.inventory.mainInventory.set(mc.player.inventory.currentItem, stack.copy());
+        onServer(mc, sp -> sp.inventory.mainInventory.set(sp.inventory.currentItem, stack.copy()));
+    }
+
+    /** 在整合服务端线程上执行（单人世界的世界 / 玩家数据只能在那里改）。 */
+    private static void onServer(Minecraft mc,
+                                 java.util.function.Consumer<net.minecraft.entity.player.EntityPlayerMP> action) {
+        var server = mc.getIntegratedServer();
+        if (server == null) return;
+        server.addScheduledTask(() -> {
+            for (var sp : server.getPlayerList().getPlayers()) action.accept(sp);
+        });
+    }
+
+    /** 目录里第一个原生 BEDROCK 模型（关键帧扩展只作用于这条渲染链）。 */
+    private static MaidModelCatalog.Def firstBedrockDef() {
+        var catalog = MaidModelCatalog.get();
+        for (String id : catalog.modelIds()) {
+            var cand = catalog.findOrDefault(id);
+            if (cand != null && cand.isBedrock()) return cand;
+        }
+        return null;
     }
 
     /**

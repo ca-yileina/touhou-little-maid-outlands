@@ -74,7 +74,9 @@ check("解析 bone/track 级 curve 字段", '"curve"' in BC and "parseCurve" in 
 check("catmullrom 标准公式存在", "(-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j])" in BC and "2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]" in BC)
 check("sample 同时返回 rot/pos/scale 且 scale 独立可采样", "new Sample(rot, pos, scale)" in BC and "sampleScale(" in BC)
 # BedrockAnimation: position 默认关（env 门），offsetX 新增，旋转无条件应用
-check("position 通道默认关(仅 TLM_BEDROCK_ANIM_POS=1 开)", "BEDROCK_ANIM_POS_ENABLED" in BA and "TLM_BEDROCK_ANIM_POS" in BA)
+check("position 通道默认关(配置 BedrockAnimPosition 或 TLM_BEDROCK_ANIM_POS=1 才开)",
+      'BEDROCK_POS_ENV = "1".equals(System.getenv("TLM_BEDROCK_ANIM_POS"))' in BA
+      and "BEDROCK_POS_ENV || TouhouLittleMaid.BEDROCK_ANIM_POSITION" in BA)
 check("applyClips 委托运行时写回器应用 rotation", "BedrockClipPlayer.apply(" in BA and "if (sample.rotDeg != null)" in (ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid/client/bedrock/BedrockClipPlayer.java").read_text(encoding="utf-8"))
 check("offsetX 已新增", "void offsetX(String name, float delta)" in BA and "void offsetX(AnimBone b, float delta)" in BA)
 print(f"\nr30 累计: {PASS} PASS / {FAIL} FAIL")

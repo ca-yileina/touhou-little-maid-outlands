@@ -99,11 +99,16 @@ def main():
     check("GUI 有 PickButton 左右分区", "class PickButton" in gui and "decrease" in gui)
     check("onButton 走 previous 分支", "previous()" in gui)
 
-    print("D. 门禁/测试同步为 12 项")
+    # 期望项数从配置表本身解析（build244 时 12 项，r45 起 15 项）：
+    # 再写死数字的话，每加一项配置就得同步改三个文件，漏一个这里就误报
+    spec_text = read(BASE / "playbook/MaidGlobalConfigSpec.java")
+    n_entries = len(set(re.findall(r'Entry\.\w+\("([A-Za-z0-9]+)"', spec_text)))
+    check(f"配置表解析出 {n_entries} 项（>=12）", n_entries >= 12)
+    print(f"D. 门禁/测试与配置表同步（{n_entries} 项）")
     gc = read(ROOT / "tools/verify_global_config.py")
-    check("verify_global_config 期望 12 项", "len(entries) == 12" in gc)
+    check(f"verify_global_config 期望 {n_entries} 项", f"len(entries) == {n_entries}" in gc)
     test = read(ROOT / "src/test/java/com/github/tartaricacid/touhoulittlemaid/playbook/MaidGlobalConfigSpecTest.java")
-    check("单元测试期望 12 项", "assertEquals(12," in test)
+    check(f"单元测试期望 {n_entries} 项", f"assertEquals({n_entries}," in test)
 
     print(f"\n汇总：PASS={PASS}  FAIL={FAIL}")
     return 1 if FAIL else 0

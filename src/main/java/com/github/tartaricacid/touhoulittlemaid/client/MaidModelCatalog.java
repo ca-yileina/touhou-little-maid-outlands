@@ -261,6 +261,17 @@ public final class MaidModelCatalog {
         return clip;
     }
 
+    /**
+     * r45：关键帧语义（{@code BedrockClip#isExtended()}）切换后调用。
+     * 内置模型的 clip 是懒解析的，清空缓存即可；运行时皮肤包的 clip 是在
+     * {@link #rebuildRuntime} 里编译的，这里把已同步的版本号作废，下次访问目录时
+     * 走与资源重载相同的整表重建。渲染线程调用，代价是一次性的。
+     */
+    public static void invalidateClips() {
+        INSTANCE.bedrockClips.clear();
+        INSTANCE.syncedVersion = -1;
+    }
+
     /** 空 clip 单例（模型没有可用 animation.json 时）。 */
     private static final com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip EMPTY_CLIP =
             com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip.parse(null);

@@ -226,7 +226,7 @@ public final class BedrockAnimation {
      * r28：把模型自带 {@code animation.json} 的旋转关键帧叠加到当前姿态上。
      * 选动画：优先脚本列表里第一个能在 clip 中命中的名字；否则用 clip 的第一个动画。
      * 时间：{@code age / 20} 秒（20 tick = 1 秒，与 Bedrock {@code animation_length} 对齐）。
-     * 旋转与缩放按片段权重写回；位移仍需 TLM_BEDROCK_ANIM_POS=1 才启用。
+     * 旋转与缩放按片段权重写回；位移仍需开启位置轨道（默认关）才启用。
      * 任何异常/空 clip 一律静默跳过，回落到 r27 行为，绝不让渲染更糟。
      */
     private static void applyClips(Ctx c,
@@ -245,7 +245,7 @@ public final class BedrockAnimation {
             if (name == null) return;
             com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClipPlayer.apply(
                     clip, name, ageTicks / 20.0F, 1, animationVars(c, ageTicks, maid), c::bone,
-                    BEDROCK_ANIM_POS_ENABLED, OFFSET_TO_PX);
+                    positionEnabled(), OFFSET_TO_PX);
         } catch (Throwable t) {
             warnOnce("clipfail:" + (maid == null ? "?" : maid.getModelId()) + ":" + t.getClass().getName(),
                     "[TLM/anim] BEDROCK animation.json 播放降级: {}", t.toString());
@@ -253,23 +253,19 @@ public final class BedrockAnimation {
     }
 
     /**
-     * r43：控制器状态层（默认 OPT-IN，仅 {@code TLM_MODEL_CONTROLLER=1} 生效）。
+     * r43：控制器状态层（默认关闭，净新增能力非上游 parity）。r45 起可在全局配置
+     * {@code BedrockAnimController} 里开，环境变量 {@code TLM_MODEL_CONTROLLER=1} 仍可强制开。
      * 在 {@link #applyClips} 的确定性 pick/fallback 之前叠加按 Molang 条件选出的
      * {@code blend_weight} 动画层；任何异常或空控制器一律静默跳过，保持 r42 行为。
      */
     private static void applyControllers(Ctx c,
                                          com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip clip,
                                          List<String> scripts, float ageTicks, EntityMaid maid) {
-        if (!CONTROLLER_ENABLED || clip == null || clip.isEmpty() || maid == null) return;
+        if (!controllerEnabled() || clip == null || clip.isEmpty() || maid == null) return;
         try {
             var def = CONTROLLER_RESOLVER.apply(maid.getModelId());
             if (def == null || def.isEmpty()) { lastControllerState = ""; return; }
-            var runtime = CONTROLLER_RUNTIME.get(maid);
-            // 同一女仆切换模型后不能沿用旧定义（资源重载也会换 def 实例）。
-            if (runtime == null || !runtime.matches(def)) {
-                runtime = new com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController.Runtime(def);
-                CONTROLLER_RUNTIME.put(maid, runtime);
-            }
+            var runtime = controllerRuntime(maid, def);
             Map<String, Double> vars = animationVars(c, ageTicks, maid);
             lastControllerState = "";
             for (String ctrl : def.controllerNames()) {
@@ -278,7 +274,7 @@ public final class BedrockAnimation {
                 for (var layer : step.layers()) {
                     com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClipPlayer.apply(
                             clip, layer.animation(), ageTicks / 20.0F, (float) layer.weight(),
-                            runtime.variables(vars), c::bone, BEDROCK_ANIM_POS_ENABLED, OFFSET_TO_PX);
+                            runtime.variables(vars), c::bone, positionEnabled(), OFFSET_TO_PX);
                 }
             }
         } catch (Throwable t) {
@@ -304,9 +300,13 @@ public final class BedrockAnimation {
     /** 与上游 EntityMaidRenderState 一致，消费渲染器已经按骑乘等状态计算的姿态。 */
     record RenderFrame(float limbSwing, float amount, float headYaw, float headPitch) {}
 
-    /** r30：Bedrock animation.json position 通道开关（默认关，轴向/单位待真机核对后再默认开）。 */
-    private static final boolean BEDROCK_ANIM_POS_ENABLED =
-            "1".equals(System.getenv("TLM_BEDROCK_ANIM_POS"));
+    /** r30：环境变量强制开 position 通道（自检 / A/B 取证用）。 */
+    private static final boolean BEDROCK_POS_ENV = "1".equals(System.getenv("TLM_BEDROCK_ANIM_POS"));
+
+    /** r45：position 通道是否启用 —— 环境变量强制开，否则读全局配置 {@code BedrockAnimPosition}（默认关）。 */
+    static boolean positionEnabled() {
+        return BEDROCK_POS_ENV || TouhouLittleMaid.BEDROCK_ANIM_POSITION;
+    }
 
     /** r28：模型 id → 其自带 animation.json 的求值结果，由 ClientProxy 注入（避免引擎直接依赖目录）。 */
     private static java.util.function.Function<String, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip>
@@ -317,19 +317,57 @@ public final class BedrockAnimation {
         if (r != null) CLIP_RESOLVER = r;
     }
 
-    /** r43：标准 .animation_controllers.json 状态机 opt-in 开关（默认关闭，净新增能力非上游 parity）。 */
-    private static final boolean CONTROLLER_ENABLED = "1".equals(System.getenv("TLM_MODEL_CONTROLLER"));
+    /**
+     * r43：标准 .animation_controllers.json 状态机开关（默认关闭，净新增能力非上游 parity）。
+     * 环境变量 {@code TLM_MODEL_CONTROLLER=1} 强制开（自检 / A/B 取证用）。
+     */
+    private static final boolean CONTROLLER_ENV = "1".equals(System.getenv("TLM_MODEL_CONTROLLER"));
     private static java.util.function.Function<String, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController>
             CONTROLLER_RESOLVER = id -> null;
+    /** 每只女仆的控制器运行时。渲染线程写、资源重载线程清，所有访问都在 {@code synchronized} 块里。 */
     private static final java.util.Map<EntityMaid, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController.Runtime>
             CONTROLLER_RUNTIME = new java.util.WeakHashMap<>();
+
+    /** r45：控制器状态层是否启用 —— 环境变量强制开，否则读全局配置 {@code BedrockAnimController}（默认关）。 */
+    static boolean controllerEnabled() {
+        return CONTROLLER_ENV || TouhouLittleMaid.BEDROCK_ANIM_CONTROLLER;
+    }
+
+    /** 取或建该女仆的控制器运行时（同一条路径上查、建、放，避免两帧之间被清空后各拿一份）。 */
+    private static com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController.Runtime
+            controllerRuntime(EntityMaid maid,
+                              com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController def) {
+        synchronized (CONTROLLER_RUNTIME) {
+            var runtime = CONTROLLER_RUNTIME.get(maid);
+            // 同一女仆切换模型后不能沿用旧定义（资源重载也会换 def 实例）。
+            if (runtime == null || !runtime.matches(def)) {
+                runtime = new com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController.Runtime(def);
+                CONTROLLER_RUNTIME.put(maid, runtime);
+            }
+            return runtime;
+        }
+    }
 
     public static void setControllerResolver(
             java.util.function.Function<String, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController> r) {
         if (r != null) CONTROLLER_RESOLVER = r;
     }
 
-    public static void clearControllerCache() { CONTROLLER_RUNTIME.clear(); }
+    public static void clearControllerCache() {
+        synchronized (CONTROLLER_RUNTIME) { CONTROLLER_RUNTIME.clear(); }
+    }
+
+    /**
+     * r45：把全局配置里的关键帧语义开关同步到引擎。渲染线程每帧调用，平时只读一个
+     * volatile；真正切换的那一刻让已解析的 clip 失效，下一帧按新语义重解析。
+     */
+    static void syncToggles() {
+        boolean ext = TouhouLittleMaid.BEDROCK_CLIP_EXTENDED;
+        if (ext != com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip.isExtended()) {
+            com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip.setExtended(ext);
+            com.github.tartaricacid.touhoulittlemaid.client.MaidModelCatalog.invalidateClips();
+        }
+    }
 
     /** r43：控制器层解析结果供真机数值断言与诊断读取。 */
     private static String lastControllerState = "";
@@ -340,6 +378,8 @@ public final class BedrockAnimation {
                       List<String> scripts, RenderFrame frame) {
         if (model == null || maid == null) return;
         try {
+            // r45：先把全局配置里的关键帧语义开关同步到引擎（变化时才做事）
+            syncToggles();
             // r43：解析器以目录 modelId（ns:name）为键，而 model.modelId 是几何
             // ResourceLocation.toString()（可能含 ":assets/.../geo/" 路径后缀），
             // 直接拿它查目录恒为 null —— 207 个 BEDROCK 模型的 applyClips 因此全是死链。

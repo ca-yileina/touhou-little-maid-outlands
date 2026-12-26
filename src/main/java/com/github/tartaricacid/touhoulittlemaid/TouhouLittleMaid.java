@@ -170,6 +170,18 @@ public final class TouhouLittleMaid {
      */
     public static boolean AUTO_FETCH_INFO = false;
 
+    // ---- r45：模型引擎开关（客户端渲染项；环境变量 TLM_MODEL_CONTROLLER / TLM_BEDROCK_ANIM_POS
+    //      设为 1 时无视配置强制开，留给自检与 A/B 取证）。渲染线程每帧读，写成 volatile。
+    /** BEDROCK 动画控制器状态机（.animation_controllers.json）是否启用，默认关。 */
+    public static volatile boolean BEDROCK_ANIM_CONTROLLER = false;
+    /** BEDROCK 动画位置轨道是否写回骨骼，默认关（轴向/单位仍待真机 A/B 定论）。 */
+    public static volatile boolean BEDROCK_ANIM_POSITION = false;
+    /**
+     * BEDROCK 关键帧扩展语义（pre/post 双侧、clip 级混合权重、缩放轨道）是否启用，默认开。
+     * 这是 r45 收编并发改动的应急开关：关掉即回到 r43/r44 的旧行为。
+     */
+    public static volatile boolean BEDROCK_CLIP_EXTENDED = true;
+
     /**
      * 物理侧隔离：客户端注入 {@code ClientProxy}（注册 RenderMaid），
      * 专用服务端注入 {@code CommonProxy}，因此服务端不会加载任何
@@ -396,6 +408,9 @@ public final class TouhouLittleMaid {
             case "MaidGomokuOwnerLimit" -> MAID_GOMOKU_OWNER_LIMIT = value;
             case "PowerFromVanillaMobs" -> POWER_FROM_VANILLA_MOBS = value;
             case "EnableEmoji" -> ENABLE_EMOTE = value;
+            case "BedrockAnimController" -> BEDROCK_ANIM_CONTROLLER = value;
+            case "BedrockAnimPosition" -> BEDROCK_ANIM_POSITION = value;
+            case "BedrockClipExtended" -> BEDROCK_CLIP_EXTENDED = value;
             default -> LOGGER.warn("[TLM/config] 表里多了一个没有落点的布尔项: {}（已忽略）", key);
         }
     }
@@ -420,6 +435,9 @@ public final class TouhouLittleMaid {
             case "MaidGomokuOwnerLimit" -> MAID_GOMOKU_OWNER_LIMIT;
             case "PowerFromVanillaMobs" -> POWER_FROM_VANILLA_MOBS;
             case "EnableEmoji" -> ENABLE_EMOTE;
+            case "BedrockAnimController" -> BEDROCK_ANIM_CONTROLLER;
+            case "BedrockAnimPosition" -> BEDROCK_ANIM_POSITION;
+            case "BedrockClipExtended" -> BEDROCK_CLIP_EXTENDED;
             default -> false;
         };
     }

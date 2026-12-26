@@ -77,10 +77,10 @@ public final class MaidGlobalConfigSpec {
     }
 
     /**
-     * 全部 7 项，顺序即 GUI 中的显示顺序。
+     * 全部配置项，顺序即 GUI 中的显示顺序（build148 起 7 项，build244 补到 12 项，r45 补到 15 项）。
      *
-     * <p>与 {@code onPreInit} 里 7 次 getter 调用逐项对应：键名、类别、默认值
-     * 三处必须完全一致，门禁脚本 {@code tools/verify_global_config.py} 会核对。
+     * <p>键名、类别、默认值三处必须与 {@code TouhouLittleMaid#applyBool / applyFloat} 的落点
+     * 完全一致，门禁脚本 {@code tools/verify_global_config.py} 会核对。
      */
     public static final List<Entry> ENTRIES = List.of(
             Entry.list("ClientPackDownloadUrls", "skin", List.of(),
@@ -127,7 +127,22 @@ public final class MaidGlobalConfigSpec {
                     "多久检查一次是否冒表情，越小越频繁（对齐 EMOJI_CHECK_RATE，默认 200=10 秒）", false),
             Entry.floatRange("EmojiSymbolWeight", "misc", 50.0F, 0.0F, 1000.0F,
                     "符号表情权重",
-                    "符号表情相对颜文字的权重，颜文字固定 100（对齐 IMAGE_EMOJI_WEIGHT）", false));
+                    "符号表情相对颜文字的权重，颜文字固定 100（对齐 IMAGE_EMOJI_WEIGHT）", false),
+            // r45：模型引擎开关，都是客户端渲染项（多人游戏里客户端改它才有意义）。
+            // 默认值与 r43/r44 一致：控制器、位置轨道仍默认关；关键帧扩展语义默认开，
+            // 是收编并发改动时留的应急回退开关。
+            Entry.bool("BedrockAnimController", "model", false,
+                    "动画控制器",
+                    "是否启用 BEDROCK 模型的 .animation_controllers.json 状态机（标准 Bedrock 格式，"
+                            + "本工程自研求值，非上游同步）。关闭时只按状态直接选片播放", true),
+            Entry.bool("BedrockAnimPosition", "model", false,
+                    "动画位置轨道",
+                    "是否把 BEDROCK 动画的 position 关键帧写回骨骼。轴向与单位仍待真机核对，"
+                            + "部分模型开启后可能整体偏移", true),
+            Entry.bool("BedrockClipExtended", "model", true,
+                    "关键帧扩展语义",
+                    "BEDROCK 动画的关键帧 pre/post 双侧取值、片段混合权重与缩放轨道。"
+                            + "关闭即回到 r43/r44 的旧行为（模型部件大小异常时可用来排查）", true));
 
     /**
      * 一次解析的结果。

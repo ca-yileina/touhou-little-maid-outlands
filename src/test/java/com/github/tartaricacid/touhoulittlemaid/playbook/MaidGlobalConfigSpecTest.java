@@ -28,9 +28,9 @@ class MaidGlobalConfigSpecTest {
     @Test
     void tableCoversAllHistoricalKeys() {
         // 与 TouhouLittleMaid#loadGlobalConfig 的映射分支一一对应
-        // （7 个历史项 + 3 个表情气泡项 + 2 个 build244 补回的大佬版项）。
+        // （7 个历史项 + 3 个表情气泡项 + 2 个 build244 补回的大佬版项 + r45 的 3 个模型引擎开关）。
         // 少一项 = 某个配置在 GUI 里看不到；多一项 = 写进 .cfg 却没人读。
-        assertEquals(12, MaidGlobalConfigSpec.ENTRIES.size());
+        assertEquals(15, MaidGlobalConfigSpec.ENTRIES.size());
         Set<String> keys = new HashSet<>();
         for (var e : MaidGlobalConfigSpec.ENTRIES) {
             assertTrue(keys.add(e.key().toLowerCase()), "键名重复: " + e.key());
@@ -39,14 +39,28 @@ class MaidGlobalConfigSpecTest {
                 "clientpackdownloadurls", "maidchangemodel", "autofetchinfo",
                 "givesmartslab", "givepatchoulibook", "maidgomokuownerlimit",
                 "powerfromvanillamobs", "powermobchance", "powerpermobhealth",
-                "enableemoji", "emojicheckrate", "emojisymbolweight")));
+                "enableemoji", "emojicheckrate", "emojisymbolweight",
+                "bedrockanimcontroller", "bedrockanimposition", "bedrockclipextended")));
+    }
+
+    @Test
+    void modelEngineSwitchesKeepTheirDefaultsAndAreClientSide() {
+        // r45：控制器 / 位置轨道的默认值必须与 r43/r44 一致（仍关），
+        // 关键帧扩展语义默认开（并发改动收编后的应急回退开关）。三项都是客户端渲染项。
+        assertFalse(MaidGlobalConfigSpec.byKey("BedrockAnimController").defaultBool());
+        assertFalse(MaidGlobalConfigSpec.byKey("BedrockAnimPosition").defaultBool());
+        assertTrue(MaidGlobalConfigSpec.byKey("BedrockClipExtended").defaultBool());
+        for (String key : List.of("BedrockAnimController", "BedrockAnimPosition", "BedrockClipExtended")) {
+            assertEquals(MaidGlobalConfigSpec.Kind.BOOL, MaidGlobalConfigSpec.byKey(key).kind(), key);
+            assertTrue(MaidGlobalConfigSpec.byKey(key).clientSide(), key + " 是客户端渲染项");
+        }
     }
 
     @Test
     void everyEntryIsDisplayable() {
         for (var e : MaidGlobalConfigSpec.ENTRIES) {
-            assertTrue(Set.of("skin", "misc", "power").contains(e.category()),
-                    e.key() + " 的类别不在已知三组内: " + e.category());
+            assertTrue(Set.of("skin", "misc", "power", "model").contains(e.category()),
+                    e.key() + " 的类别不在已知四组内: " + e.category());
             assertFalse(e.label().isBlank(), e.key() + " 缺少中文短名");
             assertFalse(e.comment().isBlank(), e.key() + " 缺少注释");
             assertFalse(e.rangeText().isBlank(), e.key() + " 缺少范围描述");

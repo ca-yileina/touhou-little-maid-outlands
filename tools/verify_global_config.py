@@ -115,13 +115,15 @@ def main() -> int:
           "sendMessage" not in side and "displayGuiScreen" in side)
 
     print("B. 表是唯一事实源")
-    # build244：补回大佬版 GivePatchouliBook / MaidGomokuOwnerLimit 两项 → 12 项
-    check("表里有 12 个配置项", len(entries) == 12, f"实际 {len(entries)}")
+    # build244：补回大佬版 GivePatchouliBook / MaidGomokuOwnerLimit 两项 → 12 项；
+    # r45：3 个模型引擎开关（客户端项）→ 15 项
+    check("表里有 15 个配置项", len(entries) == 15, f"实际 {len(entries)}")
     check("键名与历史 .cfg 逐字一致", set(keys) == {
         "ClientPackDownloadUrls", "MaidChangeModel", "AutoFetchInfo",
         "GiveSmartSlab", "GivePatchouliBook", "MaidGomokuOwnerLimit",
         "PowerFromVanillaMobs", "PowerMobChance", "PowerPerMobHealth",
         "EnableEmoji", "EmojiCheckRate", "EmojiSymbolWeight",
+        "BedrockAnimController", "BedrockAnimPosition", "BedrockClipExtended",
     }, str(sorted(keys)))
     check("键名无重复", len(keys) == len(set(keys)))
 
@@ -206,7 +208,7 @@ def main() -> int:
     print("F. 测试")
     if TEST.exists():
         test = read(TEST)
-        check("测试断言表里恰好 12 项", "assertEquals(12" in test)
+        check("测试断言表里恰好 15 项", "assertEquals(15" in test)
         check("测试覆盖越界拒绝（不是 clamp）", "1.5" in test and "不能 clamp" in TEST.read_text(encoding="utf-8"))
         check("测试覆盖中文布尔值", "是" in test and "否" in test)
     else:

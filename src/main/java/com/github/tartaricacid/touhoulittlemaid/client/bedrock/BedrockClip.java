@@ -21,12 +21,29 @@ import java.util.Map;
  * <p>支持 Bedrock 动画常见形态：
  * <ul>
  *   <li>{@code rotation / position} 既可是常量三元组，也可是 {@code {"0.0":[..],"0.5":[..]}} 时间轴；</li>
- *   <li>关键帧时间升序、线性插值（Bedrock 的 catmullrom 以线性近似，误差对姿态影响小，见注释）；</li>
- *   <li>{@code loop} + {@code animation_length}；时间落在范围外的处理（loop 取模 / 否则钳到末帧）。</li>
+ *   <li>关键帧时间升序，linear / catmullrom / hold 三种插值；关键帧可带 pre/post 步进值
+ *       （进入用 pre、离开用 post，缺一侧复用另一侧）；</li>
+ *   <li>{@code loop} + {@code animation_length}；时间落在范围外的处理（loop 取模 / 否则钳到末帧）；</li>
+ *   <li>{@code scale} 轨道；clip 级 {@code blend_weight}（常量或 Molang 表达式，运行帧由
+ *       {@link MolangEval} 求值）。</li>
  * </ul>
- * Molang 表达式、morph、粒子/音效等非几何通道不在本类范围（后续扩展）。
+ * 粒子 / 音效等非几何通道仍不在本类范围。
  */
 public final class BedrockClip {
+
+    /**
+     * r45：关键帧 pre/post 双侧语义开关（应急回退用，默认开）。
+     *
+     * <p>关闭时每个关键帧的 post 按 pre 取值，即 r43「一个关键帧一个值」的旧语义；
+     * 同一个开关也管 {@link BedrockClipPlayer} 里的片段权重与缩放轨道。
+     * 已解析的 clip 是按切换前的语义建的，切换后要丢掉重解析
+     * （{@code BedrockAnimation#syncToggles} 负责）。
+     */
+    private static volatile boolean extended = true;
+
+    public static void setExtended(boolean value) { extended = value; }
+
+    public static boolean isExtended() { return extended; }
 
     /** 一个关键帧时间点；pre 用于进入该关键帧，post 用于离开该关键帧。 */
     private record Key(float t, float[] pre, float[] post) {}
@@ -170,7 +187,8 @@ public final class BedrockClip {
             if (pre == null && post == null) continue;
             if (pre == null) pre = post;
             if (post == null) post = pre;
-            keys.add(new Key(t, pre, post));
+            // 扩展语义关闭时把 post 折叠成 pre：每个关键帧只剩一个值（r43 行为）
+            keys.add(extended ? new Key(t, pre, post) : new Key(t, pre, pre));
         }
         keys.sort((x, y) -> Float.compare(x.t, y.t));
         if (!keys.isEmpty()) {

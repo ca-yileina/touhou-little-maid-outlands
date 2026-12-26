@@ -52,6 +52,7 @@ def main():
     molang = (JAVA / "client/bedrock/MolangEval.java").read_text(encoding="utf-8")
     ctrl = (JAVA / "client/bedrock/BedrockController.java").read_text(encoding="utf-8")
     auto = (JAVA / "client/AutoShot.java").read_text(encoding="utf-8")
+    spec = (JAVA / "playbook/MaidGlobalConfigSpec.java").read_text(encoding="utf-8")
 
     print("[A] 确凿缺陷修复")
     check("pass 3（GLOW|TRANSLUCENT）走 needsBlend 位掩码且纯函数存在",
@@ -77,9 +78,11 @@ def main():
           and 'root.has("animation_controllers")' in cat)
     check("bedrockClip 优先命中运行时缓存再走目录 animation 资源",
           "runtimeBedrockAnimations.get(d.modelId())" in method(cat, "public com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip bedrockClip("))
-    check("ClientProxy 注入控制器 resolver 且默认 opt-in",
+    check("ClientProxy 注入控制器 resolver；控制器默认关（配置 BedrockAnimController=false，环境变量仅强制开）",
           "BedrockAnimation.setControllerResolver" in proxy
-          and 'CONTROLLER_ENABLED = "1".equals(System.getenv("TLM_MODEL_CONTROLLER"))' in anim)
+          and 'CONTROLLER_ENV = "1".equals(System.getenv("TLM_MODEL_CONTROLLER"))' in anim
+          and "CONTROLLER_ENV || TouhouLittleMaid.BEDROCK_ANIM_CONTROLLER" in anim
+          and 'Entry.bool("BedrockAnimController", "model", false,' in spec)
 
     print("[B] BedrockClip 格式覆盖")
     check("lerp_mode 与 curve 并列解析", '"lerp_mode"' in clip and "parseCurve" in clip)
@@ -124,7 +127,7 @@ def main():
           "applyControllers(c, clip, scripts, c.age, maid);" in anim
           and "warnOnce(\"ctrl:" in anim)
     check("未开启控制器时 r42 行为不变（默认 false + 空 clip 直接 return）",
-          'if (!CONTROLLER_ENABLED || clip == null || clip.isEmpty() || maid == null) return;' in method(anim, "private static void applyControllers("))
+          'if (!controllerEnabled() || clip == null || clip.isEmpty() || maid == null) return;' in method(anim, "private static void applyControllers("))
     player = (JAVA / "client/bedrock/BedrockClipPlayer.java").read_text(encoding="utf-8")
     native = (JAVA / "client/bedrock/BedrockNativeModel.java").read_text(encoding="utf-8")
     renderer = (JAVA / "client/bedrock/BedrockNativeRenderer.java").read_text(encoding="utf-8")
@@ -178,7 +181,7 @@ def main():
           "TLM_BEDROCK_ANIM_POS" in anim and "if (sample.pos != null && positionEnabled)" in player)
     check("控制器层的位移也走同一开关并按 layer 权重缩放",
           "BedrockClipPlayer.apply(" in method(anim, "private static void applyControllers(")
-          and "BEDROCK_ANIM_POS_ENABLED, OFFSET_TO_PX" in method(anim, "private static void applyControllers(")
+          and "positionEnabled(), OFFSET_TO_PX" in method(anim, "private static void applyControllers(")
           and "positionToPixels * weight" in player)
 
     print("[F] 真机数值断言接线与 JUnit")

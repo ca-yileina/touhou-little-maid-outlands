@@ -88,22 +88,25 @@ public final class GuiGlobalConfig extends GuiMaidBase {
     @Override
     protected void buildButtons() {
         List<MaidGlobalConfigSpec.Entry> entries = MaidGlobalConfigSpec.ENTRIES;
+        // r45：配置项到 15 条后，小窗口下行距会被压到 12px；按钮高度跟着行走，
+        // 固定 18px 会让相邻两行的按钮重叠 6px、点到下面那行的开关。
+        int buttonH = Math.max(10, Math.min(18, rowH - 1));
         for (int i = 0; i < entries.size(); i++) {
             MaidGlobalConfigSpec.Entry e = entries.get(i);
-            int y = rowTop(i) + 1;
+            int y = rowTop(i) + Math.max(0, (rowH - buttonH + 1) / 2);
             switch (e.kind()) {
                 case BOOL -> {
                     FlatColorButton button = new FlatColorButton(BTN_BOOL_BASE + i,
-                            left + 214, y, 104, 18, boolText(e));
+                            left + 214, y, 104, buttonH, boolText(e));
                     button.enabled = editable(e);
                     buttonList.add(button);
                 }
                 case FLOAT -> {
                     FlatColorButton minus = new FlatColorButton(BTN_MINUS_BASE + i,
-                            left + 214, y, 18, 18, "-");
+                            left + 214, y, 18, buttonH, "-");
                     minus.enabled = editable(e);
                     FlatColorButton plus = new FlatColorButton(BTN_PLUS_BASE + i,
-                            left + 300, y, 18, 18, "+");
+                            left + 300, y, 18, buttonH, "+");
                     plus.enabled = editable(e);
                     buttonList.add(minus);
                     buttonList.add(plus);

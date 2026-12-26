@@ -13,7 +13,10 @@ public final class BedrockClipPlayer {
                              Map<String, Double> vars, Function<String, ? extends AnimBone> bones,
                              boolean positionEnabled, float positionToPixels) {
         if (clips == null || bones == null || !Float.isFinite(seconds) || !Float.isFinite(layerWeight)) return;
-        float weight = Math.max(0, Math.min(1, layerWeight)) * clips.weight(name, vars);
+        // r45：扩展语义关闭时片段权重恒为 1、缩放轨道不写回（r43 旧行为）；
+        // 旋转 / 位置仍按层权重混合，控制器层权重照常生效
+        float clipWeight = BedrockClip.isExtended() ? clips.weight(name, vars) : 1f;
+        float weight = Math.max(0, Math.min(1, layerWeight)) * clipWeight;
         if (weight <= 0) return;
         for (var entry : clips.sample(name, seconds).entrySet()) {
             AnimBone bone = bones.apply(entry.getKey());
@@ -29,7 +32,7 @@ public final class BedrockClipPlayer {
                 bone.posY(finiteOr(bone.posY() + sample.pos[1] * positionToPixels * weight, bone.posY()));
                 bone.posZ(finiteOr(bone.posZ() + sample.pos[2] * positionToPixels * weight, bone.posZ()));
             }
-            if (sample.scale != null) {
+            if (sample.scale != null && BedrockClip.isExtended()) {
                 // 缩放从单位值 1 混合，多层相乘；零权重不会将模型压扁。
                 bone.scaleX(scale(bone.scaleX(), sample.scale[0], weight));
                 bone.scaleY(scale(bone.scaleY(), sample.scale[1], weight));
