@@ -3,8 +3,8 @@
 ### r45 · 更好用：界面提示 / 文案上手 / 命令配置 / 模型引擎开关（2026-12-26）
 
 - **主 jar**：`dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`（class major 69）。回退首选 r44（`0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37`）。
-- **用户方向**：「仓库里还有一些未提交改动，让项目更加好用」；确认并发模型引擎改动验证后收编、默认开启并留应急开关；本地按主题分提交、不 push；真机只跑 FLAT。
-- **Git 基线**：`5158e15` 提交 r40–r44 已验证工作（与 r44 快照逐字节一致），`49e0ca2` 收编并发会话模型引擎扩展，随后按主题提交 `532a0ee`（A 界面提示）、`48dc70d`（B 文案上手）、`c547c8c`（C 命令与配置）、`e955233`（D 引擎开关 + AutoShot）、`25a964c`（真机截图暴露的版式与取证脚本修正）。`main` 本地快进合并，**未 push**。
+- **用户方向**：「仓库里还有一些未提交改动，让项目更加好用」；确认并发模型引擎改动验证后收编、默认开启并留应急开关；本地按主题分提交；真机只跑 FLAT。
+- **Git 基线**：`5158e15` 提交 r40–r44 已验证工作（与 r44 快照逐字节一致），`49e0ca2` 收编并发会话模型引擎扩展，随后按主题提交 `532a0ee`（A 界面提示）、`48dc70d`（B 文案上手）、`c547c8c`（C 命令与配置）、`e955233`（D 引擎开关 + AutoShot）、`25a964c`（真机截图暴露的版式与取证脚本修正）。`main` 本地快进合并后同步到 GitHub `main`。
 - **A 界面提示**：`client/hud/GoheiPowerHud`（主手御币时左上角 P 点图标 + ×数值，条件/位置对齐上游 ShowPowerOverlay）；`MaidTipsHud`（第一人称、准星命中活着的女仆、手持可交互物品时准星右侧提示，对齐 MaidTipsOverlay）；`MaidTipsSpec` 纯映射只收录本工程真实实现的交互，喷溅/滞留药水与非空魂符不提示；中英语言键补齐并核对。
 - **B 文案与上手**：`GuiMaidMain.taskTooltip` 改为名称 / 一句话说明 / 「需要：…」/ ID，删三条开发备注；7 条 `task.*.need`、5 条过时任务描述、3 条操作提示文案改正；`gen_261_playbook.py` 备注同步并重新生成 `MaidTaskIds`；`PlayerLoggedInNotice` 追加 3 行上手提示（32 格内有自己的女仆时不显示）；安装包新增 `上手指南.txt`；过时注释与调试日志清理。
 - **C 命令与配置**：`/tlm give`、`/tlm power set|add`、`/tlm altar test` 加 OP 权限等级 2；`TlmCompletionTable` + `CommandMaidSkin.getTabCompletions` 覆盖 `/tlm` 全子树；攻击 / 远程任务切到攻击目标图形面板（实体 id 添加、友好/中立/敌对切换、删除、翻页），`MaidAttackConfigPacket`（号 12）服务端校验已驯服/主人/距离≤8/实体已注册/上限 64，`EntityMaid.ATTACK_GROUPS` 同步字符串槽 + `AttackGroupsCodec` 纯编解码。

@@ -29,7 +29,7 @@
   5. **真机取证**：`AutoShot.checkModelEngine` 增 4 段确定性断言 + 真实数据扫描；`TLM_UI_SHOT=1`
      拍 6 张界面图。AI 行为契约不变（16 Goal / 5 非移动 / 纯 canUse / moveTo 5 处 / 自检 86 题）。
   6. **Git**：本地按主题 6 个提交（5158e15 基线、49e0ca2 收编、532a0ee/48dc70d/c547c8c/e955233/25a964c），
-     main 快进合并，**未 push**。并发会话未集成的 4 个「r45 女仆 AI」半成品已原样隔离，不混入本交付。
+     main 已快进合并并推送到 GitHub（HEAD 以 git log 为准）。并发会话未集成的 4 个「r45 女仆 AI」半成品已原样隔离，不混入本交付。
 - **r44（上一版 / 战斗手感版）· 战斗手感（群战 + 蜘蛛）+ 删除 P 点占位 HUD**：
   主 jar **`0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37`**（class major 69），JUnit **216/216**（37 类，新增 CombatFeelTest 7），`verify_all` **187/7/2**（196 脚本，7 为缺 PIL/numpy），`verify_r44_combat_horde` **32/0**、`verify_r43_model_engine` 34/0、`verify_r40_combat` 30/0；真机硬件 GL 全新世界 AI 回归 **FLAT 86/86、DEFAULT 86/86**，两轮均 `[TLM/model-check] PASS`（自检 78→86）。
   1. 删除 `client/PowerOverlay.java` 与 `ClientProxy` 注册（占位 5 格青色条只要 P>0 就常驻、无开关，与上游不同；上游仅手持御币画左上角小图标）。P 点数据/拾取/神龛消耗/登录同步保留。
@@ -151,9 +151,9 @@
 
 ## 1. 当前交付物与仓库
 
-> 当前交付为 **r45（2026-12-26）**，回退首选 r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。Git 工作树已本地提交并快进合并到 `main`，未 push。
+> 当前交付为 **r45（2026-12-26）**，回退首选 r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。Git 工作树已本地提交、快进合并到 `main` 并推送到 GitHub。
 
-- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，main 已本地快进合并（未 push，HEAD 以 git log 为准），未 push）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
+- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，main 已快进合并并推送，HEAD 以 git log 为准）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
 - **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`（class major 69）。
 - **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
 - **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-26-r45-src.zip`（顶层 `工程/` + `r45说明.txt`；清单条目见 `SHA256SUMS.txt`）。
