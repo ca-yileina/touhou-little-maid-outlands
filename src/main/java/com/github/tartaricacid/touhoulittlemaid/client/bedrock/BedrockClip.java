@@ -43,8 +43,10 @@ public final class BedrockClip {
     private static final class BoneTrack {
         Track rot;   // 度
         Track pos;   // 格（Bedrock 位移单位）
+        Track scale; // r43：骨骼缩放轨道（独立于 pos）
         float[] staticRot;   // 无时间轴时的常量旋转
         float[] staticPos;
+        float[] staticScale;
     }
 
     /** 一个具名动画。 */
@@ -52,9 +54,12 @@ public final class BedrockClip {
         public final String name;
         final boolean loop;
         final float length;          // 秒；<=0 视为 1
+        final float blendWeight;     // r43：可选 blend_weight（0..1，未知表达式保守取 1）
         final Map<String, BoneTrack> bones;
-        Clip(String name, boolean loop, float length, Map<String, BoneTrack> bones) {
-            this.name = name; this.loop = loop; this.length = length > 0 ? length : 1f; this.bones = bones;
+        Clip(String name, boolean loop, float length, float blendWeight, Map<String, BoneTrack> bones) {
+            this.name = name; this.loop = loop; this.length = length > 0 ? length : 1f;
+            this.blendWeight = Math.max(0f, Math.min(1f, blendWeight));
+            this.bones = bones;
         }
     }
 
@@ -78,9 +83,25 @@ public final class BedrockClip {
                 JsonElement av = e.getValue();
                 if (av == null || !av.isJsonObject()) continue;
                 JsonObject a = av.getAsJsonObject();
-                boolean loop = a.has("loop") && (a.get("loop").isJsonPrimitive()
-                        ? a.get("loop").getAsBoolean() : "loop".equals(str(a.get("loop"))));
+                // r43：loop 可为布尔 / "loop" / Molang 字符串；未知表达式保守取不循环，
+                // 避免无法求值的第三方包把姿态无限取模到错误帧。
+                JsonElement loopEl = a.get("loop");
+                boolean loop = loopEl != null && loopEl.isJsonPrimitive()
+                        ? (loopEl.getAsJsonPrimitive().isBoolean()
+                            ? loopEl.getAsBoolean()
+                            : "loop".equals(str(loopEl)) || MolangEval.truth(str(loopEl), Map.of()))
+                        : "loop".equals(str(loopEl));
                 float len = a.has("animation_length") ? num(a.get("animation_length"), 1f) : 1f;
+                float weight = 1f;
+                if (a.has("blend_weight")) {
+                    JsonElement w = a.get("blend_weight");
+                    if (w != null && w.isJsonPrimitive() && w.getAsJsonPrimitive().isNumber()) {
+                        weight = num(w, 1f);
+                    } else if (w != null && w.isJsonPrimitive() && !w.getAsJsonPrimitive().isBoolean()) {
+                        // 字符串 blend_weight（Molang 表达式或数字串）走求值器；未知即 0。
+                        weight = (float) MolangEval.eval(str(w), Map.of());
+                    }
+                }
                 Map<String, BoneTrack> bones = new HashMap<>();
                 JsonElement bEl = a.get("bones");
                 if (bEl != null && bEl.isJsonObject()) {
@@ -90,12 +111,14 @@ public final class BedrockClip {
                         BoneTrack bt = new BoneTrack();
                         JsonObject bo = bv.getAsJsonObject();
                         Curve boneCurve = bo.has("curve") ? parseCurve(str(bo.get("curve")), Curve.LINEAR) : Curve.LINEAR;
-                        readTrack(bo, "rotation", bt, true, boneCurve);
-                        readTrack(bo, "position", bt, false, boneCurve);
+                        if (bo.has("lerp_mode")) boneCurve = parseCurve(str(bo.get("lerp_mode")), boneCurve);
+                        readTrack(bo, "rotation", bt, 0, boneCurve);
+                        readTrack(bo, "position", bt, 1, boneCurve);
+                        readTrack(bo, "scale", bt, 2, boneCurve);
                         bones.put(be.getKey(), bt);
                     }
                 }
-                out.put(e.getKey(), new Clip(e.getKey(), loop, len, bones));
+                out.put(e.getKey(), new Clip(e.getKey(), loop, len, weight, bones));
             }
         } catch (RuntimeException ex) {
             TouhouLittleMaid.LOGGER.warn("[TLM/anim] Bedrock 动画解析失败: {}", ex.toString());
@@ -104,35 +127,48 @@ public final class BedrockClip {
         return new BedrockClip(out);
     }
 
-    private static void readTrack(JsonObject bone, String field, BoneTrack bt, boolean isRot, Curve defCurve) {
+    /** channel: 0=rotation, 1=position, 2=scale。 */
+    private static void readTrack(JsonObject bone, String field, BoneTrack bt, int channel, Curve defCurve) {
         JsonElement el = bone.get(field);
         if (el == null) return;
         if (el.isJsonArray()) {                 // 常量三元组
             float[] v = vec(el);
-            if (isRot) bt.staticRot = v; else bt.staticPos = v;
+            if (channel == 0) bt.staticRot = v;
+            else if (channel == 1) bt.staticPos = v;
+            else bt.staticScale = v;
             return;
         }
-        if (!el.isJsonObject()) return;         // 标量(scale 之类)此处不处理
+        if (!el.isJsonObject()) return;
         JsonObject obj = el.getAsJsonObject();
         Curve curve = obj.has("curve") ? parseCurve(str(obj.get("curve")), defCurve) : defCurve;
+        if (obj.has("lerp_mode")) curve = parseCurve(str(obj.get("lerp_mode")), curve);
         List<Key> keys = new ArrayList<>();
         for (Map.Entry<String, JsonElement> ke : obj.entrySet()) {
-            if ("curve".equals(ke.getKey())) continue;
+            String k = ke.getKey();
+            if ("curve".equals(k) || "lerp_mode".equals(k)) continue;
             JsonElement kv = ke.getValue();
-            float t;
-            float[] v;
-            if (kv != null && kv.isJsonObject() && kv.getAsJsonObject().has("vector")) {
-                t = floatOr(ke.getKey(), -1f);
-                v = vec(kv.getAsJsonObject().get("vector"));
+            float t = floatOr(k, -1f);
+            if (t < 0f) continue;
+            float[] v = null;
+            // r43：Bedrock 关键帧可带 pre/post 步进值（{"0.0":{"post":[..]}}）。
+            if (kv != null && kv.isJsonObject()) {
+                JsonObject ko = kv.getAsJsonObject();
+                if (ko.has("vector")) v = vec(ko.get("vector"));
+                else if (ko.has("post")) v = vec(ko.get("post"));
+                else if (ko.has("pre")) v = vec(ko.get("pre"));
             } else {
-                t = floatOr(ke.getKey(), -1f);
                 v = vec(kv);
             }
-            if (t < 0f || v == null) continue;
+            if (v == null) continue;
             keys.add(new Key(t, v));
         }
         keys.sort((x, y) -> Float.compare(x.t, y.t));
-        if (!keys.isEmpty()) { if (isRot) bt.rot = new Track(keys, curve); else bt.pos = new Track(keys, curve); }
+        if (!keys.isEmpty()) {
+            Track tr = new Track(keys, curve);
+            if (channel == 0) bt.rot = tr;
+            else if (channel == 1) bt.pos = tr;
+            else bt.scale = tr;
+        }
     }
 
     private static Curve parseCurve(String s, Curve def) {
@@ -163,6 +199,19 @@ public final class BedrockClip {
             float[] rot = sampleTrack(bt.rot, bt.staticRot, t);
             float[] pos = sampleTrack(bt.pos, bt.staticPos, t);
             if (rot != null || pos != null) out.put(e.getKey(), new Sample(rot, pos));
+        }
+        return out;
+    }
+
+    /** r43：某动画某时刻的骨骼缩放轨道（供控制器/骨骼矩阵按需使用）。 */
+    public Map<String, float[]> sampleScale(String clipName, float timeSeconds) {
+        Map<String, float[]> out = new HashMap<>();
+        Clip c = clips.get(clipName);
+        if (c == null) return out;
+        float t = c.loop ? mod(timeSeconds, c.length) : Math.min(Math.max(timeSeconds, 0f), c.length);
+        for (Map.Entry<String, BoneTrack> e : c.bones.entrySet()) {
+            float[] s = sampleTrack(e.getValue().scale, e.getValue().staticScale, t);
+            if (s != null) out.put(e.getKey(), s);
         }
         return out;
     }

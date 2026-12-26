@@ -1,4 +1,4 @@
-> 当前交付为 **r39（2026-12-22）**，主 jar `3e61627569c4…`（class major 69；JUnit 160/160；verify_all 182/7/2，7 项为缺 PIL/numpy 的环境项；真机 AI 自检 55/55）。build 265 及 r10–r38 为历史基线，权威版本号、哈希与测试数以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
+> 当前交付为 **r44（2026-12-26）**，主 jar `0308dd14…`（class major 69；JUnit 216/216；verify_all 187/7/2，7 项为缺 PIL/numpy 的环境项；真机 AI 自检 FLAT/DEFAULT 各 86/86 且 [TLM/model-check] PASS）。build 265 及 r10–r43 为历史基线，权威版本号、哈希与测试数以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
 
 # AGENTS.md — 工程入口
 
@@ -17,4 +17,8 @@ Touhou Little Maid 26.1.2 → Minecraft 1.12.2 / Outlands 回移植工程。
 - 改代码前先跑 `python3 tools/verify_all.py` 记录基线；**静态断言不等于真机通过**。离线构建用 `tools/offline-gradle-init.gradle`（`TLM_PINNED_LIBS` + `TLM_UNIMINED_MAVEN`，依赖 `metadataSources { artifact() }`）。
 - CI（GitHub Actions）默认跳过国内镜像，使用官方仓库；本地默认使用国内镜像，设置 `TLM_NO_CN_MIRROR=1` 可关闭。
 - 玩家可见文本一律走 `TextComponentTranslation` + `zh_cn.lang` / `en_us.lang` 双语键；改完跑 `python3 tools/verify_lang_coverage.py`。
-- 当前 r39 战斗口径：`MaidCombatLogic.ensureTaskWeapon` 四层门控保留 r38 的「空手不攻击」，同时恢复 r37 的主手有物品即走近战退路；不要退回 r38 过严实现，详见 `tools/verify_r39_fixes.py`。
+- 当前 r40 战斗口径：用户明确战斗逻辑**不盲抄上游**（上游 `0.2/0.5` 远程走位本身有缺陷，以玩家实战体验与真机自检为准）。核心为纯决策 `ai/CombatPolicy`（WORK 主动、非 WORK 反应式自卫/护主与起身、目标迟滞与跟队归位）+ `ai/CombatPositioning`（距离保持带/安全侧移）+ `ai/WeaponCadence`。r39 的 `ensureTaskWeapon` 四层（含主手非空近战退路）与「真空手不攻击」、`canEngage` 只读语义、r35 苦力怕骨架（无躲女仆、无踹飞）继续保留；门禁 `tools/verify_r40_combat.py`（30/0）与 `verify_r39_fixes.py`。通用真机自检脚本 `tools/run_ai_selftest.sh`。
+- 当前 r41 日常大脑口径：非战斗日常决策集中纯规则 `ai/DailyBrainPolicy`（工作探针 60 tick 承诺窗让位且锁目标不清路径、拾取/偷吃预约黑名单闭环、恐慌引擎统一状态 + 20 tick 退出保持窗且 `clearStaleHurt` 不在保持窗内 clear、低 `workRange`/家围栏 `directEscape` 每 tick 重发 `MOVE_TO` 跨栏并逃到 11m 缓冲带、不可达回家 80 tick 退避、漫游零位移 15 tick 短重试、IDLE 椅主人走远释放跟随）。保守不滥用传送：工作/回家/拾取/偷吃不可达只拉黑或退避，不瞬移。保持 16 个 Goal、5 个 `requiresMovement=false`、`canUse` 纯读、`MaidGoals` 内 `moveTo` 5 处不变；门禁 `tools/verify_r41_brain.py`（38/0）。
+- 当前 r42 玩法与任务补齐口径：新增纯逻辑 `ai/ReachabilityPolicy`（跨 Goal 短时可达性缓存，4 格位置格失效）与 `ai/MaidFoodPolicy`（数据化诱惑食物与可食用 Ore 标签）；`HomeMealGoal` 支持可食用方块兜底，`SnowballGoal` 消耗真实雪球并可主人手持雪球陪玩；`MaidBrainAi.tickPassenger` 骑乘威胁注视与受惊表情，`FeedOwnerTaskExecutor` 锁目标；保守不滥用传送不变，16 Goal / 5 非移动 Goal / `canUse` 纯读 / `MaidGoals` `moveTo` 5 处 / `MaidMovement` 7 处不变；门禁 `tools/verify_r42_gameplay.py`（24/0）。
+- 当前 r43 模型引擎口径：修 pass3 混合、CLIP_RESOLVER 死链（按 `maid.getModelId()` 命中）、NATIVE_FAILED 漏记、换包缓存；`BedrockClip` 支持 lerp_mode/pre/post/scale/loop/blend_weight；新增零依赖 `MolangEval` 与净新增（默认关 `TLM_MODEL_CONTROLLER=1`）的 `BedrockController` 状态机；position 通道默认仍关（A/B 取证制）；真机以 `[TLM/model-check]` 数值断言 + AI 回归验证，不宣称像素级一致性；GECKO P0 无复现不盲改；门禁 `tools/verify_r43_model_engine.py`（34/0）。
+- 当前 r44 战斗手感口径：删除占位 P 点分段条 HUD（`PowerOverlay` 类与注册，P 点数据/同步/神龛保留）；新增纯逻辑 `ai/CombatFeel`（宽体有效触及/击退分级/贴身反咬切换/爬墙判定/近战贴身让位/冷却微推进）；近战去每 tick clearPath + 错峰重寻路 + 微步；`refreshAttackTarget` 冷却先判 + 反咬 + 非工作反应重扫；`scanVisible` 预筛限数 + 爬墙过滤；`FollowGoal` 贴身让位；视线/装备/苦力怕/拾取性能缓存 + 寻路计数器。16 Goal/5 非移动/canUse 纯读/moveTo 5 处/苦力怕与 r39/r40 红线不变；门禁 `tools/verify_r44_combat_horde.py`（32/0）。

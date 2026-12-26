@@ -81,7 +81,7 @@ def main():
     check("自己安全但主人在圈内：战斗女仆锁定该苦力怕",
           "MaidCreeperDefense.ownerThreat(maid)" in seg
           and "MaidCombatLogic.isCombatTask(maid)" in seg
-          and "maid.setAttackTarget(threat);" in seg)
+          and "maid.pinCreeperTarget(threat);" in seg)
     check("圈内分支只判 canFinish/撤离，不调用任何推离",
           "MaidCreeperDefense.canFinish(maid, danger)" in seg
           and "MaidCreeperDefense.evade(maid, danger)" in seg)

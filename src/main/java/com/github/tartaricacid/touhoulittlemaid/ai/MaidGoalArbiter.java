@@ -23,6 +23,13 @@ public final class MaidGoalArbiter<G> {
         void start(G goal);
         void tick(G goal);
         void stop(G goal);
+
+        /**
+         * r41：候选优先级高于当前 running 目标时，是否允许本 tick 抢占。
+         * 默认 true（保持原有扁平优先级语义）；适配层可对「试探性重试候选」
+         * 返回 false，让正在执行的低优先级目标先完成承诺片段，避免周期性打断清路径。
+         */
+        default boolean canPreempt(G candidate, G runningGoal) { return true; }
     }
 
     private G running;
@@ -51,6 +58,9 @@ public final class MaidGoalArbiter<G> {
     public void tick(Lifecycle<G> lifecycle, BooleanSupplier canMove) {
         startConditions.clear();
         G selected = acquire(lifecycle, canMove.getAsBoolean());
+        // r41：跟踪当前 running 是否已通过本轮 canContinue/移动门控，防止有界循环耗尽后
+        // 对「刚 start、尚未验证 canContinue」的最后一个候选无条件 tick 一次。
+        boolean runningChecked = false;
         if (selected != running) {
             stopRunning(lifecycle);
             running = selected;
@@ -62,10 +72,14 @@ public final class MaidGoalArbiter<G> {
         // 一个目标在同 tick 至多尝试启动一次。最坏情况下每个候选各失败一次，
         // 因此这段循环有明确上界，不会被不稳定的 canContinue 实现卡死。
         int attempts = 0;
-        while (running != null && attempts++ <= goals.size()
-                && ((lifecycle.requiresMovement(running) && !canMove.getAsBoolean())
-                || !lifecycle.canContinue(running))) {
+        while (running != null && attempts++ <= goals.size()) {
+            if (!(lifecycle.requiresMovement(running) && !canMove.getAsBoolean())
+                    && lifecycle.canContinue(running)) {
+                runningChecked = true;
+                break;
+            }
             G rejected = running;
+            runningChecked = false;
             stopRunning(lifecycle);
             startConditions.put(rejected, false);
             selected = acquire(lifecycle, canMove.getAsBoolean());
@@ -76,7 +90,7 @@ public final class MaidGoalArbiter<G> {
             running = selected;
             lifecycle.start(running);
         }
-        if (running != null) {
+        if (running != null && runningChecked) {
             lifecycle.tick(running);
         }
     }
@@ -85,6 +99,7 @@ public final class MaidGoalArbiter<G> {
         for (G goal : goals) {
             if (goal == running) return running;
             if (lifecycle.requiresMovement(goal) && !canMove) continue;
+            if (running != null && !lifecycle.canPreempt(goal, running)) continue;
             Boolean eligible = startConditions.get(goal);
             if (eligible == null) {
                 eligible = lifecycle.canUse(goal);

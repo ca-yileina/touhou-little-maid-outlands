@@ -60,6 +60,9 @@ class WorkRetryTest {
         var brain = new MaidBrainEngine();
         brain.tick(context(100, 2000, true, false));
         assertEquals(MaidActivity.PANIC, brain.tick(context(101, 2001, true, true)).activity());
-        assertEquals(MaidActivity.RIDE_WORK, brain.tick(context(102, 2002, true, false)).activity());
+        // r41：恐慌退出有 20 tick 保持窗，保持窗内仍处 PANIC，窗满后回到骑乘工作
+        assertEquals(MaidActivity.PANIC, brain.tick(context(102, 2002, true, false)).activity());
+        assertEquals(MaidActivity.PANIC, brain.tick(context(120, 2020, true, false)).activity());
+        assertEquals(MaidActivity.RIDE_WORK, brain.tick(context(121, 2021, true, false)).activity());
     }
 }

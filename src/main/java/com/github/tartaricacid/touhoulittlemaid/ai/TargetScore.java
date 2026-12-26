@@ -43,11 +43,36 @@ public final class TargetScore {
         return victimOwnerId != null && maidOwnerId != null && maidOwnerId.equals(victimOwnerId);
     }
 
-    /** 最终分值，越小越优先。 */
+    /** 最终分值，越小越优先（r16 旧公式，保留兼容既有测试/调用方）。 */
     public static double score(double distanceSq, boolean hostile, boolean threatensAlly) {
         double score = distanceSq;
         if (hostile) score -= HOSTILE_BONUS;
         if (threatensAlly) score -= DEFEND_BONUS;
         return score;
+    }
+
+    // ------------------------------------------------------------------
+    // r40 线性距离效用分：越大越值得打。修复平方距离扣常数在远距离形同虚设的问题。
+    // ------------------------------------------------------------------
+
+    public static final double UTILITY_SWITCH_MARGIN = 6.0D;
+    public static final double ALLY_THREAT_UTILITY_BONUS = 36.0D;
+    public static final double SELF_THREAT_UTILITY_BONUS = 16.0D;
+    public static final double CREEPER_UTILITY_BONUS = 18.0D;
+
+    /**
+     * 候选效用（越大越优先）：
+     * 基础 {@code -2 * 线性距离}，敌对 +8，正在威胁主人/同主女仆 +36，正在攻击女仆本人 +16，
+     * 12 格内未点燃苦力怕先手威胁 +18。当前目标粘滞不在这里加，由比较方用
+     * {@code CombatPolicy.shouldSwitchOrdinaryTarget} 的切换裕度统一保证。
+     */
+    public static double combatUtility(double distance, boolean hostile, boolean threatensAlly,
+                                       boolean targetsMaid, boolean proactiveCreeper) {
+        double u = -2.0D * Math.max(0.0D, distance);
+        if (hostile) u += HOSTILE_BONUS * 2.0D;
+        if (threatensAlly) u += ALLY_THREAT_UTILITY_BONUS;
+        if (targetsMaid) u += SELF_THREAT_UTILITY_BONUS;
+        if (proactiveCreeper) u += CREEPER_UTILITY_BONUS;
+        return u;
     }
 }

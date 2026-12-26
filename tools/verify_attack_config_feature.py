@@ -48,8 +48,7 @@ check("A4d 用法文本含 attack", "attack" in read("command/CommandMaidSkin.ja
 
 print("== A5 恐慌提前收尾 ==")
 goals = read("entity/ai/MaidGoals.java")
-check("A5a 威胁消失时压缩 panicTicks", "triggerPanicStopTo(20)" in goals
-      and "threatGone" in goals)
+check("A5a 威胁消失后按统一引擎恐慌保持窗退出", "enginePanicking(maid)" in goals and "lastDecision().panicking()" in goals)
 check("A5b EntityMaid 提供只降不升方法",
       "void triggerPanicStopTo(" in maid and "this.panicTicks > maxTicks" in maid)
 

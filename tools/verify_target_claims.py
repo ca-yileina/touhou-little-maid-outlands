@@ -12,7 +12,7 @@ for file in ("JoySeating", "MaidSleeping"):
 assert source("task/MaidItemPickup").count("MaidTargets.available(maid,") >= 5
 assert "MaidTargets.take(maid, target)" in source("ai/MaidGoals")
 assert "if (goal.requiresMovement()) MaidTargets.release(maid);" in source("ai/MaidGoalScheduler")
-assert "if (!busy) MaidTargets.release(maid);" in source("ai/MaidGoals")
+assert "if (!busy && !holdingTarget) MaidTargets.release(maid);" in source("ai/MaidGoals")
 for name in ("onRemovedFromWorld()", "onDeath(DamageSource cause)", "resetTaskExecutors()"):
     assert "MaidTargets.release(this);" in source("EntityMaid").split("public void " + name, 1)[1].split("}", 1)[0]
 print("PASS 工作、床位、娱乐、拾取与生命周期清理")

@@ -1,7 +1,10 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
+import com.github.tartaricacid.touhoulittlemaid.ai.CombatFeel;
 import com.github.tartaricacid.touhoulittlemaid.ai.CombatMemory;
+import com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy;
 import com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine;
+import com.github.tartaricacid.touhoulittlemaid.ai.TargetScore;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidReachability;
 import com.github.tartaricacid.touhoulittlemaid.playbook.CombatRange26;
@@ -12,6 +15,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.INpc;
 import net.minecraft.entity.item.EntityArmorStand;
 import net.minecraft.entity.monster.EntityCreeper;
+import net.minecraft.entity.monster.EntitySpider;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
@@ -28,7 +32,10 @@ import net.minecraft.util.math.AxisAlignedBB;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * <b>战斗目标的选取与近战结算</b> —— 1.12.2 侧对齐 26.1
@@ -89,6 +96,42 @@ public final class MaidCombatLogic {
 
     /** 目标扫描的垂直半径，与旧版 AABB 的 {@code grow(range, 6, range)} 一致。 */
     public static final int SCAN_Y_RANGE = 6;
+    /** r44：单次索敌最多对预排后最近的 32 个候选打 LOS 射线（防 64m 怪海逐个打射线）。 */
+    private static final int SCAN_LOS_CAP = 32;
+
+    private static final class TickMemo {
+        int tick = -1;
+        boolean weaponComputed;
+        boolean weaponOk;
+        long biterScanTick = Long.MIN_VALUE;
+        long nextMeleePathTick;
+        boolean meleeHolding;
+        int meleeTargetId = Integer.MIN_VALUE;
+        final Map<Integer, Boolean> losCache = new HashMap<>();
+    }
+
+    private static final Map<EntityMaid, TickMemo> TICK_MEMOS = new WeakHashMap<>();
+
+    private static TickMemo memo(EntityMaid maid) {
+        TickMemo m = TICK_MEMOS.computeIfAbsent(maid, k -> new TickMemo());
+        if (m.tick != maid.ticksExisted) {
+            m.tick = maid.ticksExisted;
+            m.weaponComputed = false;
+            m.losCache.clear();
+        }
+        return m;
+    }
+
+    /** r44：同一只女仆同一 tick 对同一目标只做一次视线射线（原近战一圈要打 3~5 次）。 */
+    public static boolean canSeeCached(EntityMaid maid, EntityLivingBase target) {
+        if (maid == null || target == null) return false;
+        TickMemo m = memo(maid);
+        Boolean cached = m.losCache.get(target.getEntityId());
+        if (cached != null) return cached;
+        boolean r = maid.canEntityBeSeen(target);
+        m.losCache.put(target.getEntityId(), r);
+        return r;
+    }
 
     private MaidCombatLogic() {}
 
@@ -137,8 +180,11 @@ public final class MaidCombatLogic {
     public static boolean withinAttackLeash(EntityMaid maid, EntityLivingBase target) {
         if (target == null) return false;
         double radius = attackLeashRadius(maid);
-        // 远程任务按上游 IRangedAttackTask.farAway：只看女仆到目标是否在武器射程内，
-        // 不受家模式/岗位范围限制（否则远程女仆站在家里看不到/打不到远处目标）。
+        // r40：家模式下远程目标也须在岗位范围内，避免远程女仆射击家园外极远目标并漂离岗位。
+        if (maid.isHomeModeEnable() && !MaidPerception.withinHome(maid, target.getPosition())) {
+            return false;
+        }
+        // 远程任务按上游 IRangedAttackTask.farAway：非家模式只看女仆到目标是否在武器射程内。
         if (CombatRange26.isRangedTask(maid.getTaskId())) {
             return maid.getDistance(target) <= radius;
         }
@@ -156,27 +202,196 @@ public final class MaidCombatLogic {
     public static void refreshAttackTarget(EntityMaid maid) {
         if (!isCombatTask(maid)) return;
         EntityLivingBase target = maid.getAttackTarget();
-        boolean active = !maid.isSitting() && !maid.isInBed() && MaidGoals.CombatGoal.working(maid);
-        // r38：空手 / 主手没有本任务适用武器时不执行攻击任务 —— 对齐上游 TaskAttack
-        // 的 StartAttacking / StopAttackingIfTargetInvalid 以 hasAssaultWeapon 为前置。
-        // 先从背包尝试补一把武器；补不到就清掉目标，后续 CombatGoal 也就不会启动。
+        // r40：active 统一由 CombatPolicy 给许可（WORK 主动；非 WORK 仅自卫/护主/近苦力怕，
+        // 且只有反应式威胁才把坐着的/睡床的女仆叫醒）。非工作时段不再一刀切清目标。
+        boolean active = prepareCombatActivity(maid, target);
         if (active && !ensureTaskWeapon(maid)) {
             if (target != null) maid.setAttackTarget(null);
             return;
         }
+        target = maid.getAttackTarget();
+        if (target instanceof EntityCreeper c && !MaidCreeperDefense.armed(c)) maid.clearCreeperTargetPin();
+        boolean pinned = maid.isCreeperTargetPinned();
         if (target != null && (!active || !isValidTarget(maid, target) || !withinAttackLeash(maid, target)
-                || maid.isAbandonedTarget(target) || !passengerCanEngage(maid, target))) {
+                || (!pinned && maid.isAbandonedTarget(target)) || !passengerCanEngage(maid, target)
+                || (!pinned && !CombatPolicy.mayEngage(maid.brain().activity(), reactiveReasonFor(maid, target))))) {
             maid.setAttackTarget(null);
             target = null;
         }
         if (!active) return;
-        // 反击、护主是事件，不应等下一轮范围扫描。仅丢失普通目标时沿用扫描节流。
+        // 苦力怕条令本 tick 已锁定补刀/护主苦力怕时，不被同 tick 的 priorityTarget 改写（修 1-tick 抖动）。
+        if (maid.isCreeperTargetPinned() && target != null) return;
+
         EntityLivingBase urgent = priorityTarget(maid, true);
         if (urgent != null) {
-            if (urgent != target) maid.setAttackTarget(urgent);
-        } else if (maid.getAttackTarget() == null) {
-            maid.tryRefreshAttackTarget();
+            if (urgent != target) {
+                boolean curOk = target != null && canSeeCached(maid, target);
+                double gain = target != null ? maid.getDistance(target) - maid.getDistance(urgent) : 0.0D;
+                long held = (long) (maid.ticksExisted - maid.getAttackTargetSinceTick());
+                if (CombatPolicy.shouldSwitchUrgentTarget(curOk,
+                        isOwnerThreatTarget(maid, target), isOwnerThreatTarget(maid, urgent), held, gain)) {
+                    maid.setAttackTarget(urgent);
+                    target = urgent;
+                }
+            }
         }
+        if (target == null) {
+            maid.tryRefreshAttackTarget();
+            return;
+        }
+        target = maid.getAttackTarget();
+        if (target == null || pinned) return;
+
+        long now = maid.ticksExisted;
+        // r44：每 2 tick 做一次贴身反咬检查（5m 内只找正打我们/主人的怪）——不再让 4m 外的蜘蛛
+        // 挡住 1.2m 处咬人的蜘蛛。优先保主人的仇恨目标不被普通自卫拉走。
+        if (now >= memo(maid).biterScanTick && (!isOwnerThreatTarget(maid, target))) {
+            memo(maid).biterScanTick = now + 2L;
+            EntityLivingBase biter = closerBiterCandidate(maid, target);
+            if (biter != null) {
+                long held = now - maid.getAttackTargetSinceTick();
+                double gain = maid.getDistance(target) - maid.getDistance(biter);
+                if (CombatFeel.shouldSwitchToCloserBiter(maid.getDistance(target),
+                        maid.getDistance(biter), true, held) || gain >= 1.8D) {
+                    maid.setAttackTarget(biter);
+                    target = biter;
+                }
+            }
+        }
+
+        // r44：先判整数冷却再判视线（旧版把 canEntityBeSeen 放前面，11/12 的 tick 白打一次射线）。
+        if (now - maid.getLastOrdinaryTargetScanTick() >= CombatPolicy.ORDINARY_RESCAN_INTERVAL) {
+            if (CombatPolicy.proactiveAllowed(maid.brain().activity())) {
+                if (!canSeeCached(maid, target)) return; // 遮挡时交给执行器的失明扫描换目标
+                maid.setLastOrdinaryTargetScanTick((int) now);
+                EntityLivingBase best = scanNearestVisible(maid);
+                if (best != null && best != target
+                        && CombatPolicy.shouldSwitchOrdinaryTarget(utilityOf(maid, target), utilityOf(maid, best))) {
+                    maid.setAttackTarget(best);
+                }
+            } else {
+                // r44：非工作（IDLE/REST 自卫/护主）此前完全不做普通重扫，会一根筋锁一只怪到死。
+                // 这里只在反应式候选里重扫（scanVisible 内 mayEngage 已限制只放反应式目标，绝不碰诱饵/路人）。
+                maid.setLastOrdinaryTargetScanTick((int) now);
+                EntityLivingBase best = scanNearestVisible(maid);
+                if (best != null && best != target
+                        && CombatPolicy.shouldSwitchOrdinaryTarget(utilityOf(maid, target), utilityOf(maid, best))) {
+                    maid.setAttackTarget(best);
+                }
+            }
+        }
+    }
+
+    /** r44：在女仆周围 5m 内找一只正在咬女仆（或咬主人）且未被放弃的更近目标。 */
+    private static EntityLivingBase closerBiterCandidate(EntityMaid maid, EntityLivingBase current) {
+        AxisAlignedBB box = maid.getEntityBoundingBox().grow(5.0D, 3.0D, 5.0D);
+        List<EntityLivingBase> near = maid.world.getEntitiesWithinAABB(EntityLivingBase.class, box);
+        EntityLivingBase best = null;
+        double bestDist = Double.MAX_VALUE;
+        double curDist = maid.getDistance(current);
+        for (EntityLivingBase c : near) {
+            if (c == current || !isValidTarget(maid, c) || !withinAttackLeash(maid, c)) continue;
+            if (maid.isAbandonedTarget(c) || !passengerCanEngage(maid, c)) continue;
+            boolean attackingUs = targetsMaid(maid, c) || isOwnerThreatTarget(maid, c);
+            if (!attackingUs) continue;
+            double d = maid.getDistance(c);
+            // 快速预筛：至少要靠近到一定程度，避免每 2 tick 白打 LOS
+            if (!(d <= CombatFeel.CLOSE_BITER_DIST + 0.5D && d < curDist - 1.2D) && curDist - d < 1.8D) continue;
+            if (!canSeeCached(maid, c)) continue;
+            if (d < bestDist) { bestDist = d; best = c; }
+        }
+        return best;
+    }
+
+    /** 计算本 tick 是否处于可交战状态；非工作时段坐姿/睡床遇到反应式威胁时在此起身离床。 */
+    private static boolean prepareCombatActivity(EntityMaid maid, EntityLivingBase current) {
+        var activity = maid.brain().activity();
+        if (!CombatPolicy.canHoldCombatMode(activity) || maid.getLeashed()) return false;
+        boolean seated = maid.isSitting() || maid.isInBed()
+                || maid.getRidingEntity() instanceof com.github.tartaricacid.touhoulittlemaid.entity.EntitySit;
+        if (!seated) return true;
+        // WORK 时段主动坐下仍尊重坐姿（苦力怕由正交层处理）；非工作时段只对反应式威胁起身。
+        if (CombatPolicy.proactiveAllowed(activity)) return false;
+        EntityLivingBase reactive = priorityTarget(maid, true);
+        if (reactive == null) reactive = scanNearestVisible(maid);
+        if (reactive == null || !withinAttackLeash(maid, reactive)) return false;
+        if (!CombatPolicy.shouldWakeForDefense(true)) return false;
+        if (maid.getRidingEntity() instanceof com.github.tartaricacid.touhoulittlemaid.entity.EntitySit) maid.dismountRidingEntity();
+        if (maid.isSitting()) maid.setSitting(false);
+        if (maid.isInBed()) maid.setInBed(false);
+        maid.setAttackTarget(reactive);
+        return true;
+    }
+
+    /** 反应式理由：自卫（打女仆的）、护主（打主人/同主女仆的）、主人刚打的、贴脸未点燃苦力怕。 */
+    public static boolean reactiveReasonFor(EntityMaid maid, EntityLivingBase target) {
+        if (target == null) return false;
+        if (isUrgentThreatTarget(maid, target)) return true;
+        if (target instanceof EntityCreeper creeper && !MaidCreeperDefense.armed(creeper)) {
+            if (maid.getDistance(creeper) <= CombatPolicy.REACTIVE_CREEPER_RANGE) return true;
+            EntityLivingBase owner = maid.getOwner();
+            return owner != null && owner.isEntityAlive() && owner.world == maid.world
+                    && owner.getDistance(creeper) <= CombatPolicy.REACTIVE_CREEPER_RANGE;
+        }
+        return false;
+    }
+
+    private static boolean isOwnerThreatTarget(EntityMaid maid, EntityLivingBase target) {
+        if (target == null) return false;
+        EntityLivingBase owner = maid.getOwner();
+        if (!validOwner(maid, owner)) return false;
+        if (target == owner.getRevengeTarget()
+                && CombatMemory.age(owner.ticksExisted, owner.getRevengeTimer()) < CombatMemory.EVENT_TICKS) {
+            return true;
+        }
+        // 严格只判「威胁主人或同主人其它女仆」，不含女仆本人受袭（后者由 targetsMaid 自卫通道处理）。
+        if (target instanceof net.minecraft.entity.EntityLiving living) {
+            EntityLivingBase victim = living.getAttackTarget();
+            if (victim == owner) return true;
+            return victim instanceof EntityMaid other && other != maid
+                    && other.getOwnerId() != null && other.getOwnerId().equals(maid.getOwnerId());
+        }
+        return false;
+    }
+
+    private static boolean isUrgentThreatTarget(EntityMaid maid, EntityLivingBase target) {
+        if (target == null) return false;
+        if (isOwnerThreatTarget(maid, target)) return true;
+        if (target == maid.getRevengeTarget()
+                && CombatMemory.age(maid.ticksExisted, maid.getRevengeTimer()) < CombatMemory.EVENT_TICKS) return true;
+        if (targetsMaid(maid, target)) return true;
+        EntityLivingBase owner = maid.getOwner();
+        return validOwner(maid, owner) && target == owner.getLastAttackedEntity()
+                && CombatMemory.age(owner.ticksExisted, owner.getLastAttackedEntityTime()) < CombatMemory.EVENT_TICKS;
+    }
+
+    private static boolean targetsMaid(EntityMaid maid, EntityLivingBase candidate) {
+        return candidate instanceof net.minecraft.entity.EntityLiving living
+                && living.getAttackTarget() == maid;
+    }
+
+    private static double utilityOf(EntityMaid maid, EntityLivingBase candidate) {
+        double dist = maid.getDistance(candidate);
+        boolean creeper = candidate instanceof EntityCreeper c
+                && CreeperDoctrine.proactiveThreat(maid.getDistanceSq(c), MaidCreeperDefense.armed(c));
+        return TargetScore.combatUtility(dist, candidate instanceof IMob, targetingAlly(maid, candidate),
+                targetsMaid(maid, candidate), creeper);
+    }
+
+    /** 是否有潜在合法目标（不做视线射线，按 tick 缓存），供 ensureTaskWeapon 避免和平时期乱换主手。 */
+    public static boolean hasPotentialCombatHint(EntityMaid maid) {
+        if (maid.getWeaponHintCacheTick() == maid.ticksExisted) return maid.getWeaponHintCacheValue();
+        double range = attackLeashRadius(maid);
+        double vertical = Math.min(16.0D, Math.max(SCAN_Y_RANGE, range * 0.5D));
+        AxisAlignedBB box = maid.getEntityBoundingBox().grow(range, vertical, range);
+        boolean proactive = CombatPolicy.proactiveAllowed(maid.brain().activity());
+        boolean found = false;
+        for (EntityLivingBase candidate : maid.world.getEntitiesWithinAABB(EntityLivingBase.class, box)) {
+            if (!isValidTarget(maid, candidate) || !withinAttackLeash(maid, candidate)) continue;
+            if (proactive || reactiveReasonFor(maid, candidate)) { found = true; break; }
+        }
+        maid.setWeaponHintCache(maid.ticksExisted, found);
+        return found;
     }
 
     /**
@@ -339,28 +554,34 @@ public final class MaidCombatLogic {
         List<EntityLivingBase> candidates =
                 maid.world.getEntitiesWithinAABB(EntityLivingBase.class, box);
 
-        // 先收齐「合法 + 在家园内 + 可见」候选并按分数排序（贴脸优先、敌对加权）
-        List<Scored> visible = new ArrayList<>();
+        // 第一段：便宜的合法性/家园/任务许可过滤（不打射线）。
+        boolean rangedScan = CombatRange26.isRangedTask(maid.getTaskId());
+        List<EntityLivingBase> pre = new ArrayList<>();
         for (EntityLivingBase candidate : candidates) {
             if (blocked != null && (candidate == blocked || maid.getDistance(candidate) > shotRange)) continue;
             if (!isValidTarget(maid, candidate)) continue;
             if (!withinAttackLeash(maid, candidate)) continue;
             if (!passengerCanEngage(maid, candidate)) continue;
-            // build192：跳过刚被放弃的不可达目标，打破「尝试→放弃→立刻重锁」死循环。
-            // 上游无显式放弃动作，传感器独立重选；本地用短期黑名单表达同等语义。
+            boolean reactive = reactiveReasonFor(maid, candidate);
+            if (!CombatPolicy.mayEngage(maid.brain().activity(),
+                    CombatPolicy.proactiveAllowed(maid.brain().activity()) || reactive)) continue;
             if (maid.isAbandonedTarget(candidate)) continue;
-            // 引信危险由 MaidBrainAi 在目标仲裁前抢占，熄灭后允许重新交战。
+            // r44：近战不把「悬空爬墙/贴墙高处够不着的怪」放进候选（旧 BFS probePos 会往地面下探，
+            // 把挂 5m 高墙上的蜘蛛误判成可达，害女仆在墙根追空气）。远程仍可射墙上目标。
+            if (!rangedScan && isWallClimberOutOfMelee(maid, candidate)) continue;
+            pre.add(candidate);
+        }
+        if (pre.isEmpty()) return null;
+        // r44：怪海时只对最近的 SCAN_LOS_CAP 只打 LOS 射线（预按距离升序），既快又不锁远怪。
+        if (pre.size() > SCAN_LOS_CAP) {
+            pre.sort(Comparator.comparingDouble(maid::getDistanceSq));
+            pre = new ArrayList<>(pre.subList(0, SCAN_LOS_CAP));
+        }
+        // 第二段：对已收窄的候选打视线并按分数排序（贴脸优先、敌对加权）。
+        List<Scored> visible = new ArrayList<>();
+        for (EntityLivingBase candidate : pre) {
             if (!maid.canEntityBeSeen(candidate)) continue;
-            double score = maid.getDistanceSq(candidate);
-            if (candidate instanceof IMob) score -= 4.0D;
-            // r16 护主加权：此刻正把主人 / 同主人女仆当作攻击目标的生物优先于
-            // 「恰好离得近」的怪 —— 骷髅正在瞄准主人时，先打骷髅而不是旁边路过的僵尸。
-            if (targetingAlly(maid, candidate)) score -= com.github.tartaricacid.touhoulittlemaid.ai.TargetScore.DEFEND_BONUS;
-            // r35 苦力怕先手：未点燃且进入先手半径的苦力怕优先清掉，别等它贴脸点引信。
-            if (candidate instanceof EntityCreeper creeper
-                    && CreeperDoctrine.proactiveThreat(maid.getDistanceSq(creeper), MaidCreeperDefense.armed(creeper))) {
-                score -= com.github.tartaricacid.touhoulittlemaid.ai.TargetScore.CREEPER_BONUS;
-            }
+            double score = -utilityOf(maid, candidate);
             visible.add(new Scored(candidate, score));
         }
         if (visible.isEmpty()) return null;
@@ -402,6 +623,18 @@ public final class MaidCombatLogic {
         return visible.get(0).entity;
     }
 
+    /** r44：判断目标是否挂在无地面支撑的高处（爬墙蜘蛛），只在高度超阈值时查一个方块状态。 */
+    private static boolean isWallClimberOutOfMelee(EntityMaid maid, EntityLivingBase target) {
+        if (target.posY - maid.posY <= com.github.tartaricacid.touhoulittlemaid.ai.CombatFeel.WALL_CLIMBER_MIN_DY) {
+            return false;
+        }
+        net.minecraft.util.math.BlockPos foot = new net.minecraft.util.math.BlockPos(
+                target.posX, target.posY - 0.1D, target.posZ);
+        net.minecraft.block.state.IBlockState below = maid.world.getBlockState(foot);
+        boolean solidBelow = below.isSideSolid(maid.world, foot, net.minecraft.util.EnumFacing.UP);
+        return CombatFeel.wallClimberUnreachableForMelee(target.posY, maid.posY, solidBelow);
+    }
+
     /** 候选目标 + 距离分数（仅扫描期使用，避免额外建 Map）。 */
     private record Scored(EntityLivingBase entity, double score) {}
 
@@ -440,6 +673,15 @@ public final class MaidCombatLogic {
         if (target.world != maid.world || target instanceof EntityMaid) return false;
         // 玩家永远不打（即使玩家打了女仆，26.1 也不把玩家列为可攻击目标）
         if (target instanceof EntityPlayer) return false;
+        // r40：弹幕御币没有 enders_ender 时不把末影人列为弹幕任务目标（否则无对应弹丸穿透语义时死锁空挥）；
+        // 主手不是御币（近战退路）时不受此限。
+        if (target instanceof net.minecraft.entity.monster.EntityEnderman
+                && "danmaku_attack".equals(maid.getTaskId())
+                && com.github.tartaricacid.touhoulittlemaid.item.ItemGohei.isGohei(maid.getHeldItemMainhand())
+                && com.github.tartaricacid.touhoulittlemaid.enchantment.TLMEnchantments
+                        .endersEnder(maid.getHeldItemMainhand()) <= 0) {
+            return false;
+        }
         // 盔甲架是 EntityLivingBase，不排除会被横扫误伤
         if (target instanceof EntityArmorStand) return false;
         // 命名牌保护：名称以 MaidNoAttack 开头的生物一律不打
@@ -499,27 +741,36 @@ public final class MaidCombatLogic {
      * </ol>
      */
     public static boolean ensureTaskWeapon(EntityMaid maid) {
-        // (1) 主手已是本任务理想武器（远程=弓/弩/三叉戟/法杖，近战=带攻击加值的武器，弹幕=御币）
-        if (hasTaskWeapon(maid)) {
-            return true;
-        }
+        TickMemo m = memo(maid);
+        if (m.weaponComputed) return m.weaponOk;
+        m.weaponComputed = true;
+        return m.weaponOk = ensureTaskWeaponInner(maid);
+    }
+
+    private static boolean ensureTaskWeaponInner(EntityMaid maid) {
+        // (1) 主手已是本任务理想武器 → 直接开战。
+        if (hasTaskWeapon(maid)) return true;
         String taskId = maid.getTaskId();
-        // (2) 背包里有理想武器 → 换到主手，启用专属弹道（保留旧版自动补武器体验）
-        if (maid.equipFromBackpack(stack -> com.github.tartaricacid.touhoulittlemaid.entity.task
-                .AttackTaskExecutor.isTaskWeapon(taskId, stack))) {
+        // (2) 附近有值得打的潜在目标时，背包有理想武器才换装（和平站着时不动玩家放主手的东西）。
+        if (hasPotentialCombatHint(maid) && maid.equipFromBackpack(stack ->
+                com.github.tartaricacid.touhoulittlemaid.entity.task.AttackTaskExecutor.isTaskWeapon(taskId, stack))) {
             return com.github.tartaricacid.touhoulittlemaid.entity.task.AttackTaskExecutor
                     .isTaskWeapon(taskId, maid.getHeldItemMainhand());
         }
-        // (3) 主手还拿着别的东西 → 允许开战（执行器按 canShoot=false 退回近战）。
-        //     若能从背包换上更好的近战武器就顺手升级，否则维持手持物品近战。
+        // (3) 主手还拿着任意非空物品 → 允许近战退路；近战升级背包扫描 10 tick 节流一次。
         if (!maid.getHeldItemMainhand().isEmpty()) {
-            maid.equipFromBackpack(MaidCombatLogic::isAssaultWeapon);
+            if (hasPotentialCombatHint(maid)
+                    && maid.ticksExisted - maid.getLastWeaponUpgradeTick() >= 10) {
+                maid.setLastWeaponUpgradeTick(maid.ticksExisted);
+                maid.equipFromBackpack(MaidCombatLogic::isAssaultWeapon);
+            }
             return true;
         }
-        // (4) 主手空。只在背包里还能摸到武器时补一把；摸不到才是真正「空手」→ 不攻击。
+        // (4) 主手真空：背包摸得到任务/攻击武器就补一把，否则才是真·空手（false）。
         return maid.equipFromBackpack(stack ->
                 com.github.tartaricacid.touhoulittlemaid.entity.task.AttackTaskExecutor
                         .isTaskWeapon(taskId, stack) || MaidCombatLogic.isAssaultWeapon(stack));
+
     }
 
     /**
@@ -599,6 +850,7 @@ public final class MaidCombatLogic {
     }
 
     private static boolean isProvoked(EntityMaid maid, EntityLivingBase target) {
+        // 保持事件驱动的挑衅判定（与 case 15 neutral_override 契约一致）：不因实体字段残留 attackTarget 提前判激怒。
         if (target == maid.getRevengeTarget()
                 && CombatMemory.age(maid.ticksExisted, maid.getRevengeTimer()) < CombatMemory.EVENT_TICKS) return true;
         EntityLivingBase owner = maid.getOwner();
@@ -620,14 +872,28 @@ public final class MaidCombatLogic {
      *   <li>冷却期间只走位，不空挥（swingArm 会触发手臂动画与音效）。</li>
      * </ul>
      */
+    /** r44：水平含体型的近战打击圈（与 {@link CombatFeel} 纯函数一致）。 */
+    public static boolean meleeInStrikeRange(EntityMaid maid, EntityLivingBase target) {
+        if (target == null) return false;
+        double dx = target.posX - maid.posX;
+        double dz = target.posZ - maid.posZ;
+        double dy = target.posY - maid.posY;
+        return CombatFeel.meleeStrikeAllowed(dx * dx + dz * dz, dy, meleeReach(maid, target),
+                target.width * 0.5D, target.height);
+    }
+
     public static boolean meleeTick(EntityMaid maid, EntityLivingBase target) {
         if (target == null || !isValidTarget(maid, target)) return false;
 
-        double dist = maid.getDistance(target);
-        // v100：触及距离随好感度浮动（上游 isWithinMeleeAttackRange）；苦力怕取至少 3 格
+        double dx = target.posX - maid.posX;
+        double dz = target.posZ - maid.posZ;
+        double dy = target.posY - maid.posY;
+        double hDistSq = dx * dx + dz * dz;
+        double centerHDist = Math.sqrt(hDistSq);
         double reach = meleeReach(maid, target);
         // r35 苦力怕条令：对已点燃且下一刀砍不死的苦力怕，近战不贴近 —— 已在
         // 缓冲内就后退，已在缓冲外就原地等待（不主动追引信）。能一刀带走才走正常挥击。
+        double dist = maid.getDistance(target);
         if (target instanceof EntityCreeper creeper && MaidCreeperDefense.armed(creeper)
                 && !MaidCreeperDefense.canFinish(maid, creeper)) {
             if (maid.isRiding()) return true;
@@ -640,36 +906,61 @@ public final class MaidCombatLogic {
             maid.getLookHelper().setLookPositionWithEntity(target, 30.0F, 30.0F);
             return true;
         }
-        // v154 修「隔墙卡死」：上游把寻路（SetWalkTargetFromAttackTargetIfTargetOutOfReach）
-        // 与挥击（MaidMeleeAttack）拆成两个独立 behavior —— 挥击要求目标在
-        // NEAREST_VISIBLE_LIVING_ENTITIES（等价 canEntityBeSeen），但寻路不受可见性阻断。
-        // 旧版把两者合在一起且顺序写反：dist<=reach 就 clearPath()，再判 !canSee 直接
-        // return，于是「目标在触及距离内却隔墙」时既不寻路绕行、也不累加放弃计时
-        // （AttackTaskExecutor 的 chaseNoPathTicks 只在 dist>reach 时累加），女仆
-        // 每 tick 清路径→看一眼墙→不动，永久卡死。现在把「够不着」与「看不见」
-        // 合并进同一个靠近分支：两者任一成立就持续朝目标寻路，只有既够得着又
-        // 看得见才 clearPath + 挥击，墙后的目标会被引擎绕行而不是原地发呆。
-        if (CombatRange26.needsApproach(dist, reach, false, maid.canEntityBeSeen(target))) {
+
+        TickMemo m = memo(maid);
+        if (m.meleeTargetId != target.getEntityId()) {
+            m.meleeTargetId = target.getEntityId();
+            m.meleeHolding = false;
+            m.nextMeleePathTick = 0L;
+        }
+        boolean visible = canSeeCached(maid, target);
+        boolean inStrike = meleeInStrikeRange(maid, target);
+        long now = maid.ticksExisted;
+
+        // 够不着或看不见：继续寻路接近（保留 v154「隔墙绕行不死锁」语义），
+        // 但用每女仆绝对时间戳节流 + 终点偏移判断，绝不再「noPath() 每 tick 全量 A*」。
+        if (!inStrike || !visible) {
             if (maid.isRiding()) return false;
-            if (maid.getNavigator().noPath() || maid.ticksExisted % 5 == 0) {
-                maid.getNavigator().tryMoveToEntityLiving(target, 1.15D);
+            if (maid.isHandActive() && maid.getActiveHand() == EnumHand.OFF_HAND) maid.resetActiveHand();
+            m.meleeHolding = false;
+            net.minecraft.pathfinding.Path cur = maid.getNavigator().getPath();
+            boolean stale = true;
+            if (cur != null && !cur.isFinished()) {
+                var end = cur.getFinalPathPoint();
+                if (end != null) {
+                    double ex = end.x + 0.5D - target.posX, ez = end.z + 0.5D - target.posZ;
+                    stale = ex * ex + ez * ez > 2.25D;
+                }
+            }
+            if (now >= m.nextMeleePathTick && (stale || maid.getNavigator().noPath())) {
+                boolean okPath = maid.getNavigator().tryMoveToEntityLiving(target, 1.15D);
+                m.nextMeleePathTick = now + (okPath ? 5L : 6L);
             }
             maid.getLookHelper().setLookPositionWithEntity(target, 30.0F, 30.0F);
             return true;
         }
 
-        maid.getNavigator().clearPath();
         maid.getLookHelper().setLookPositionWithEntity(target, 30.0F, 30.0F);
-        // v100：对齐 26.1 MaidMeleeAttack —— 目标必须在可见实体列表里才挥击。
-        // 上面已把不可见并入靠近分支，这里能走到的一定可见，保留一次防御性检查。
-        if (!maid.canEntityBeSeen(target)) return true;
         if (maid.isMeleeReady()) {
+            // 只在从移动/微步切入停步窗口的那一刻清一次路径并停掉 MoveHelper，
+            // 绝不每 tick clearPath（旧实现每 tick 清路径还把 PathRetry 缓存一起抹了）。
+            if (!m.meleeHolding) {
+                maid.getNavigator().clearPath();
+                maid.getMoveHelper().setMoveTo(maid.posX, maid.posY, maid.posZ, 0.0D);
+                m.meleeHolding = true;
+                m.nextMeleePathTick = now + 2L;
+            }
+            // r40：出手前收回副手盾，避免格挡 activeHand 抢挥击与拖慢节奏。
+            if (maid.isHandActive() && maid.getActiveHand() == EnumHand.OFF_HAND) maid.resetActiveHand();
             // 用挥击时的装备计算冷却，末次命中损坏装备也不能提前出手；苦力怕用连斩冷却。
             maid.setMeleeCooldown(meleeCooldown(maid, target));
             maid.swingArm(EnumHand.MAIN_HAND);
             float dealt = attackDamage(maid, target);
             boolean hit = target.attackEntityFrom(DamageSource.causeMobDamage(maid), dealt);
             if (hit) {
+                int fireAspect = net.minecraft.enchantment.EnchantmentHelper.getEnchantmentLevel(
+                        net.minecraft.init.Enchantments.FIRE_ASPECT, maid.getHeldItemMainhand());
+                if (fireAspect > 0) target.setFire(fireAspect * 4);
                 applyMeleeKnockback(maid, target);
                 sweepAttack(maid, target, dealt);
                 var weapon = maid.getHeldItemMainhand();
@@ -680,6 +971,18 @@ public final class MaidCombatLogic {
                     damageWeapon(maid);
                 }
             }
+        } else if (CombatFeel.microStepDuringCooldown(centerHDist, target.width * 0.5D, reach, true, false)) {
+            // r44 冷却窗口微推进：目标往外漂时继续贴上去，不站定挨溜（每 4 tick 节流一次寻路）。
+            if (now >= m.nextMeleePathTick) {
+                maid.getNavigator().tryMoveToEntityLiving(target, 1.05D);
+                m.nextMeleePathTick = now + 4L;
+            }
+            m.meleeHolding = false;
+        } else if (!m.meleeHolding) {
+            // 处于舒适打击圈内等冷却：停稳一次即可，后续 tick 不再清路径。
+            maid.getNavigator().clearPath();
+            maid.getMoveHelper().setMoveTo(maid.posX, maid.posY, maid.posZ, 0.0D);
+            m.meleeHolding = true;
         }
         return true;
     }
@@ -694,7 +997,8 @@ public final class MaidCombatLogic {
         if (target instanceof EntityCreeper) return;
         int kb = net.minecraft.enchantment.EnchantmentHelper
                 .getEnchantmentLevel(net.minecraft.init.Enchantments.KNOCKBACK, maid.getHeldItemMainhand());
-        float strength = 0.35F + kb * 0.5F;
+        boolean spider = target instanceof EntitySpider;
+        float strength = CombatFeel.knockbackStrength(false, spider, kb);
         knockAway(maid, target, strength);
     }
 
@@ -727,7 +1031,7 @@ public final class MaidCombatLogic {
         boolean hitAny = false;
         for (EntityLivingBase e : around) {
             if (e == maid || e == mainTarget || !isValidTarget(maid, e)) continue;
-            if (!withinAttackLeash(maid, e) || !maid.canEntityBeSeen(e)) continue;
+            if (!withinAttackLeash(maid, e) || !canSeeCached(maid, e)) continue;
             if (!e.attackEntityFrom(DamageSource.causeMobDamage(maid), sweepDamage)) continue;
             knockAway(maid, e, 0.4F);
             hitAny = true;

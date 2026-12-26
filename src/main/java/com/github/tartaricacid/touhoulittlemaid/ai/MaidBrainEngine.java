@@ -29,6 +29,8 @@ public final class MaidBrainEngine {
 
     private MaidActivity activity = MaidActivity.IDLE;
     private long lastScheduleUpdate = Long.MIN_VALUE / 2;
+    /** r41：恐慌退出保持窗截止时刻（绝对时钟 ctx.gameTick()，消除 8m 阈值边缘抖动）。 */
+    private long panicHoldUntil;
     private long scheduleChanges;
     private MaidSchedule26 lastSchedule;
     private BrainDecision lastDecision = new BrainDecision(MaidActivity.IDLE, false);
@@ -39,12 +41,22 @@ public final class MaidBrainEngine {
 
     public long scheduleChanges() { return scheduleChanges; }
 
+    /** r41：外部显式 clearPanic 时同步清空退出保持窗，避免跨场景残留。 */
+    public void resetPanicHold() { this.panicHoldUntil = 0L; }
+
     /** 驱动一个 tick：日程 → 活动，恐慌优先。 */
     public BrainDecision tick(BrainContext ctx) {
-        // v100：26.1 MaidPanicTask 的条件是 enablePanic && (HURT_BY || NEAREST_HOSTILE)，
-        // 且 CORE 层的 MaidClearHurtTask 会在「威胁消失」后擦掉 HURT_BY 记忆并复位活动。
-        // 这里 panicking 每 tick 由感知重算，等价于上游「记忆存在才慌乱」。
-        boolean panicking = ctx.panicEnabled() && (ctx.hurtPanic() || ctx.threatNear());
+        // r41：进入 PANIC 仍即时；退出加 20 tick 最小保持窗（绝对时间戳），
+        // 消除苦力怕在 8.0 格边界往返导致的 PANIC↔日程活动逐 tick 抖动。
+        // enablePanic=false 时不进入也不延续保持窗（立即回落日程）。
+        boolean rawPanic = ctx.panicEnabled() && (ctx.hurtPanic() || ctx.threatNear());
+        boolean panicking;
+        if (rawPanic) {
+            panicking = true;
+            panicHoldUntil = ctx.gameTick() + DailyBrainPolicy.PANIC_EXIT_HOLD_TICKS;
+        } else {
+            panicking = ctx.panicEnabled() && DailyBrainPolicy.panicHoldActive(ctx.gameTick(), panicHoldUntil);
+        }
 
         if (panicking) {
             // PANIC 抢占：保留原活动，威胁消失后由日程重新决定

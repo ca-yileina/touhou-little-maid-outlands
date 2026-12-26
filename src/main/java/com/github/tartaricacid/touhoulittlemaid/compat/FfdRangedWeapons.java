@@ -147,19 +147,30 @@ public final class FfdRangedWeapons {
         }
     }
 
-    /** 目标可见时调用；正数是到下一状态的延迟 tick。 */
+    /** r40：只读查询主手 FFD 弩是否已装填（已装填弹不受背包后续断粮影响）。 */
+    public static boolean isCrossbowLoaded(ItemStack weapon) {
+        return isCrossbow(weapon) && charged(weapon);
+    }
+
+    /** r40：主手 FFD 弩当前是否还能推进真实装填/击发（已装填或有弹）。 */
+    public static boolean canUseCrossbowNow(EntityMaid maid) {
+        var weapon = maid.getHeldItemMainhand();
+        return isCrossbow(weapon) && (charged(weapon) || !ammunition(maid).isEmpty());
+    }
+
+    /**
+     * 目标可见时调用；返回给执行器的冷却步进（装填步进 1、装完即射 0、击发后间隔见 WeaponCadence）。
+     * r40：删除上游「装完干等 20~39 tick」与「已装填但手 active 就空放一次等 20~39 tick」。
+     * 装填途中返回短步进由执行器推进，且不在加载阶段挥臂（挥臂只在真正 fireLoaded 时触发）。
+     */
     public static int useCrossbow(EntityMaid maid, EntityLivingBase target) {
         var weapon = maid.getHeldItemMainhand();
-        if (!isCrossbow(weapon)) return 1;
+        if (!isCrossbow(weapon)) return com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.crossbowLoadingStep();
         try {
             boolean using = maid.isHandActive() && maid.getActiveHand() == EnumHand.MAIN_HAND
                     && maid.getActiveItemStack() == weapon;
             if ((boolean) isCharged.invokeExact(weapon)) {
-                if (using) {
-                    // FFD 常规 onUsingTick 从副手装弹；这里已装填，直接松开。
-                    maid.resetActiveHand();
-                    return 20 + maid.getRNG().nextInt(20);
-                }
+                if (using) maid.resetActiveHand();
                 double dx = target.posX - maid.posX;
                 double dz = target.posZ - maid.posZ;
                 double distance = Math.sqrt(dx * dx + dz * dz);
@@ -168,26 +179,28 @@ public final class FfdRangedWeapons {
                 maid.rotationPitch = (float) -Math.toDegrees(Math.atan2(dy + distance * 0.08D, distance));
                 fireLoaded.invokeExact(maid.world, (EntityLivingBase) maid, weapon, 1.6F);
                 maid.swingArm(EnumHand.MAIN_HAND);
-                return 1;
+                return com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.crossbowShotInterval(0);
             }
             var ammo = ammunition(maid);
             if (ammo.isEmpty()) {
                 cancelCharge(maid);
-                return 1;
+                return com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.crossbowLoadingStep();
             }
             if (!using) {
                 if (!maid.isHandActive()) maid.setActiveHand(EnumHand.MAIN_HAND);
-                return 1;
+                return com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.crossbowLoadingStep();
             }
             int elapsed = weapon.getMaxItemUseDuration() - maid.getItemInUseCount();
-            if (elapsed < (int) chargeDuration.invokeExact(weapon)) return 1;
+            if (elapsed < (int) chargeDuration.invokeExact(weapon)) {
+                return com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.crossbowLoadingStep();
+            }
             // FFD 只查非玩家 mob 的双手；背包弹药用它自己的 mob API 装填。
             loadProjectile.invokeExact(weapon, ammo);
             ammo.shrink(1);
             maid.getMaidInventory().markDirty();
             maid.resetActiveHand();
             play(maid, "item.crossbow.loading_end");
-            return 20 + maid.getRNG().nextInt(20);
+            return com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.crossbowLoadedReadyDelay();
         } catch (Throwable e) {
             cancelCharge(maid);
             handleCallFailure(e);

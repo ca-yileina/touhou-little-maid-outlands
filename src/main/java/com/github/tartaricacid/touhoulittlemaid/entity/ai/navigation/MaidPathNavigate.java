@@ -72,6 +72,18 @@ public final class MaidPathNavigate extends PathNavigateGround {
     private boolean breakDoors = false;
     private boolean canSwim = true;
     private boolean openFenceGate = true;
+    /** r44：统计主寻路 A* 调用次数与 clearPath 次数（供自检量化验证近战不再每 tick 清路径/重算路）。 */
+    private static long pathSearchCalls;
+    private static long pathClearCalls;
+
+    public static long pathSearchCount() { return pathSearchCalls; }
+    public static long pathClearCount() { return pathClearCalls; }
+
+    @Override
+    public net.minecraft.pathfinding.Path getPathToPos(net.minecraft.util.math.BlockPos pos) {
+        pathSearchCalls++;
+        return super.getPathToPos(pos);
+    }
 
     /** 探测专用 PathFinder —— 只被 {@link #canReach} 使用，配置与主寻路一致。 */
     private PathFinder probeFinder;
@@ -90,6 +102,7 @@ public final class MaidPathNavigate extends PathNavigateGround {
     /** 原版 clearPath 只置空 currentPath，延迟的地形更新会重新寻向旧目标。 */
     @Override
     public void clearPath() {
+        pathClearCalls++;
         tryUpdatePath = false;
         retry.clear();
         super.clearPath();

@@ -14,7 +14,7 @@ assert "target != maid.getRidingEntity()" in logic
 assert "if (maid.isRiding()) return false;" in logic.split("public static boolean meleeTick(",1)[1]
 ranged = attack.split("private boolean ranged(",1)[1].split("private double searchRange(",1)[0]
 assert ranged.index("if (maid.isRiding()) return false;") < ranged.index("tryMoveToEntityLiving(")
-assert ranged.index("if (maid.isRiding()) {") < ranged.index("else if (tooFarFromOwner)") < ranged.index(".strafe(forward, side)")
+assert ranged.index("if (maid.isRiding()) {") < ranged.index("else if (move.pathApproach())") < ranged.index(".strafe(forward, side)")
 assert "pursuit.exhausted(" in attack and "pursuit.reset();" in attack
 assert "CombatMemory.defend(" in logic
 for source, timer in (("maid","getRevengeTimer"), ("owner","getRevengeTimer"), ("owner","getLastAttackedEntityTime")):

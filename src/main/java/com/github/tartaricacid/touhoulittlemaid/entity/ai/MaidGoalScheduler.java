@@ -22,6 +22,9 @@ public final class MaidGoalScheduler {
     private final MaidGoalArbiter<MaidGoal> arbiter;
     private final MaidGoalArbiter<MaidGoal> gaze;
     private String lastLogged = "";
+    /** r41：当前主目标连续运行起点，用于无目标工作探针承诺窗口。 */
+    private MaidGoal observedRunning;
+    private long runningSinceTick;
 
     private final MaidGoalArbiter.Lifecycle<MaidGoal> lifecycle =
             new MaidGoalArbiter.Lifecycle<>() {
@@ -41,6 +44,15 @@ public final class MaidGoalScheduler {
                 }
                 @Override public void tick(MaidGoal goal) {
                     goal.tick(maid, perception);
+                }
+                @Override public boolean canPreempt(MaidGoal candidate, MaidGoal runningGoal) {
+                    if (!(candidate instanceof MaidGoals.WorkGoal) || runningGoal == null) return true;
+                    com.github.tartaricacid.touhoulittlemaid.entity.task.MaidTaskExecutor executor = maid.taskExecutor();
+                    boolean hasTarget = executor != null && executor.hasWorkTarget();
+                    boolean urgent = "extinguishing".equals(maid.getTaskId());
+                    long age = (long) maid.ticksExisted - runningSinceTick;
+                    return com.github.tartaricacid.touhoulittlemaid.ai.DailyBrainPolicy
+                            .workProbeMayPreempt(hasTarget, urgent, age);
                 }
                 @Override public void stop(MaidGoal goal) {
                     goal.stop(maid, perception);
@@ -98,7 +110,9 @@ public final class MaidGoalScheduler {
     /** 单次仲裁事务，所有 Goal 的启动条件在本 tick 内最多评估一次。 */
     public void tickGoals() {
         perception.refreshActivities(maid);
+        trackRunningAge();
         arbiter.tick(lifecycle, () -> MaidGoals.canBrainMoving(maid));
+        trackRunningAge();
         MaidGoal primary = arbiter.running();
         if (primary == null || primary.allowsIdleLook()) gaze.tick(lifecycle, () -> false);
         else gaze.suspend(lifecycle);
@@ -108,6 +122,31 @@ public final class MaidGoalScheduler {
      * 挂起调度器并统一结束当前行为。骑乘载具期间导航由载具控制，
      * 因此恢复前不保留乞食姿态、工作灯或旧路径。
      */
+    private void trackRunningAge() {
+        MaidGoal running = arbiter.running();
+        if (running != observedRunning) {
+            observedRunning = running;
+            runningSinceTick = maid.ticksExisted;
+        }
+    }
+
+    /** r41：自检/切任务时复位生活类目标退避，避免 suspend 残留跨场景冷却。 */
+    public void resetIdleGoalCooldowns() {
+        for (MaidGoal goal : goals) {
+            if (goal instanceof MaidGoals.WanderGoal wander) wander.resetCooldown();
+            else if (goal instanceof MaidGoals.RestGoal rest) rest.resetCooldown();
+            else if (goal instanceof MaidGoals.JoyGoal joy) joy.resetCooldown();
+        }
+    }
+
+    /** r42：自检切题时复位偷吃/在家餐的 900~1800 tick 长冷却（仅 harness 调用）。 */
+    public void resetMealCooldowns() {
+        for (MaidGoal goal : goals) {
+            if (goal instanceof MaidGoals.StealEdibleGoal steal) steal.resetCooldown();
+            else if (goal instanceof MaidGoals.HomeMealGoal meal) meal.resetCooldown();
+        }
+    }
+
     public void suspend() {
         arbiter.suspend(lifecycle);
         gaze.suspend(lifecycle);
@@ -115,6 +154,8 @@ public final class MaidGoalScheduler {
         else perception.invalidate();
         if (maid.getNavigator() != null) maid.getNavigator().clearPath();
         maid.setWorking(false);
+        observedRunning = null;
+        runningSinceTick = maid.ticksExisted;
     }
 
     /** 最近一次结束的目标（自检用）。 */

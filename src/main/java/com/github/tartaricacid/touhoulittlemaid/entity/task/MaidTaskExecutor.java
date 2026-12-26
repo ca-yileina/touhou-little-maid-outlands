@@ -41,6 +41,18 @@ public interface MaidTaskExecutor {
     /** 无工作时让低优先级行为运行，正在执行的任务仍每 tick 更新。 */
     default int idleRetryTicks() { return 10; }
 
+    /**
+     * r41：执行器是否仍锁着具体工作目标（含内部动作/扫描冷却期间的未丢失目标）。
+     * WorkGoal 据此区分「暂时没挥臂但还在干活」与「真的无目标空闲」，避免冷却期释放预约与路径。
+     */
+    default boolean hasWorkTarget() { return false; }
+
+    /**
+     * r41：无目标空闲探针下一次最早值得运行的绝对 tick（基于 maid.ticksExisted）。
+     * 默认走 {@link #idleRetryTicks()} 退避；内部有更长扫描/动作冷却的执行器覆写为真实冷却截止。
+     */
+    default long nextIdleWorkTick(long now) { return now + idleRetryTicks(); }
+
     /** 该任务是否允许女仆留在指定座位类型上工作；默认不允许。 */
     default boolean canSitInJoy(EntityMaid maid, String joyType) { return false; }
 

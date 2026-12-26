@@ -229,6 +229,36 @@ public final class MaidMovement {
     }
 
     /**
+     * r41：恐慌逃跑兜底 —— 当 runAwayFrom 因工作半径小于触发距离（workRange<8）或家围栏
+     * 拒绝落点而返回 false 时调用。固定 12 格候选半径绕开家园围栏（moveToEscape），不瞬移、
+     * 不给威胁实体写速度；10 次随机点全失败时退化到背离方向的已校验安全直走。
+     */
+    public static boolean fleeEscape(EntityMaid maid, Entity threat) {
+        if (maid == null || maid.world == null || maid.world.isRemote || threat == null) return false;
+        // 确定性背离径向选点：优先背离主方向，依次试左右偏角，避免随机候选总落在栏内被 A* 截断。
+        // 必须每 tick 调用：原版 EntityMoveHelper 每 tick 消费一次 MOVE_TO。候选点相对背离方向固定，
+        // 女仆前移时落点同步前移，不会每 tick 换方向造成抖动；不走 alreadyWalkingAway 早退。
+        double heading = Math.atan2(maid.posZ - threat.posZ, maid.posX - threat.posX);
+        double ox = maid.posX - threat.posX, oz = maid.posZ - threat.posZ;
+        double curSq = ox * ox + oz * oz;
+        double[] distances = {10.0D, 6.0D};
+        for (int i = 0; i <= 8; i++) {
+            int offset = (i + 1) / 2 * (i % 2 == 0 ? 1 : -1);
+            double angle = heading + offset * Math.PI / 8.0D;
+            for (double dist : distances) {
+                double x = maid.posX + Math.cos(angle) * dist;
+                double z = maid.posZ + Math.sin(angle) * dist;
+                double nx = x - threat.posX, nz = z - threat.posZ;
+                if (nx * nx + nz * nz < curSq + 4.0D) continue;
+                BlockPos goal = new BlockPos(x, maid.posY, z);
+                if (!isSafeStand(maid.world, goal)) continue;
+                if (moveToEscape(maid, x, maid.posY, z, PANIC_SPEED)) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * 对齐 26.1 {@code SetWalkTargetAwayFrom.alreadyWalkingAwayFromPosWithSameSpeed}：
      * 当前已有同速度的移动目标，且目标方向与「远离威胁」方向同向，就不重设。
      */
@@ -532,6 +562,15 @@ public final class MaidMovement {
      * 只给引爆规避用，日常工作 / 跟随一律走 {@link #moveTo}。
      */
     public static boolean moveToEscape(EntityMaid maid, double x, double y, double z, double speed) {
+        if (maid.isHomeModeEnable()
+                && !com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidPerception
+                        .withinHome(maid, new BlockPos(x, y, z))) {
+            // A* 受 MaidWalkNodeProcessor 家园约束只会返回截断在栏内的部分路径（tryMoveToXYZ 误报成功），
+            // 家园外逃生点必须清掉该残路径直接走 MoveHelper 跨过家园逻辑边界。
+            maid.getNavigator().clearPath();
+            walkDirectlyTowards(maid, x, y, z, speed);
+            return true;
+        }
         return moveToUnchecked(maid, x, y, z, speed);
     }
 

@@ -107,8 +107,8 @@ def main():
           "triggerPanic(120)" not in goals)
     check("C7 PanicGoal.tick 调 runAwayFrom",
           "MaidMovement.runAwayFrom(maid, threat);" in goals)
-    check("C8 canContinue 结束条件沿用 p.threatNear()",
-          goals.count("return p.threatNear();") >= 2)
+    check("C8 canUse/canContinue 统一由引擎 panicking 决策结束（带 20 tick 退出保持窗）",
+          goals.count("enginePanicking(maid)") >= 3 and "lastDecision().panicking()" in goals)
     check("C9 shouldLeaveMountOrSitForDanger：玩家控制同乘载具不下车",
           "public boolean shouldLeaveMountOrSitForDanger()" in maid
           and "vehicle.getControllingPassenger() instanceof EntityPlayer" in maid

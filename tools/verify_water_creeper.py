@@ -131,9 +131,9 @@ def main():
     check("PanicGoal.start 走 shouldLeaveMountOrSitForDanger，不人为延长恐慌计时",
           "if (maid.shouldLeaveMountOrSitForDanger())" in goals
           and "triggerPanic(120)" not in goals)
-    check("PanicGoal.tick 调 runAwayFrom，canContinue 仍由 threatNear 结束",
-          "MaidMovement.runAwayFrom(maid, threat);" in goals
-          and goals.count("return p.threatNear();") >= 2)
+    check("PanicGoal.tick 调 runAwayFrom（含低 workRange 兜底 fleeEscape），结束走统一引擎 panic 决策",
+          "MaidMovement.runAwayFrom(maid, threat);" in goals and "fleeEscape(maid, threat)" in goals
+          and goals.count("enginePanicking(maid)") >= 3)
     check("EntityMaid.shouldLeaveMountOrSitForDanger 保留玩家控制同乘载具",
           "public boolean shouldLeaveMountOrSitForDanger()" in maid
           and "vehicle.getControllingPassenger() instanceof EntityPlayer" in maid)

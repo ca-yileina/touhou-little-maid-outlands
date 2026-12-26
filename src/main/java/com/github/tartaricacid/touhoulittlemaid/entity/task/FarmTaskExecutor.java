@@ -77,6 +77,12 @@ public final class FarmTaskExecutor implements MaidTaskExecutor {
     @Override
     public String taskId() { return this.mode; }
 
+    @Override public boolean hasWorkTarget() { return this.target != null; }
+
+    @Override public long nextIdleWorkTick(long now) {
+        return this.target != null ? now : Math.max(this.scanCooldown, now + idleRetryTicks());
+    }
+
     @Override
     public boolean tick(EntityMaid maid) {
         World world = maid.world;

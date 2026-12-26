@@ -146,10 +146,12 @@ def main():
     check("ranged 用 searchRange(maid) 判定射程", "double searchRange = searchRange(maid);" in ranged)
     check("不再用写死的 ranged.max()/ranged.min()",
           "this.ranged.max()" not in exec_src and "this.ranged.min()" not in exec_src)
-    check("连续侧移调用 EntityMoveHelper.strafe(forward, side) 每 tick 驱动",
+    check("连续侧移由纯距离保持带驱动并调用 strafe(forward, side)（不再用写反的上游比例三元式）",
           "maid.getMoveHelper().strafe(forward, side);" in ranged
-          and "float forward = this.strafeBackwards ? -0.5F : 0.5F;" in ranged
-          and "float side = this.strafeClockwise ? 0.5F : -0.5F;" in ranged)
+          and "CombatPositioning.rangedMove(" in ranged
+          and "float forward = move.forward();" in ranged
+          and "float side = move.strafe();" in ranged
+          and "this.strafeBackwards ? -0.5F : 0.5F" not in exec_src)
     check("离开侧移时 strafe(0, 0) 停止",
           "private void stopStrafe(EntityMaid maid)" in exec_src
           and "maid.getMoveHelper().strafe(0.0F, 0.0F);" in exec_src)

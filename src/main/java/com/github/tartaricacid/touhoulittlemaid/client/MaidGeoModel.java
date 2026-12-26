@@ -114,6 +114,12 @@ public final class MaidGeoModel extends AnimatedGeoModel<EntityMaid> {
     }
 
     /** 姿态异常只记一次，避免每帧刷日志。 */
+    /** r43：换包/重载后清空姿态失败去重集合与注册失败标记，让新包有机会重新求值。 */
+    public static void clearPoseFailureCache() {
+        POSE_FAILED.clear();
+        REGISTER_FAILED.set(false);
+    }
+
     private static final java.util.Set<String> POSE_FAILED =
             java.util.concurrent.ConcurrentHashMap.newKeySet();
 

@@ -765,6 +765,10 @@ public final class AutoShot {
                     return;
                 }
                 LOG.info("[autoshot-showcase] 展台就绪，开始取证");
+                // r43：模型引擎数值自检（输出 [TLM/model-check] PASS|FAIL）。
+                if ("1".equals(System.getenv("TLM_MODEL_ENGINE_CHECK"))) {
+                    checkModelEngine();
+                }
                 next(2);
             }
             return;
@@ -918,6 +922,95 @@ public final class AutoShot {
                     + Math.abs(vertical.rx + Math.toRadians(10)) + Math.abs(vertical.rz + Math.toRadians(30));
             if (!(error < 1e-5)) throw new AssertionError("Bedrock pose error=" + error);
             LOG.info("[TLM/pose-check] PASS yaw={} error={}", yaw, error);
+        }
+    }
+
+    /**
+     * r43：模型引擎数值自检（TLM_MODEL_ENGINE_CHECK=1 时执行，全新世界启动即跑一次）。
+     * 全部是确定性数学/契约断言，不依赖像素：
+     * 1) MolangEval 关键子集（三元/比较/math.sin 角度制/别名 canonicalization）；
+     * 2) BedrockController 解析与状态转移（q.ground_speed 驱动的 idle→walk）；
+     * 3) 目录 clip resolver 修复验证：内置 BEDROCK 模型 findOrDefault 可命中，
+     *    且运行时合成条目（含 animation_controllers / animation JSON）能编译出非空 clip/controller；
+     * 4) BedrockClip 新格式（pre/post、lerp_mode=hold、scale 轨道）采样值；
+     * 5) MaidGeoBatch.needsBlend pass 位掩码（pass 3 也要混合）。
+     * 失败打 [TLM/model-check] FAIL 并置 modelCheckFailed，成功打 PASS。
+     */
+    private static boolean modelCheckDone;
+    static boolean modelCheckFailed;
+
+    private static void checkModelEngine() {
+        if (modelCheckDone) return;
+        modelCheckDone = true;
+        double error = 0.0D;
+        StringBuilder note = new StringBuilder();
+        try {
+            // 1) MolangEval
+            var vars = com.github.tartaricacid.touhoulittlemaid.client.bedrock
+                    .MolangEval.standardVars(2.0D, 30.0D, -10.0D, 10.0D, 20.0D, 0.5D, 0.0D, false, true, false);
+            error += Math.abs(com.github.tartaricacid.touhoulittlemaid.client.bedrock.MolangEval
+                    .eval("math.sin(90)", vars) - 1.0D);
+            error += Math.abs(com.github.tartaricacid.touhoulittlemaid.client.bedrock.MolangEval
+                    .eval("(query.health/query.max_health) < 0.6 ? 3 : 1", vars) - 3.0D);
+            error += Math.abs(com.github.tartaricacid.touhoulittlemaid.client.bedrock.MolangEval
+                    .eval("q.anim_time + v.zero", java.util.Map.of("query.anim_time", 1.5D)) - 1.5D);
+            // 2) BedrockController
+            var ctrlJson = com.google.gson.JsonParser.parseString("""
+                    {"format_version":"1.8.0","animation_controllers":{
+                      "controller.animation.tlm.maid":{"initial_state":"idle","states":{
+                        "idle":{"animations":["idle"],"transitions":[{"walk":"query.ground_speed > 0.05"}]},
+                        "walk":{"animations":[{"animation":"walk","blend_weight":"query.ground_speed"}]}}}}}
+                    """).getAsJsonObject();
+            var ctrl = com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController.parse(ctrlJson);
+            var rt = new com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController.Runtime(ctrl);
+            var stepIdle = rt.step("controller.animation.tlm.maid", java.util.Map.of("query.ground_speed", 0.0D));
+            if (!"idle".equals(stepIdle.state())) { error += 1; note.append("idle-state;"); }
+            var stepWalk = rt.step("controller.animation.tlm.maid", java.util.Map.of("query.ground_speed", 0.5D));
+            if (!"walk".equals(stepWalk.state())) { error += 1; note.append("walk-transition;"); }
+            if (stepWalk.layers().isEmpty() || Math.abs(stepWalk.layers().getFirst().weight() - 0.5D) > 1e-6D) {
+                error += 1; note.append("blend-weight;");
+            }
+            // 3) 目录 clip resolver：内置 BEDROCK 条目 findOrDefault 命中且 bedrockClip 不抛
+            var catalog = MaidModelCatalog.get();
+            MaidModelCatalog.Def d = null;
+            for (String id : catalog.modelIds()) {
+                var cand = catalog.findOrDefault(id);
+                if (cand != null && cand.isBedrock()) { d = cand; break; }
+            }
+            if (d == null) { error += 1; note.append("no-bedrock-def;"); }
+            else {
+                if (catalog.findOrDefault(d.modelId()) != d) { error += 1; note.append("resolver-miss;"); }
+                var clip = catalog.bedrockClip(d);   // 内置条目无 animation.json → 空 clip，但不得抛
+                if (clip == null) { error += 1; note.append("clip-null;"); }
+            }
+            // 4) BedrockClip 新格式采样
+            var clipJson = com.google.gson.JsonParser.parseString("""
+                    {"animations":{"a":{"animation_length":1,"bones":{"head":{
+                      "rotation":{"lerp_mode":"hold","0.0":[10,0,0],"1.0":[20,0,0]},
+                      "position":{"0.0":{"post":[0,2,0]},"1.0":{"vector":[0,3,0]}},
+                      "scale":{"0.0":[1,1,1],"1.0":[2,2,2]}}}}}}
+                    """).getAsJsonObject();
+            var clip = com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip.parse(clipJson);
+            var sHold = clip.sample("a", 0.5F).get("head");
+            if (sHold == null || Math.abs(sHold.rotDeg[0] - 10.0F) > 1e-3F) { error += 1; note.append("hold-curve;"); }
+            if (sHold == null || Math.abs(sHold.pos[1] - 2.5F) > 1e-3F) { error += 1; note.append("pre-post;"); }
+            var sc = clip.sampleScale("a", 0.5F).get("head");
+            if (sc == null || Math.abs(sc[0] - 1.5F) > 1e-3F) { error += 1; note.append("scale-track;"); }
+            // 5) pass 混合位掩码
+            if (!com.github.tartaricacid.touhoulittlemaid.client.MaidGeoBatch.needsBlend(3)
+                    || com.github.tartaricacid.touhoulittlemaid.client.MaidGeoBatch.needsBlend(1)
+                    || !com.github.tartaricacid.touhoulittlemaid.client.MaidGeoBatch.needsBlend(2)) {
+                error += 1; note.append("blend-mask;");
+            }
+        } catch (Throwable err) {
+            error = -1;
+            note.append(err.getClass().getName()).append(':').append(err.getMessage());
+        }
+        if (error > 0.0D || error < -0.5D) {
+            modelCheckFailed = true;
+            LOG.error("[TLM/model-check] FAIL error={} {}", error, note);
+        } else {
+            LOG.info("[TLM/model-check] PASS molang+controller+clip+blend all ok");
         }
     }
 
@@ -1298,13 +1391,17 @@ public final class AutoShot {
                 }
             }
             case 1 -> {
-                // r38：等自检真正跑完（54 个用例含长预算的 melee_damage / 空手不攻击），
-                // 不再猜固定 1900 tick —— 之前 53 例就要 ~2080 tick，固定截断会把
-                // 末尾用例（含 r38 新增 case 53）切掉。3600 tick 只是兜底上限。
+                // 等自检真正跑完（r40 已扩到 62 题），主判据仍是 MaidAiSelfTest.isCompleted()。
+                // 兜底上限提到 7200 tick（6 分钟），防止更多用例的总时长超过旧 3600 兜底被中途截图关服。
                 if (com.github.tartaricacid.touhoulittlemaid.runtime.MaidAiSelfTest.isCompleted()
-                        || tick > 3600) {
+                        || tick > 7200) {
                     LOG.info("[autoshot-ai] GECKO swing plays={} samples={}",
                             EntityMaid.SWING_HAND_PLAY_COUNT.get(), EntityMaid.SWING_PREDICATE_TICK.get());
+                    // r43：模型引擎数值自检（Molang/控制器/clip resolver/BedrockClip 新格式/pass 掩码），
+                    // 确定性数学断言，输出 [TLM/model-check] PASS|FAIL 供日志门禁解析。
+                    if ("1".equals(System.getenv("TLM_MODEL_ENGINE_CHECK"))) {
+                        checkModelEngine();
+                    }
                     pendingShot = "ai-02-mid";
                     aiPhase = 2;
                     tick = 0;

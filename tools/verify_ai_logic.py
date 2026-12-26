@@ -164,9 +164,9 @@ def source_contracts():
     panic = slice_class(goals, "class PanicGoal", "class FollowGoal")
     p_can = method_bodies(panic, r"boolean canUse\(EntityMaid maid, MaidPerception p\)\s*\{")[0]
     p_code = strip_comments(p_can)
-    check("PanicGoal.canUse 门控早于 panicTicks 放行",
-          "panicAllowed" in p_code and "panicTicks" in p_code
-          and p_code.index("panicAllowed") < p_code.index("panicTicks"))
+    check("PanicGoal.canUse panicAllowed 门控早于统一引擎 panic 状态放行",
+          "panicAllowed" in p_code and "enginePanicking(maid)" in p_code
+          and p_code.index("panicAllowed") < p_code.index("enginePanicking(maid)"))
     check("PanicGoal.stop 清恐慌计时与逃跑路径",
           "maid.clearPanic()" in panic and "clearPath()" in panic)
 

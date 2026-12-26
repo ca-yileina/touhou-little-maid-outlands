@@ -88,7 +88,7 @@ check("近战举盾限定 attack 任务", '"attack".equals(this.getTaskId())' in
 check("无盾清被动计时", "if (!hasShield) this.passiveShieldTicks = 0" in maid_code)
 check("放下盾判断 activeHand == OFF_HAND", "getActiveHand() == net.minecraft.util.EnumHand.OFF_HAND" in maid_code)
 check("被动举盾加 !isHandActive 门控", "source.isProjectile() && !this.isHandActive()" in maid_code)
-check("近战判定用距离平方", "this.getDistanceSq(target) < 64.0D" in maid_code)
+check("近战格挡判定用距离平方（限定冷却窗口与贴身范围）", "this.getDistanceSq(target) < 4.5D * 4.5D" in maid_code and "this.meleeCooldown > 3" in maid_code)
 
 print("\n=== 5. 睡姿双向同步 ===")
 check("ridingBed 双向赋值", "boolean ridingBed =" in maid_code and "if (isInBed() != ridingBed)" in maid_code)

@@ -128,11 +128,10 @@ public final class EntityDanmaku extends EntityThrowable {
                 return;
             }
         } else if (thrower instanceof EntityMaid maid) {
-            // 女仆弹幕不伤玩家、同主人/同队女仆、主人与同队宠物 —— 对齐上游
-            // EntityDanmaku.onHitEntity 的 Player / same owner / isAlliedTo 过滤。
+            // r40：女仆弹幕穿过友方而不自毁。伤害本就由 isFriendlyFire / MaidCombatEvents 拦截，
+            // 旧版在这里 setDead 等于让站在扇形斜侧的主人/队友用身体吃掉半边弹幕。
             if (com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCombatLogic
                     .isFriendlyFire(maid, hit)) {
-                this.setDead();
                 return;
             }
         }

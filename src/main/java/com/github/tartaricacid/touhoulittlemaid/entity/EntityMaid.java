@@ -938,6 +938,14 @@ public final class EntityMaid extends EntityTameable
      * {@code MaidCombatManager.hurtServer} 的 100 tick 被动格挡）。
      */
     private int passiveShieldTicks;
+    /** r40：当前攻击目标开始持有 tick、苦力怕条令目标钉住截止 tick、普通重评分与换武器节流。 */
+    private int attackTargetSinceTick;
+    private int lastTrackedTargetId = -1;
+    private long creeperTargetPinUntil;
+    private int lastOrdinaryTargetScanTick = -100;
+    private int lastWeaponUpgradeTick = -100;
+    private int weaponHintCacheTick = -1;
+    private boolean weaponHintCacheValue;
     /** 受伤恐慌剩余 tick：低血量被打时触发逃跑（Citadel/Alex's Mobs 的 panic 思路）。 */
     private int panicTicks;
 
@@ -1906,6 +1914,7 @@ public final class EntityMaid extends EntityTameable
     public void clearPanic() {
         this.panicTicks = 0;
         this.setPanicking(false);
+        if (this.brain() != null) this.brain().resetPanicHold();
         // 活动会由下一次 MaidBrainEngine.tick 依据日程自动回退，无需在这里硬改
     }
 
@@ -2166,6 +2175,9 @@ public final class EntityMaid extends EntityTameable
      * 白吃一份食物」。本地 {@link #applyJoy(String)} 把冷却记在私有表里，这里只做纯读判定，
      * 不写任何状态 —— 符合 Goal 的 canUse 必须纯读的约定。
      */
+    /** 自检 / 场景复位用：清空好感度事件冷却，避免跨用例串味（不影响正常游玩）。 */
+    public void resetJoyCooldowns() { this.joyCooldowns.clear(); }
+
     public boolean canApplyJoy(String typeName) {
         if (this.getFavorability() >= MAX_FAVORABILITY) return false;
         JoyType type = JoyType.byName(typeName);
@@ -2704,6 +2716,43 @@ public final class EntityMaid extends EntityTameable
      *
      * @return 当前是否持有一个合法攻击目标（无论本 tick 是否真的扫描了）
      */
+    @Override
+    public void setAttackTarget(net.minecraft.entity.EntityLivingBase target) {
+        super.setAttackTarget(target);
+        int id = target == null ? -1 : target.getEntityId();
+        if (id != this.lastTrackedTargetId) {
+            this.lastTrackedTargetId = id;
+            this.attackTargetSinceTick = this.ticksExisted;
+        }
+    }
+
+    /** 当前目标已持有的 tick 数（用于同档紧急事件切换承诺，防交叉火力来回换目标）。 */
+    public int getAttackTargetSinceTick() { return this.attackTargetSinceTick; }
+
+    /** 苦力怕条令钉住目标：避免同一 tick 后面的 priorityTarget 把补刀/护主目标又改写掉。 */
+    public void pinCreeperTarget(net.minecraft.entity.monster.EntityCreeper creeper) {
+        this.creeperTargetPinUntil = (long) this.ticksExisted + 8L;
+        this.setAttackTarget(creeper);
+    }
+
+    public boolean isCreeperTargetPinned() {
+        return this.creeperTargetPinUntil > this.ticksExisted
+                && this.getAttackTarget() instanceof net.minecraft.entity.monster.EntityCreeper;
+    }
+
+    public void clearCreeperTargetPin() { this.creeperTargetPinUntil = 0L; }
+
+    public int getLastOrdinaryTargetScanTick() { return this.lastOrdinaryTargetScanTick; }
+    public void setLastOrdinaryTargetScanTick(int tick) { this.lastOrdinaryTargetScanTick = tick; }
+    public int getLastWeaponUpgradeTick() { return this.lastWeaponUpgradeTick; }
+    public void setLastWeaponUpgradeTick(int tick) { this.lastWeaponUpgradeTick = tick; }
+    public int getWeaponHintCacheTick() { return this.weaponHintCacheTick; }
+    public boolean getWeaponHintCacheValue() { return this.weaponHintCacheValue; }
+    public void setWeaponHintCache(int tick, boolean value) {
+        this.weaponHintCacheTick = tick;
+        this.weaponHintCacheValue = value;
+    }
+
     public boolean tryRefreshAttackTarget() {
         // r38：空手 / 主手没有适用武器时不索敌、不执行攻击任务（对齐上游 TaskAttack
         // 的 hasAssaultWeapon 前置）。先从背包补一把适用武器，补不到就清目标返回。
@@ -2715,7 +2764,7 @@ public final class EntityMaid extends EntityTameable
         }
         net.minecraft.entity.EntityLivingBase target = this.getAttackTarget();
         if (com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCombatLogic
-                .isValidTarget(this, target)) {
+                .isValidTarget(this, target) && !this.isAbandonedTarget(target)) {
             return true;
         }
         // 目标失效：距上次扫描达到间隔就立即重扫（时间戳判据，不会错过窗口）
@@ -2807,13 +2856,13 @@ public final class EntityMaid extends EntityTameable
         if (!"attack".equals(this.getTaskId())) this.passiveShieldTicks = 0;
         // v120 被动举盾计时（被投射物命中后 100 tick）：每 tick 递减，独立于攻击目标。
         if (this.passiveShieldTicks > 0) this.passiveShieldTicks--;
-        // 近战举盾只在「attack」任务、目标存活且在 8 格内时触发。
-        // 关键：不能对 ranged_attack 等任务举盾——否则副手盾会抢占 activeHand，
-        // 让主手弓永远拉不满，表现为「持盾弓手 100 tick 射 0 箭」。
+        // r40 时机格挡：不再 8 格内常驻举盾（举盾把移动压到 20% 导致追怪像爬）。
+        // 只在刚挥完刀的冷却窗口内、目标已贴近（≤4.5 格）时举盾，冷却将尽（≤3 tick）就放下准备出手；
+        // 追击途中保持空手全速奔跑。投射物被动举盾 passiveShieldTicks 照旧叠加。
         net.minecraft.entity.EntityLivingBase target = this.getAttackTarget();
-        boolean meleeGuard = hasShield && !this.isSitting() && !this.isInBed()
-                && "attack".equals(this.getTaskId())
-                && target != null && target.isEntityAlive() && this.getDistanceSq(target) < 64.0D;
+        boolean meleeGuard = hasShield && !this.isSitting() && !this.isInBed() && !this.getLeashed()
+                && "attack".equals(this.getTaskId()) && this.meleeCooldown > 3
+                && target != null && target.isEntityAlive() && this.getDistanceSq(target) < 4.5D * 4.5D;
         if (meleeGuard || this.passiveShieldTicks > 0) {
             if (!this.isHandActive()) {
                 this.setActiveHand(net.minecraft.util.EnumHand.OFF_HAND);

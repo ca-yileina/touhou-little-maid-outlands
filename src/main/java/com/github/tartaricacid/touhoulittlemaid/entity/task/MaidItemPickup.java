@@ -72,8 +72,16 @@ public final class MaidItemPickup {
     }
 
     /** 吸收半径内的掉落物，返回成功吸走的堆数。 */
+    private static final java.util.Map<EntityMaid, Long> LAST_ABSORB_TICK =
+            new java.util.WeakHashMap<>();
+
     public static int absorbNearby(EntityMaid maid, double radius) {
         if (maid.world == null || maid.world.isRemote) return 0;
+        // r44：原实现每 tick 跑 4 次 AABB 查询（战斗中也在跑），群战掉一地箭/经验球时分配量惊人；
+        // 2 tick 节流把开销减半而拾取手感不变（每秒仍能吸 10 次）。
+        Long lastTick = LAST_ABSORB_TICK.get(maid);
+        if (lastTick != null && maid.ticksExisted - lastTick < 2L) return 0;
+        LAST_ABSORB_TICK.put(maid, (long) maid.ticksExisted);
         MaidConfigData26.PickType type = maid.getConfigData().pickType();
         int taken = 0;
         if (type != MaidConfigData26.PickType.XP) {

@@ -221,6 +221,9 @@ public final class GeoRenderMaid extends GeoEntityRenderer<EntityMaid> {
             // RenderLiving 会捕获 renderModel 内部的异常，需要在进入它之前确认几何。
             var model = nativeRenderer.resolve(maid);
             if (model == null) {
+                // r43：几何解析失败/无可绘制面也要记入 NATIVE_FAILED，便于 [TLM/dispatch] 归因
+                // （此前只有抛异常路径才记 failed=NATIVE，resolve()==null 表现为 route=NATIVE 后静默回退）。
+                Route.NATIVE_FAILED.logged.add(maid.getModelId());
                 renderFallback(maid, x, y, z, entityYaw, partialTicks, "native-unavailable");
                 return;
             }

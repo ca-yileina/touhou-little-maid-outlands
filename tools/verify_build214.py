@@ -146,7 +146,7 @@ check("扣蓝 + 冷却 + cast 核心链路",
       "wandConsumeMana.invoke" in wiz and "setCurrentCooldown.invoke" in wiz and "spellCast.invoke" in wiz)
 check("API 不兼容安全降级", "disable(e)" in wiz and "compatible Wizardry API" in wiz)
 check("无 placeholder/NPE 痕迹", "placeholder" not in wiz and "== null ? null" not in wiz)
-check("attack 接入 Wizardry 施法", ".tryCast(maid, target)" in atk and "WizardryCompat.isWand(held)" in atk)
+check("attack 接入 Wizardry 施法（细分结果与近战兜底）", ".tryCastDetailed(maid, target)" in atk and "WizardryCompat.isWand(held)" in atk)
 check("EntityMaid tick 推进法杖冷却", "WizardryCompat.tickHeldWand(this)" in maid)
 
 print("\n=== 6. Java 8→25 现代化重构 ===")

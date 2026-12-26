@@ -4,6 +4,8 @@ import com.github.tartaricacid.touhoulittlemaid.ai.BrainMemory;
 import com.github.tartaricacid.touhoulittlemaid.ai.ApproachMemory;
 import com.github.tartaricacid.touhoulittlemaid.ai.BehaviorScope;
 import com.github.tartaricacid.touhoulittlemaid.ai.MaidActivity;
+import com.github.tartaricacid.touhoulittlemaid.ai.MaidFoodPolicy;
+import com.github.tartaricacid.touhoulittlemaid.ai.ReachabilityPolicy;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.JoySeating;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidReachability;
@@ -15,6 +17,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraftforge.oredict.OreDictionary;
 
@@ -46,6 +49,10 @@ public final class MaidPerception {
 
     private long now;
     private final ApproachMemory<java.util.UUID> pickupProgress = new ApproachMemory<>();
+    private final ApproachMemory<BlockPos> edibleProgress = new ApproachMemory<>();
+    /** r42：跨 Goal 共享的方块可达性短时缓存（位置格/家模式变化时自动失效）。 */
+    private final ReachabilityPolicy.Cache reachCache = new ReachabilityPolicy.Cache();
+    private boolean threatNearNow;
     private net.minecraft.world.World observedWorld;
     private final BrainMemory<EntityLivingBase> hostile = new BrainMemory<>();
     private final BrainMemory<net.minecraft.entity.Entity> wantedItem = new BrainMemory<>();
@@ -90,6 +97,10 @@ public final class MaidPerception {
             hostile.remember(threat, now, INTERVAL);
         }
         currentDistanceToThreat = threat == null ? Double.MAX_VALUE : maid.getDistance(threat);
+        // r41：统一威胁快照（含存活/世界/距离与每 tick 视线复核），消除 5 tick 缓存期隔墙残留。
+        threatNearNow = threat != null && threat.isEntityAlive() && !threat.isDead
+                && threat.world == maid.world && threat != owner
+                && currentDistanceToThreat <= 8.0D && maid.canEntityBeSeen(threat);
     }
 
     /** 每个 tick 调用；只有实体扫描受 {@link #INTERVAL} 限制。 */
@@ -126,6 +137,12 @@ public final class MaidPerception {
         }
         if (!maid.isPickup()) {
             pickupProgress.clear();
+            forgetPickup();
+        } else if (maid.getAttackTarget() != null && maid.getAttackTarget().isEntityAlive()
+                && com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCombatLogic
+                        .isCombatTask(maid)) {
+            // r44：正在交战时不做拾取寻路 BFS（PickupGoal 优先级低于 COMBAT 也不会启动），
+            // 战斗结束下一 tick 照常恢复拾取感知。
             forgetPickup();
         } else {
             var item = pickup();
@@ -227,7 +244,8 @@ public final class MaidPerception {
     public static boolean isTemptation(ItemStack stack) {
         if (stack.isEmpty()) return false;
         Item item = stack.getItem();
-        return item == Items.CAKE || item == Items.PUMPKIN_PIE || item == Items.COOKIE;
+        ResourceLocation name = Item.REGISTRY.getNameForObject(item);
+        return MaidFoodPolicy.isTemptation(name == null ? null : name.toString());
     }
 
     /**
@@ -253,18 +271,27 @@ public final class MaidPerception {
         if (block == Blocks.CAKE) return true;
         Item item = Item.getItemFromBlock(block);
         if (item == null || item == Items.AIR) return false;
-        for (ItemStack ore : OreDictionary.getOres("cake")) {
-            if (!ore.isEmpty() && ore.getItem() == item) return true;
+        // 上游 OreDictionary 的 cake 等价（保留原版/矿物词典蛋糕快速通道）。
+        ItemStack blockStack = new ItemStack(block);
+        if (OreDictionary.containsMatch(false, OreDictionary.getOres("cake"), blockStack)) return true;
+        // r42：额外可偷吃标签由 MaidFoodPolicy 数据化驱动（默认 maid_edible，可注册扩展）。
+        // containsMatch 以方块 ItemStack 匹配，兼容按 block 或 ItemBlock 注册的模组方框。
+        for (String tag : MaidFoodPolicy.edibleOres()) {
+            if ("cake".equals(tag)) continue;
+            if (OreDictionary.containsMatch(false, OreDictionary.getOres(tag), blockStack)) return true;
         }
         return false;
     }
+
+    /** r42：可偷吃 / 可当在家餐的方块（同 {@link #isEdibleCake}，为语义清晰保留别名）。 */
+    public static boolean isEdibleBlock(IBlockState state) { return isEdibleCake(state); }
 
     /** 该蛋糕方块是否支持逐口 BITES（只有原版 BlockCake 有此属性）。 */
     public static boolean isBiteCake(IBlockState state) {
         return state != null && state.getBlock() == Blocks.CAKE;
     }
 
-    private static BlockPos findEdible(EntityMaid maid) {
+    private BlockPos findEdible(EntityMaid maid) {
         int radius = Math.min(5, maid.getWorkRange());
         EntityLivingBase owner = maid.getOwner();
         boolean homeMode = maid.isHomeModeEnable();
@@ -274,12 +301,18 @@ public final class MaidPerception {
         for (BlockPos pos : BlockPos.getAllInBox(
                 center.add(-radius, -2, -radius), center.add(radius, 2, radius))) {
             if (!maid.world.isBlockLoaded(pos) || !isEdibleCake(maid.world.getBlockState(pos))) continue;
+            if (edibleProgress.blocked(pos, now)) continue;
             // 对齐 26.1 MaidMoveToBlockTask.searchForDestination() 的
             // maid.isWithinHome(pos)：设了家园中心+半径时，偷吃目标必须在家园内。
             // 与拾取(findPickup)/睡眠(MaidSleeping)/在家餐(findMealBlock)共用同一份
             // withinHome 规则——此前唯独偷吃漏掉这一判定，女仆会为了家园外的蛋糕
             // 越界跑走。未设家园时 withinHome 恒 true，行为不变。
             if (!withinHome(maid, pos)) continue;
+            // r42：已知不可达的目标直接跳过，不把同一墙后方块反复交给 Goal 探测。
+            int cx = ReachabilityPolicy.cellOf(maid.posX);
+            int cz = ReachabilityPolicy.cellOf(maid.posZ);
+            Boolean known = reachCache.get(pos.toLong(), now, cx, cz, homeMode);
+            if (Boolean.FALSE.equals(known)) continue;
             // 26.1：非家模式时，可偷吃的目标必须在主人 8 格内
             if (!homeMode && owner != null
                     && pos.distanceSqToCenter(owner.posX, owner.posY, owner.posZ) > 64.0D) continue;
@@ -316,6 +349,7 @@ public final class MaidPerception {
                 : maid.world.getEntitiesWithinAABB(net.minecraft.entity.Entity.class, box)) {
             if (!com.github.tartaricacid.touhoulittlemaid.entity.task.MaidItemPickup
                     .isPickupTarget(maid, entity)) continue;
+            if (!MaidTargets.available(maid, entity)) continue;
             if (maid.getDistanceSq(entity) > maxDistSq) continue;
             if (!withinHome(maid, new BlockPos(entity))) continue;
             // 上游只为可见、未落水的实体安排路径，脚边吸收单独处理。
@@ -368,8 +402,7 @@ public final class MaidPerception {
      * 但那股扫描每 tick 跑一次；现在改成 5 tick 一次并保留真实实体引用。
      */
     public boolean threatNear() {
-        return threat != null && !threat.isDead
-                && threat != owner && currentDistanceToThreat <= 8.0D;
+        return threatNearNow;
     }
 
     /** 强制下一 tick 重新扫描（例如目标刚死、刚被攻击）。 */
@@ -380,12 +413,74 @@ public final class MaidPerception {
 
     public boolean trackPickup(EntityMaid maid, net.minecraft.entity.Entity target) {
         if (pickupProgress.observe(target.getUniqueID(), maid.getDistance(target), now)) return true;
-        forgetPickup();
+        rejectPickup(target);
         return false;
     }
 
+    /** r41：抢预约失败或接近无进展时把目标 UUID 写入短期黑名单再清缓存，重扫不会立刻选回同一物品。 */
+    public void rejectPickup(net.minecraft.entity.Entity target) {
+        if (target != null) pickupProgress.reject(target.getUniqueID(), now);
+        forgetPickup();
+    }
+
+    /**
+     * r42：带共享缓存的方块可达性查询。
+     *
+     * <p>只在 {@code start}/{@code tick}/感知刷新中调用（{@code canUse} 保持纯读）；
+     * 近距离取食点（≤1.5 格）免探测，避免 1.12.2 {@code findPath} 在「起点即最近节点」
+     * 时返回 null 误判。探测结果同时供 Work/Steal/HomeMeal/Wander 复用。
+     */
+    public boolean reachable(EntityMaid maid, BlockPos pos) {
+        if (pos == null || maid == null) return false;
+        BlockPos key = pos.toImmutable();
+        boolean homeMode = maid.isHomeModeEnable();
+        int cx = ReachabilityPolicy.cellOf(maid.posX);
+        int cz = ReachabilityPolicy.cellOf(maid.posZ);
+        if (!withinHome(maid, pos)) {
+            reachCache.reject(key.toLong(), now, cx, cz, homeMode);
+            return false;
+        }
+        Boolean cached = reachCache.get(key.toLong(), now, cx, cz, homeMode);
+        if (cached != null) return cached;
+        boolean ok = key.distanceSqToCenter(maid.posX, maid.posY, maid.posZ) <= 2.25D
+                || MaidMovement.canReach(maid, key);
+        reachCache.record(key.toLong(), ok, now, cx, cz, homeMode);
+        return ok;
+    }
+
+    /** r42：目标被拒或移动停滞时写一条短期「不可达」结论，供其它 Goal 共用。 */
+    public void rejectReachable(EntityMaid maid, BlockPos pos) {
+        if (maid == null || pos == null) return;
+        reachCache.reject(pos.toImmutable().toLong(), now,
+                ReachabilityPolicy.cellOf(maid.posX), ReachabilityPolicy.cellOf(maid.posZ),
+                maid.isHomeModeEnable());
+    }
+
+    /** r41：不可达蛋糕写入短期位置黑名单并清缓存，下一次重扫直接给第二块可达蛋糕。 */
+    public void rejectEdible(BlockPos pos) {
+        if (pos != null) edibleProgress.reject(pos.toImmutable(), now);
+        forgetEdible();
+    }
+
+    /** r42：供 HomeMealGoal 查询目标是否已被 r41 偷吃黑名单拒绝。 */
+    public boolean edibleBlocked(BlockPos pos, long tick) {
+        return pos != null && edibleProgress.blocked(pos, tick);
+    }
+
+    /** r42：把外部 canReach 探测结果写入共享缓存。 */
+    public void recordReachable(EntityMaid maid, BlockPos pos, boolean reachable) {
+        if (maid == null || pos == null) return;
+        reachCache.record(pos.toImmutable().toLong(), reachable, now,
+                ReachabilityPolicy.cellOf(maid.posX), ReachabilityPolicy.cellOf(maid.posZ),
+                maid.isHomeModeEnable());
+    }
+
+    public int reachableCacheSize() { return reachCache.size(); }
+
     public void forgetGround() {
         pickupProgress.clear();
+        edibleProgress.clear();
+        reachCache.clear();
         forgetPickup();
         forgetEdible();
         seat = null;

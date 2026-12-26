@@ -105,7 +105,7 @@ def group_five_filters():
     check("pickup 有 withinHome", "withinHome(maid, new BlockPos(entity))" in pick)
 
     # 2) 可偷吃方块（本轮修复点）
-    edible = method_body(read(PERCEPT), "private static BlockPos findEdible(EntityMaid maid)")
+    edible = method_body(read(PERCEPT), "private BlockPos findEdible(EntityMaid maid)")
     check("edible 有 withinHome（本轮修复）", "withinHome(maid, pos)" in edible,
           "findEdible 必须对候选蛋糕做家园过滤")
 
@@ -131,7 +131,7 @@ def group_five_filters():
 
 def group_fix_precision():
     print("[C] 修复精度：判定在扫描循环内、先于距离/占用筛选")
-    edible = method_body(read(PERCEPT), "private static BlockPos findEdible(EntityMaid maid)")
+    edible = method_body(read(PERCEPT), "private BlockPos findEdible(EntityMaid maid)")
     joy = method_body(read(JOY), "private static BlockPos findTarget(EntityMaid maid)")
 
     # 修复必须落在循环体内（getAllInBox / loadedTileEntityList 之后），不是方法开头的空判断
@@ -157,7 +157,7 @@ def group_no_overreach():
     print("[D] 不过度修改：未引入 canReach 性能退化改动；enableEating 门控对齐上游")
     per = read(PERCEPT)
     # canReach 在感知层 findEdible 中不应新增（与 findPickup 同属轻量层，避免多候选 A*）
-    edible = method_body(per, "private static BlockPos findEdible(EntityMaid maid)")
+    edible = method_body(per, "private BlockPos findEdible(EntityMaid maid)")
     check("findEdible 未在轻量感知层引入 canReach（避免多候选 A*）",
           "canReach" not in edible)
     # r17 勘误：旧断言写「enableEating 上游默认 true 且无覆盖，本地不应硬造」——

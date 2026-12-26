@@ -35,6 +35,14 @@ public final class FeedAnimalTaskExecutor implements MaidTaskExecutor {
     @Override
     public String taskId() { return "feed_animal"; }
 
+    @Override public boolean hasWorkTarget() { return this.target != null || this.attackTarget != null; }
+
+    @Override public long nextIdleWorkTick(long now) {
+        if (hasWorkTarget()) return now;
+        long gate = Math.max(this.nextFeedTick, this.nextSearchTick);
+        return Math.max(gate, now + idleRetryTicks());
+    }
+
     @Override
     public boolean tick(EntityMaid maid) {
         if (maid.world == null || maid.world.isRemote) return false;

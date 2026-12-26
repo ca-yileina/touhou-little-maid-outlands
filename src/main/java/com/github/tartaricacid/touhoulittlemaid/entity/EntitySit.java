@@ -274,13 +274,23 @@ public class EntitySit extends Entity {
      */
     private boolean allowsSitting(EntityMaid maid, MaidActivity activity) {
         return switch (activity) {
-            case IDLE, RIDE_IDLE -> true;
+            case IDLE, RIDE_IDLE -> { yield idleSeatAllowed(maid); }
             case WORK, RIDE_WORK -> {
                 MaidTaskExecutor task = maid.taskExecutor();
                 yield task != null && task.canSitInJoy(maid, getJoyType());
             }
             default -> false;
         };
+    }
+
+    /** r41：IDLE 座椅在主人近处照常保留；主人走远到 FOLLOW 线外时让她起身步行跟上（不瞬移）。 */
+    private boolean idleSeatAllowed(EntityMaid maid) {
+        net.minecraft.entity.EntityLivingBase owner = maid.getOwner();
+        if (owner == null || !owner.isEntityAlive() || owner.world != maid.world) return true;
+        if (owner instanceof net.minecraft.entity.player.EntityPlayer p && p.isSpectator()) return true;
+        double threshold = Math.max(com.github.tartaricacid.touhoulittlemaid.ai.DailyBrainPolicy.IDLE_SEAT_OWNER_RELEASE_MIN,
+                com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGoals.FollowGoal.startDistance(maid) + 4.0D);
+        return com.github.tartaricacid.touhoulittlemaid.ai.DailyBrainPolicy.idleJoySeatAllowed(maid.getDistance(owner), threshold);
     }
 
     /** 这是不是一张床的坐垫。 */

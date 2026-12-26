@@ -97,7 +97,7 @@ def source_contract():
     check("A1 保留 getAttackTarget 让位路径", "getAttackTarget()" in code)
     check("A2 保留 isCombatTask 门控", "isCombatTask" in code)
     check("A3 感知阶段先写入合法目标，仲裁不依据未确认威胁让位", "threatNear()" not in code)
-    check("A4 非工作活动也不让位", "CombatGoal.working(maid)" in code)
+    check("A4 活动模式统一走 CombatPolicy 许可（非恐慌可持战斗模式）", "canHoldCombatMode" in code and "CombatPolicy" in code)
     check("A5 剔除失效目标", "isValidTarget(maid, target)" in code)
     check("A6 使用与接管方一致的目标半径", "withinAttackLeash(maid, target)" in code and "+ 4" not in code)
 
@@ -111,14 +111,15 @@ def behavior_sim():
     #   withinHome：目标是否在家园范围内
     # 修复前 busyFighting = attackTarget 有效 or threatNear
     # 感知先尝试锁定合法目标。扫描冷却时即便有近身威胁也不空让位。
-    def busy(old, has_attack_target, threat_near, valid, in_home, scan=True, working=True):
+    def busy(old, has_attack_target, threat_near, valid, in_home, scan=True, working=True, reactive=False):
         if old:
             return has_attack_target or threat_near
         selected = has_attack_target or (scan and threat_near and valid and in_home)
-        return working and selected and valid and in_home
+        return (working or reactive) and selected and valid and in_home
 
     check("扫描尚未命中保持跟随", not busy(False, False, True, True, True, scan=False))
-    check("非工作期保持跟随", not busy(False, True, True, True, True, working=False))
+    check("非工作期对普通威胁仍保持跟随", not busy(False, True, True, True, True, working=False))
+    check("非工作期对反应式自卫/护主目标允许让位（须合法可接管）", busy(False, True, True, True, True, working=False, reactive=True))
     check("越界目标不让位", not busy(False, True, True, True, False))
 
     # 接管链：FOLLOW 让位后，谁能接管导航？

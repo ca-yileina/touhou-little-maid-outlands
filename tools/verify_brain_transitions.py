@@ -19,10 +19,10 @@ count = int(re.search(r'caseIndex >= (\d+)', suite).group(1))
 checks = {
     '自检清单连续、无重名': len(set(n for _, n in cases)) == count and [int(i) for i, _ in cases] == list(range(count)),
     '移动行为结束后交还路径': 'if (goal.requiresMovement()) MaidMovement.releasePath(maid);' in scheduler,
-    '空转任务清理旧路径': 'if (!busy) MaidMovement.releasePath(maid);' in goals.split('class WorkGoal', 1)[1].split('class PickupGoal', 1)[0]
+    '空转任务清理旧路径': 'if (!busy && !holdingTarget) MaidMovement.releasePath(maid);' in goals.split('class WorkGoal', 1)[1].split('class PickupGoal', 1)[0]
         and 'if (maid.getMoveHelper().isUpdating()) stopDirectMove(maid);' in source('entity/ai/MaidMovement'),
-    '恐慌启停与活动层共用判断': goals.count('return p.threatNear();') >= 2,
-    '远距离重聚兼顾战斗范围和传送距离': 'p.ownerDistance() > MaidCombatLogic.attackLeashRadius(maid)' in goals and 'p.ownerDistance() >= teleportDistance(maid)' in goals,
+    '恐慌启停与活动层共用判断': goals.count('enginePanicking(maid)') >= 3 and 'lastDecision().panicking()' in goals,
+    '远距离重聚兼顾战斗范围和传送距离': 'combatBlocksFollow' in goals and 'teleportDistance(maid)' in goals and 'MaidCombatLogic.attackLeashRadius(maid)' in goals,
     '漫游落点受家园限制': 'MaidPerception.withinHome(maid, spot)' in goals,
     '拾取扫描和实际吸收检查延迟': 'item.cannotPickup()' in pickup and 'entity.cannotPickup()' in pickup,
     '喂食和畜群计数排除女仆': '!(animal instanceof EntityMaid)' in feed and '!maid.isInLove()' in suite,

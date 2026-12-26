@@ -221,9 +221,9 @@ public final class MaidBrainAi extends EntityAIBase {
         net.minecraft.entity.monster.EntityCreeper danger = MaidCreeperDefense.selfThreat(maid);
         if (danger != null) {
             if (MaidCreeperDefense.canFinish(maid, danger)) {
-                // 算得完（可能多刀）：不撤，锁定这只苦力怕交给正常近战结算（爆炸不会发生）。
+                // 算得完（可能多刀）：不撤，钉住这只苦力怕交给正常近战结算（不被同 tick 其它仇恨改写）。
                 endBlastEvade();
-                maid.setAttackTarget(danger);
+                maid.pinCreeperTarget(danger);
                 return;
             }
             if (!evadingBlast) beginBlastEvade(danger);
@@ -239,18 +239,31 @@ public final class MaidBrainAi extends EntityAIBase {
         // 自己不在杀伤圈内：主人在圈内时，战斗女仆把该苦力怕纳入目标（远程在安全距离射杀）。
         if (owner != null) {
             net.minecraft.entity.monster.EntityCreeper threat = MaidCreeperDefense.ownerThreat(maid);
-            if (threat != null
-                    && MaidCombatLogic.isCombatTask(maid) && MaidCombatLogic.isValidTarget(maid, threat)
-                    && MaidCombatLogic.canEngage(maid)   // r39：修 r38 过严，手里/背包有武器就能护主
+            if (threat != null && MaidCombatLogic.isCombatTask(maid) && MaidCombatLogic.isValidTarget(maid, threat)
+                    && MaidCombatLogic.canEngage(maid)
                     && MaidCombatLogic.withinAttackLeash(maid, threat) && maid.canEntityBeSeen(threat)) {
                 endBlastEvade();
-                maid.setAttackTarget(threat);
+                maid.pinCreeperTarget(threat);
                 return;
             }
         }
 
         if (evadingBlast && MaidCreeperDefense.stillArmed(maid, blastSource)) {
-            // 刚跨过安全边界时保持距离，防止追击或跟随把女仆拉回爆心。
+            // r40：远程战斗女仆一旦已撤出杀伤圈且引信还在烧，不再原地站桩等它炸完，
+            // 而是交还调度器，由 ranged() 在圈外缓冲线边退边射（尤其苦力怕走向主人时不能干看）。
+            boolean clearNow = com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine
+                    .clear(maid.getDistanceSq(blastSource), blastSource.getPowered());
+            if (clearNow
+                    && com.github.tartaricacid.touhoulittlemaid.playbook.CombatRange26.isRangedTask(maid.getTaskId())
+                    && MaidCombatLogic.canEngage(maid) && MaidCombatLogic.isValidTarget(maid, blastSource)
+                    && !maid.isAbandonedTarget(blastSource)
+                    && MaidCombatLogic.withinAttackLeash(maid, blastSource)
+                    && maid.canEntityBeSeen(blastSource)) {
+                endBlastEvade();
+                maid.setAttackTarget(blastSource);
+                return;
+            }
+            // 未出圈者/近战与非战斗：刚跨过安全边界时保持距离，防止追击或跟随把女仆拉回爆心。
             stopEvadeSprint();
             maid.setMoveStrafing(0);
             maid.getNavigator().clearPath();
@@ -336,6 +349,13 @@ public final class MaidBrainAi extends EntityAIBase {
         maid.brain().tick(maid.buildBrainContext(perception));
         maid.applyBrainDecision(maid.brain().lastDecision());
         MaidActivity activity = maid.brain().activity();
+        // r42：骑乘时调度器挂起，补上 RIDE_IDLE / RIDE_REST 的近身威胁注视与表情反应
+        // （不解散玩家载具、不新增导航，保持骑乘状态机不变）。
+        // 近身威胁会把活动压成 PANIC（优先于 RIDE_*），两种状态都要给出骑乘注视/受惊反应。
+        if (activity == MaidActivity.RIDE_IDLE || activity == MaidActivity.RIDE_REST
+                || activity == MaidActivity.PANIC) {
+            rideThreatReaction(maid, perception);
+        }
         var task = maid.taskExecutor();
         boolean working = false;
         maid.tickMeleeCooldown();
@@ -375,6 +395,16 @@ public final class MaidBrainAi extends EntityAIBase {
         }
         if (!rideLook.canContinue(maid, perception)) rideLook.start(maid, perception);
         rideLook.tick(maid, perception);
+    }
+
+    /** r42：骑乘休息/待机期间对 8 格内威胁的注视与受惊表情，不打断载具跟随。 */
+    private void rideThreatReaction(EntityMaid maid,
+                                    com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidPerception p) {
+        net.minecraft.entity.EntityLivingBase threat = p.threat();
+        if (threat == null || !threat.isEntityAlive() || !p.threatNear()) return;
+        maid.getLookHelper().setLookPositionWithEntity(threat, 30.0F, 30.0F);
+        com.github.tartaricacid.touhoulittlemaid.emote.MaidEmote.onHurt(maid,
+                com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid.ENABLE_EMOTE);
     }
 
     private void endPassenger() {
@@ -476,7 +506,7 @@ public final class MaidBrainAi extends EntityAIBase {
         //      正交行为：副手是盾且 8 格内有攻击目标时举盾，与 Goal 仲裁并存。
         //      放在感知之后，读的是本 tick 刚刷新的 getAttackTarget()。
         //      撤离期间跳过：此刻 8 格内几乎必然有目标，举起盾反而跑不快。
-        if (!evadingBlast) maid.updateShieldBlock();
+        if (!evadingBlast && !seekingAir) maid.updateShieldBlock();
 
         // 2.7) 脚边拾取（正交层）—— 对齐 26.1「拾取是 CORE 常驻行为，可与跟随并行」。
         //      此前近身吸收只写在 PickupGoal.tick 里，而调度器 acquire() 遇到正在
@@ -503,8 +533,9 @@ public final class MaidBrainAi extends EntityAIBase {
         com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCombatLogic
                 .refreshAttackTarget(maid);
         scheduler.tickGoals();
-        // 4.5) MaidAwaitTask：家模式下目标越出家园立即清路径（含直走兜底）。
-        MaidMovement.enforceHomeBoundary(maid);
+        // 4.5) MaidAwaitTask：家模式下目标越出家园立即清路径（含直走兜底）；
+        //      r41 恐慌逃生期间豁免——逃跑本就需允许越过家园逻辑边界，恐慌退出后自动恢复约束。
+        if (!maid.brain().lastDecision().panicking()) MaidMovement.enforceHomeBoundary(maid);
 
         // 5) 全局寻路卡住自救（正交层）—— 对齐 26.1 MaidTeleportManager。
         //    放在仲裁之后：读到的是本 tick 目标刚设下的导航意图。

@@ -161,7 +161,7 @@ def main():
     giveup = atk[atk.find("chaseNoPathTicks"):atk.find("return canShoot")]
     check("攻击执行器不再写苦力怕专属退避/计时例外",
           "creeperFusing" not in atk and "isCreeperFusing" not in atk
-          and "!needsRepath" in giveup,
+          and "approaching" in giveup and "needsRepath" in atk,
           "仍残留旧苦力怕专属分支")
 
     print("G10. canReach 边界漏判")

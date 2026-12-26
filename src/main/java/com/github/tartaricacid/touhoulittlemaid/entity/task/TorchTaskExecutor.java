@@ -50,6 +50,12 @@ public final class TorchTaskExecutor implements MaidTaskExecutor {
     @Override
     public String taskId() { return "torch"; }
 
+    @Override public boolean hasWorkTarget() { return this.target != null; }
+
+    @Override public long nextIdleWorkTick(long now) {
+        return this.target != null ? now : Math.max(this.scanCooldown, now + idleRetryTicks());
+    }
+
     @Override
     public boolean tick(EntityMaid maid) {
         World world = maid.world;

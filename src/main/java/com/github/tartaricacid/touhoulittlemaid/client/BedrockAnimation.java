@@ -269,6 +269,56 @@ public final class BedrockAnimation {
         }
     }
 
+    /**
+     * r43：控制器状态层（默认 OPT-IN，仅 {@code TLM_MODEL_CONTROLLER=1} 生效）。
+     * 在 {@link #applyClips} 的确定性 pick/fallback 之前叠加按 Molang 条件选出的
+     * {@code blend_weight} 动画层；任何异常或空控制器一律静默跳过，保持 r42 行为。
+     */
+    private static void applyControllers(Ctx c,
+                                         com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip clip,
+                                         List<String> scripts, float ageTicks, EntityMaid maid) {
+        if (!CONTROLLER_ENABLED || clip == null || clip.isEmpty() || maid == null) return;
+        try {
+            var def = CONTROLLER_RESOLVER.apply(maid.getModelId());
+            if (def == null || def.isEmpty()) { lastControllerState = ""; return; }
+            var runtime = CONTROLLER_RUNTIME.computeIfAbsent(maid,
+                    k -> new com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController.Runtime(def));
+            String ctrl = def.controllerNames().iterator().next();
+            Map<String, Double> vars = com.github.tartaricacid.touhoulittlemaid.client.bedrock
+                    .MolangEval.standardVars(ageTicks / 20.0F, c.headYaw, c.headPitch,
+                            maid.getHealth(), maid.getMaxHealth(), c.limbSwing, c.amount,
+                            false, !maid.getHeldItemMainhand().isEmpty(),
+                            !maid.getHeldItemOffhand().isEmpty());
+            vars.put("query.swing", (double) c.swing);
+            vars.put("query.use_weight", (double) c.useWeight);
+            vars.put("query.sit_weight", (double) c.sitWeight);
+            vars.put("query.sleep_weight", (double) c.sleepWeight);
+            vars.put("query.swim_weight", (double) c.swimWeight);
+            var step = runtime.step(ctrl, vars);
+            lastControllerState = step.state();
+            float seconds = ageTicks / 20.0F;
+            for (var layer : step.layers()) {
+                var sampled = clip.sample(layer.animation(), seconds);
+                for (var e : sampled.entrySet()) {
+                    var s = e.getValue();
+                    if (s.rotDeg != null) {
+                        c.addRot(e.getKey(), Ctx.X, s.rotDeg[0] * DEG * (float) layer.weight());
+                        c.addRot(e.getKey(), Ctx.Y, s.rotDeg[1] * DEG * (float) layer.weight());
+                        c.addRot(e.getKey(), Ctx.Z, s.rotDeg[2] * DEG * (float) layer.weight());
+                    }
+                    if (s.pos != null && BEDROCK_ANIM_POS_ENABLED) {
+                        c.offsetX(e.getKey(), s.pos[0] * (float) layer.weight());
+                        c.offsetY(e.getKey(), s.pos[1] * (float) layer.weight());
+                        c.offsetZ(e.getKey(), s.pos[2] * (float) layer.weight());
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            warnOnce("ctrl:" + maid.getModelId() + ":" + t.getClass().getName(),
+                    "[TLM/anim] 控制器状态层降级: {}", t.toString());
+        }
+    }
+
     /** 与上游 EntityMaidRenderState 一致，消费渲染器已经按骑乘等状态计算的姿态。 */
     record RenderFrame(float limbSwing, float amount, float headYaw, float headPitch) {}
 
@@ -285,12 +335,34 @@ public final class BedrockAnimation {
         if (r != null) CLIP_RESOLVER = r;
     }
 
+    /** r43：标准 .animation_controllers.json 状态机 opt-in 开关（默认关闭，净新增能力非上游 parity）。 */
+    private static final boolean CONTROLLER_ENABLED = "1".equals(System.getenv("TLM_MODEL_CONTROLLER"));
+    private static java.util.function.Function<String, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController>
+            CONTROLLER_RESOLVER = id -> null;
+    private static final java.util.Map<EntityMaid, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController.Runtime>
+            CONTROLLER_RUNTIME = new java.util.WeakHashMap<>();
+
+    public static void setControllerResolver(
+            java.util.function.Function<String, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController> r) {
+        if (r != null) CONTROLLER_RESOLVER = r;
+    }
+
+    public static void clearControllerCache() { CONTROLLER_RUNTIME.clear(); }
+
+    /** r43：控制器层解析结果供真机数值断言与诊断读取。 */
+    private static String lastControllerState = "";
+
+    public static String lastControllerState() { return lastControllerState; }
+
     static void apply(BedrockNativeModel model, EntityMaid maid, float partialTicks,
                       List<String> scripts, RenderFrame frame) {
         if (model == null || maid == null) return;
         try {
+            // r43：解析器以目录 modelId（ns:name）为键，而 model.modelId 是几何
+            // ResourceLocation.toString()（可能含 ":assets/.../geo/" 路径后缀），
+            // 直接拿它查目录恒为 null —— 207 个 BEDROCK 模型的 applyClips 因此全是死链。
             apply(skeletonOf(model), maid, partialTicks, scripts, frame,
-                    CLIP_RESOLVER.apply(model.modelId));
+                    CLIP_RESOLVER.apply(maid.getModelId()));
         } catch (Throwable t) {
             // 姿态算错绝不能连累渲染线程：退化为静态姿态
             warnOnce("native:" + model.modelId + ":" + t.getClass().getName(),
@@ -348,6 +420,7 @@ public final class BedrockAnimation {
         applyHardcoded(c);
         // r28：第三方 BEDROCK 包自带 animation.json 的关键帧求值，旋转叠加到 Java 脚本结果之上。
         // 失败/无 clip 时静默跳过 —— 不会比 r27（DEFAULT_SCRIPTS 回落）更差。
+        applyControllers(c, clip, scripts, c.age, maid);
         applyClips(c, clip, scripts, c.age, maid);
         // 脚本跑完必须补这一步，否则「只提供一份护甲骨骼」的模型会丢手臂/腿，
         // 详见方法注释。

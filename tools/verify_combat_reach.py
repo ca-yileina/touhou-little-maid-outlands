@@ -104,7 +104,7 @@ def group_combat():
 
     # 排序与敌对加权是 build128 的核心，不能被 BFS 改造覆盖掉
     check("候选按分数排序", "visible.sort(Comparator.comparingDouble" in code)
-    check("敌对生物距离加权 -4", "score -= 4.0D" in code)
+    check("敌对生物与护主/苦力怕接入统一效用评分", "utilityOf(maid, candidate)" in code and "TargetScore.combatUtility" in code)
     check("空候选直接返回（不建 BFS）", "if (visible.isEmpty()) return null;" in code)
     check("BFS 用 try-with-resources 释放", "try (MaidReachability reach = MaidReachability.around" in code)
 
@@ -129,7 +129,7 @@ def group_exec():
     check("无路径及只能走到墙边的部分路径均按实际接近进度计时",
           "distance < bestDistance - 0.25D" in code
           and "++this.chaseNoPathTicks >= CHASE_GIVEUP_TICKS" in code
-          and "!needsRepath" in code
+          and "!approaching" in code
           and "bestDistance = distance;" in code)
     # build181：放弃重选时用 forceAttackTargetRescan() 强制下一 tick 立即重扫，
     # 取代旧的 scanCooldown = 0（后者配合 20~39 tick 的 SCAN_BASE，是攻击欲望低的根因）

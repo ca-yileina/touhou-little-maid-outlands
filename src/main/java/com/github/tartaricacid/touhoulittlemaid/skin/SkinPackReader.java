@@ -220,7 +220,9 @@ public final class SkinPackReader {
                 ? List.of(single.value()) : m.strings("animation");
         List<SkinPack.AnimationSource> animations = new ArrayList<>();
         for (String ref : refs) {
-            if (gecko && ref.endsWith(".json")) {
+            // r43：BEDROCK 包也保留 .json 动画原文（此前只给 GECKO 读 JSON，
+            // 导致原生引擎拿不到第三方动画时间轴，只能跑 Java 脚本）。
+            if (ref.endsWith(".json")) {
                 byte[] data = resource(entries, domain, ref);
                 if (data != null) animations.add(new SkinPack.AnimationSource(ref, new String(data, StandardCharsets.UTF_8)));
             } else if (!gecko && ref.endsWith(".js")) {

@@ -80,6 +80,8 @@ public final class ClientProxy extends CommonProxy {
             MaidModelCatalog.Def d = MaidModelCatalog.get().find(id);
             return d == null ? null : MaidModelCatalog.get().bedrockClip(d);
         });
+        // r43：BEDROCK 皮肤包的 .animation_controllers.json 状态机解析器（默认 opt-in）。
+        BedrockAnimation.setControllerResolver(MaidModelCatalog.get()::controllerFor);
         if (TouhouLittleMaid.SKINS != null) {
             MaidModelCatalog.get().registerBuiltin(TouhouLittleMaid.SKINS.registry());
         }
@@ -208,7 +210,7 @@ public final class ClientProxy extends CommonProxy {
                 new RenderBedrockFurniture());
 
         // P 点 HUD
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new PowerOverlay());
+        // r44：移除占位 P 点分段条 HUD（上游也仅在手持御币时画左上角小图标），P 点数据/同步/神龛消耗保留。
         // 首次进入世界时缺少 Patchouli 的聊天提示（对齐 26.1 PlayerLoggedInNotice）
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(
                 new com.github.tartaricacid.touhoulittlemaid.client.event.PlayerLoggedInNotice());

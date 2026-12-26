@@ -1,19 +1,64 @@
-# AI 交接说明 · 当前 r39（2026-12-22）
+# AI 交接说明 · 当前 r44（2026-12-26）
 
 > 这是当前唯一权威的接手入口。
 >
-> build 265 后按日期和修订号迭代，当前为 r39（2026-12-22），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
+> build 265 后按日期和修订号迭代，当前为 r44（2026-12-26），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
 >
 > 早期 build 253/265 时代的交接文档与历史审查报告已清理；版本历史与测试数字统一以 `CHANGELOG.md` 和 `PROJECT-FACTS.json` 为准。
 
-## 0. 当前交付（r39）速查
+## 0. 当前交付（r44）速查
 
-- **r39（当前）· 修复 r38 空手闸门过严导致的战斗变差**：主 jar **`3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9`**（class major 69），JUnit **160/160**，`verify_all` **182/7/2**（7 为缺 PIL/numpy），`verify_r39_fixes` **16/0**、`verify_r38_fixes` **25/0**。
+- **r44（当前）· 战斗手感（群战 + 蜘蛛）+ 删除 P 点占位 HUD**：
+  主 jar **`0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37`**（class major 69），JUnit **216/216**（37 类，新增 CombatFeelTest 7），`verify_all` **187/7/2**（196 脚本，7 为缺 PIL/numpy），`verify_r44_combat_horde` **32/0**、`verify_r43_model_engine` 34/0、`verify_r40_combat` 30/0；真机硬件 GL 全新世界 AI 回归 **FLAT 86/86、DEFAULT 86/86**，两轮均 `[TLM/model-check] PASS`（自检 78→86）。
+  1. 删除 `client/PowerOverlay.java` 与 `ClientProxy` 注册（占位 5 格青色条只要 P>0 就常驻、无开关，与上游不同；上游仅手持御币画左上角小图标）。P 点数据/拾取/神龛消耗/登录同步保留。
+  2. 新增零 MC 依赖 `ai/CombatFeel`：宽体怪有效触及（水平中心距−半宽，蜘蛛 1.4m 宽不再误判够不着，苦力怕 3.0/僵尸 2.0 不变）、击退分级（苦力怕 0/蜘蛛 0.14/普通 0.22）、贴身反咬快速切换（4 tick 最小持有）、爬墙悬挂判定、近战贴身让位、冷却微推进；`CombatFeelTest` 7 项离线直测。
+  3. `MaidCombatLogic.meleeTick` 去每 tick `clearPath`（旧实现连 PathRetry 缓存一起抹），改「进停步窗口清一次 + 每女仆错峰绝对时间戳重寻路 + 路径终点仍准不重算」，冷却窗口目标外漂继续微步贴近；`applyMeleeKnockback` 走击退分级。
+  4. `refreshAttackTarget` 先判整数冷却再打视线（省 11/12 无效射线）、贴身反咬 2 tick 切换、非工作反应式周期重扫（不碰诱饵，保 case 58/15）；`scanVisible` 预筛后仅对最近 32 候选打 LOS、近战过滤悬空爬墙蜘蛛；`FollowGoal.canContinue` 主人未超 leash 且 6m 内贴身目标时立即交还 COMBAT。
+  5. 性能：同 tick 同目标视线缓存（近战 3~8 次射线→1 次）、`ensureTaskWeapon` 每 tick 记忆、苦力怕 13m 扫描 2~3 tick 缓存、`absorbNearby` 2 tick 节流、交战期跳过 `findPickup` BFS、`MaidPathNavigate` 暴露 `pathSearchCount`/`pathClearCount`。
+  6. 群战实测（6 怪围攻 90 tick）：clearPath 11 次（约 12/百 tick，旧≈100）、A* 6~8 次、零非预期传送；反咬 2 tick 切换、爬墙 0 tick 误锁、FOLLOW 贴身 0 tick 干扰。
+  7. **并发说明**：交付时检测到另一会话正改同一工作树 `client/bedrock` 模型半成品；r44 构建/验证/快照均基于「r43 快照 + 本轮战斗/HUD 文件」隔离树，未混入对方未验收改动。Git 工作树未 commit/push。FFD/Wizardry 未联测；像素级观感未人工验收。
+- **r43（上一版 / 模型引擎版）· 模型引擎完善（渲染与动画对齐阶段）**：
+  主 jar **`220f7efd64cdfa319694ed2f88df526958c054ac4badd36e47f812ca396acba5`**（class major 69），JUnit **209/209**（36 类，新增 MolangEvalTest 7 + BedrockControllerTest 6 + BedrockClipFormatTest 6），`verify_all` **186/7/2**（195 脚本，7 为缺 PIL/numpy），`verify_r43_model_engine` **34/0**、`verify_r42_gameplay` **24/0**、`verify_r41_brain` **38/0**、`verify_r40_combat` **30/0**；真机硬件 GL（`zink Vulkan 1.4(Turnip Adreno 750)`）全新世界 AI 回归 **FLAT 78/78、DEFAULT 78/78**，且两轮均有客户端线程数值断言 **`[TLM/model-check] PASS`**（Molang/控制器/clip 命中/BedrockClip 新格式/pass 混合掩码）。
+  1. **修四个确凿引擎缺陷**：`MaidGeoBatch.flush` 旧代码 `pass == TRANSLUCENT` 使 pass 3（GLOW|TRANSLUCENT）不混合且写深度遮挡后续半透明/装备，改 `(pass & TRANSLUCENT) != 0` 并提取纯函数 `needsBlend`；`BedrockAnimation` 的 CLIP_RESOLVER 此前用 `BedrockNativeModel.modelId`（ResourceLocation 路径串）查目录恒 null——**207 个 BEDROCK 模型的包自带动画 JSON 全为死链**，改按 `maid.getModelId()` 命中；`GeoRenderMaid.renderNative` 对 `resolve()==null` 补记 `Route.NATIVE_FAILED`（P0 取证归因）；`rebuildRuntime` 补清 `bedrockClips`/`runtimeBedrockAnimations`/`runtimeControllers`/`MaidGeoModel` 姿态失败去重集合。
+  2. **BedrockClip 格式覆盖（加性）**：`lerp_mode` 与 `curve` 并列、关键帧 `pre`/`post` 对象、`scale` 轨道（新增 `sampleScale`）、字符串 `loop` 走保守 Molang 判定、animation 级 `blend_weight`；r30 既有契约锚点全部保留。`SkinPackReader` 为 BEDROCK 包保留 `.json` 动画原文，`rebuildRuntime` 把包内 animation/controller JSON 编译进运行时缓存。
+  3. **新增纯 Java `MolangEval`**（零 MC 依赖）：三元/比较/与或非/算术、`math.sin/cos` 角度制（对齐上游 `MathBinding`）、clamp/lerp/sqrt 等、`query|q|ysm|v|variable|t` 别名 canonicalization、`;` 赋值；解析失败安全回 0。
+  4. **新增标准 `.animation_controllers.json` 状态机 `BedrockController`**：`initial_state`/Molang `transitions`/`on_entry`/`on_exit`/`blend_weight`，4 跳转移上限，按女仆弱引用保留运行时状态。**注意：上游 26.1.2 没有控制器 JSON（`GeckoContainerBuilder` 留 TODO、参考树零命中），这是净新增扩展**，默认关闭，`TLM_MODEL_CONTROLLER=1` 才叠加在既有 `BedrockAnimState.pick/fallback` 之后；默认关闭时行为与 r42 完全一致。
+  5. **position 通道默认仍关**：`TLM_BEDROCK_ANIM_POS` 保留 A/B 语义；`qingluka.animation.json` 的 `Root.position` 离线数学 oracle 固化进门禁（@0.5s=-0.55 格、@0.3s 介于相邻关键帧之间）；Y 轴符号定论需真机 A/B 截图对拍，未拿到证据前不翻默认。
+  6. **自检/题数**：AI 自检测 78 题不变（`caseIndex >= 78`）；新增 AutoShot `checkModelEngine()` 真机数值断言（AI 与 showcase 两条路径都挂）。首轮真机发现 case 72/52/55 三个计时/漂移项：case 72 饥饿阈值放宽（自然衰减 -1）、case 52 为旧存档爆炸余伤、case 55 为旧存档视线漂移；同版本全新世界两轮完整 FLAT/DEFAULT 均 78/78。
+  7. **未覆盖边界**：像素级渲染观感无自动判据（无 PIL/numpy、无黄金图库），showcase 取证一轮被用户中断未跑完 GL 状态计数；第三方带动画 BEDROCK 包的真机视觉确认、多人/联机、人工观感未验收。Git 工作树未 commit/push。
+- **r42（上一版 / 玩法补齐版）· AI 玩法与任务补齐（大规模完善阶段一）**：
+  主 jar **`08029e0d1db264eb254985c7ad6f6a8e954f6111ed571920eca1ffe184b8b61e`**（class major 69），JUnit **190/190**（33 类，新增 ReachabilityPolicyTest 6 + MaidFoodPolicyTest 4），`verify_all` **185/7/2**（194 脚本，7 为缺 PIL/numpy 环境项），`verify_r42_gameplay` **24/0**、`verify_r41_brain` **38/0**、`verify_r40_combat` **30/0**；真机硬件 GL（`zink Vulkan 1.4(Turnip Adreno 750 (MESA_TURNIP))`）各自全新世界自检 **FLAT 78/78、DEFAULT 78/78 全过**（最终代码首轮完整两轮均一次全过）。
+  1. 新增零 MC 依赖纯逻辑 `ai/ReachabilityPolicy` 与 `ai/MaidFoodPolicy`：短时跨 Goal 共享可达性缓存（正 120 / 负 80 tick、4 格位置格失效、32 条上限）与数据化诱惑食物/可食用 Ore 标签集合（可注册扩展）。仍 **16 个 Goal**、5 个 `requiresMovement=false`、`canUse` 纯读、`MaidGoals` `moveTo` 5 处、`MaidMovement` `moveTo`/`moveToEscape` 7 处不变。
+  2. `MaidPerception` 接入 `reachable`/`rejectReachable`/`recordReachable`/`edibleBlocked`，由 `findEdible`、`StealEdibleGoal`、`WanderGoal`、`HomeMealGoal` 共用；`isTemptation` 走 `Item.REGISTRY` + `MaidFoodPolicy`，`isEdibleCake` 用 `OreDictionary.containsMatch` 兼容 `cake` + `maid_edible` 标签。
+  3. `HomeMealGoal` 在含食物 `TileEntityMaidStorage` 之外新增可食用方块兜底（保留 BITES、`edibleProgress` 黑名单、`rayTraceBlocks` 隔箱射线与 80 tick 停滞超时；储物箱有食物时仍优先）。
+  4. `MaidBrainAi.tickPassenger` 在 `RIDE_IDLE`/`RIDE_REST`/`PANIC` 骑乘态补近身威胁注视与受惊表情（与主人同乘玩家操控载具不强行下车）；`SnowballGoal` 消耗背包真实雪球（保留 1 颗）并支持主人手持雪球 8 格内陪玩；`FeedOwnerTaskExecutor` 对齐 r41 `hasWorkTarget`/`nextIdleWorkTick` + `MaidTargets` 预约释放。
+  5. 自检 70→78（新增 case 70–77：POI 负缓存、可食用 Ore 方块偷吃、在家餐可食方块兜底、面包乞食、雪球库存消耗、骑乘威胁反应无传送、喂主人目标锁、储物箱优先于蛋糕）；`brainCaseBase` 新增 `resetMealCooldowns()` 与 `resetJoyCooldowns()` + `setEmote("")` 隔离跨题长冷却；case 31 的过时 noPath 断言改为窗口判据。
+  6. **下一阶段 r43**：按用户选定的渲染与动画对齐方向，补 BEDROCK `.animation_controllers.json`/Molang 与 `BedrockClip` `position` 通道真机校准、GECKO/原生双引擎一致性；GECKO P0 缺件在用户提供具体模型/资源包/截图/日志前只做离线取证，严禁无复现盲改。
+  7. **未覆盖边界**：FFD/Wizardry 模组本体不在 dev 环境（未做第三方模组真机联测）；多苦力怕混战/狭窄地形/联机/人工观感未人工验收。Git 工作树改动未 commit/push。
+- **r41（历史版本）· 日常决策大脑（非战斗 Brain）全面整顿（保守不滥用传送）**：
+  主 jar **`e589a4724895b3cc05a1fd222f8dc8e46ae5be80e6e70ba9c4f6ab1a7a7cd812`**（class major 69），JUnit **180/180**（31 类），`verify_all` **184/7/2**（193 脚本，7 为缺 PIL/numpy 环境项），`verify_r41_brain` **38/0**、`verify_r40_combat` **30/0**、`verify_blast_dodge_r16` **71/0**；真机硬件 GL（`zink Vulkan 1.4(Turnip Adreno 750 (MESA_TURNIP))`）全新世界自检 **FLAT 70/70、DEFAULT 70/70 全过**（最终代码首轮完整两轮均一次全过）。
+  1. 新增纯逻辑 `ai/DailyBrainPolicy`（零 MC 依赖）：工作探针 60 tick 承诺窗让位（锁目标或灭火紧急任务可立即抢）、恐慌 20 tick 退出保持窗、回家 80 tick 无进展退避、漫游近点拒绝与零位移 15 tick 短重试、IDLE 座椅主人距离释放阈值。仍 **16 个 Goal**、5 个 `requiresMovement=false` 名单与 `canUse` 纯读不变。
+  2. 工作探针与 `WorkGoal`：`MaidTaskExecutor` 新增只读 `hasWorkTarget()` 与 `nextIdleWorkTick(now)`（7 个执行器薄覆写）；锁目标期间 `WorkGoal` 保持 `canUse/canContinue` 且 `busy=false` 不清路径不丢预约，无目标空闲退避对齐执行器内部真实冷却；`WorkRetry.recordAt` 写绝对时间戳。仲裁器新增 `Lifecycle.canPreempt` 默认钩子与 `runningChecked` 防循环耗尽误 tick；`canUse` 中 `WorkGoal` 仍只读。
+  3. 拾取与偷吃预约/黑名单闭环：`findPickup`/`hasTarget` 查 `MaidTargets.available`；`PickupGoal` 抢预约或 `trackPickup` 失败调 `p.rejectPickup` 写 100 tick 黑名单；`StealEdibleGoal` 不可达写 `p.rejectEdible`，`findEdible` 过滤 `edibleProgress` 自动换第二块蛋糕。
+  4. 恐慌统一与逃生真跨栏：`threatNear` 改每 tick 快照（含 LOS/存活）；`PanicGoal` 同源消费引擎 `panicking`；`clearStaleHurt` 在引擎 PANIC（含保持窗）期间不再调 `clearPanic`（修保持窗被擦导致每 5~10 tick 翻转）；`EntityMaid.clearPanic` 同步 `brain().resetPanicHold()`。`PanicGoal` 无进展/低 `workRange` 进入 `directEscape` 模式并**每 tick 重发** `fleeEscape`（原版 `EntityMoveHelper` 每 tick 把 `MOVE_TO` 消费回 `WAIT`）；`moveToEscape` 对家园外落点清截断 A* 路径直接 `walkDirectlyTowards` 跨栏，恐慌期间豁免 `enforceHomeBoundary`；借 `lastThreat` 逃到 **11m 缓冲带**再停（避开 8m 传感器半径=触发半径的边缘重触发）；缺氧 `seekingAir` 期间不举盾。
+  5. 回家/漫游/睡眠/娱乐/乞食/在家餐/座椅：`HomeGoal` 80 tick 无进展退避 80 tick + 5 tick 寻路节流（零传送）；`WanderGoal` 跳过 <3 格近点、零位移写 15 tick 短冷却；`RestGoal` 160 tick 找床时限；`MaidSleeping` `canReach` + 上床视线；`JoyGoal` 找椅超时退避；`HomeMealGoal` 停滞超时与隔箱射线；`BegGoal` 5 tick 节流与单次停步；`EntitySit` IDLE 分支用 `idleSeatAllowed` 让走远主人不被坐椅拖住。
+  6. 自检 62→70（新增 case 62–69：被预约掉落物不空转、无目标工作探针让位拾取、锁目标冷却内不反复重进、低 `workRange` 仍逃跑、跨家栏逃生与干净停步、恐慌边界滞回、不可达家中心退避零传送、封死近蛋糕跳吃第二块）；`brainCaseBase` 清理旧题空中残块与地面遗留掉落物并显式重置跟踪字段，`resetIdleGoalCooldowns` 只在 case 6 与新题基座调用。
+  7. **未覆盖边界**：FFD/Wizardry 模组本体不在 dev 环境（未做第三方模组真机联测）；多苦力怕混战/狭窄地形/联机/人工观感未人工验收。Git 工作树改动未 commit/push。
+- **r40（战斗回退点）· 女仆战斗逻辑重做：护主跟队 + 战术走位 + 非工作反应式自卫护主**（用户要求不照抄上游）：
+  主 jar **`4feef42c3be8ce377640fc8ef73a5d44eb273e3541cf55178e87846368cdb2f5`**（class major 69），JUnit **173/173**（30 类），`verify_all` **183/7/2**（7 为缺 PIL/numpy），`verify_r40_combat` **30/0**、`verify_r39_fixes` **16/0**、`verify_r38_fixes` **25/0**；真机硬件 GL（`zink Vulkan 1.4(Turnip Adreno 750 (MESA_TURNIP))`）自检 **FLAT 62/62、DEFAULT 62/62 全过**。
+  1. 新增纯逻辑 `ai/CombatPolicy`、`ai/CombatPositioning`、`ai/WeaponCadence`（零 MC 依赖，可离线 JUnit），仍保持 **16 个 Goal**（`CombatGoal.scope` 改 `CORE` 内聚模式许可）。
+  2. 站位/跟队：废弃上游 `0.2/0.5` 比例走位（弓旧逻辑在 3~7.5、弩在 1.6~4 贴脸），改距离保持带纯横移 + 圈外缓冲线边退边射 + 安全落点探测；远程跟队让位与武器射程解耦，主人拉远优先步行归队到支援距离带再开火（归队段不频繁传送），不再原地恋战或死拉 2 格。
+  3. 目标与日程：非 `WORK` 时段不主动猎杀普通野怪，保留自卫/护主/协同/近苦力怕反应式反击并支持坐姿/睡床遇袭起身；普通目标 12 tick 周期重评分带切换裕度；紧急同档目标最小持有与距离优势迟滞（主人威胁秒切）。修 `targetingAlly` 把「打女仆本人」混同护主的旧语义混淆（`isOwnerThreatTarget` 严格排除 victim==maid），`isProvoked` 保留事件驱动（case 15 契约不动）。
+  4. 苦力怕：补刀/护主锁定用 `pinCreeperTarget` 防同 tick 被 `priorityTarget` 覆盖；远程撤出圈且引信仍烧时恢复圈外边退边射而非站桩看戏。r35 红线全保留（无苦力怕躲女仆、无踹飞冲量）。
+  5. 武器/近战：弓 24 tick 短暂遮挡宽限持满待射 + 提前量 + 弹丸方块遮挡复核 + 持续挡线 80 tick 拉黑重选；近战副手盾改为冷却窗口举、追击与出手收盾全速 + 火焰附加；FFD 弩装完即射无 20~39 干等、断粮走灵力箭不空装填、蓄力不空挥臂；法杖任意远程任务走 `tryCastDetailed` 且不支持/缺蓝超时切近战兜底；弹幕无 enders_ender 不锁末影人、耐久槽位回写、弹丸穿过友方不自毁。r39 四层 `ensureTaskWeapon`/`canEngage`/四处空手门控保留，且和平无目标时不乱收主手物品、第 3 层扫描 10 tick 节流。
+  6. 自检 55→62（新增 case 55–61），AutoShot 等待上限 3600→7200；新增通用脚本 `tools/run_ai_selftest.sh`。真机环境教训：空闲 GradleDaemon 曾占满 4 GB zram swap 导致客户端 unprotect 阶段假死，已清理；启动脚本去掉 `MESA_LOADER_DRIVER_OVERRIDE` 环境覆盖。
+  7. **未覆盖边界**：FFD/Wizardry 模组本体不在 dev 环境（仅纯 JUnit + 静态验证，未做第三方模组真机联测）；多苦力怕混战/狭窄地形/联机/人工观感未人工验收；第二轮 `idle_wander` 偶发计时漂移 FAIL（首轮与最终两轮均 PASS）。Git 工作树改动未 commit/push。
+- **r39（历史回退点）· 修复 r38 空手闸门过严导致的战斗变差**：主 jar **`3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9`**（class major 69），JUnit **160/160**，`verify_all` **182/7/2**（7 为缺 PIL/numpy），`verify_r39_fixes` **16/0**、`verify_r38_fixes` **25/0**。
   1. **用户反馈**：「你修 r38 把女仆的战斗逻辑变差了，r37 就做的还不错」——r38 的 `ensureTaskWeapon` 要求主手正拿本任务理想武器，否则停战，拿剑的远程女仆/弓用坏的女仆全部站桩。
   2. **修复**：`MaidCombatLogic.ensureTaskWeapon` 改四层（理想武器在手→开战；背包有→换装开战；**主手有任意物品→开战，执行器 `canShoot=false` 退回近战**；真·空手→不索敌/不攻击/清目标）；新增只读 `canEngage` 替换苦力怕补刀/护主锁定里过严的 `hasTaskWeapon`。空手契约四处门控原样保留。
   3. **自检**：新增 case 54 `ranged_sword_falls_back_to_melee`（远程任务+主手剑+背包无弓，僵尸 HP 20→0 被打死），自检 53→55；case 53 空手不攻击保留。真机 **55/55 全过**（FD750，FLAT）。
   4. r38 的神龛闪烁/魂符/空手不攻击修复均保留未回退。
-- **r38（回退点）· 神龛像素闪烁 + 魂符创造栏 + 空手不攻击**：主 jar **`2cd81ed0c106e404a145aae75e4a9efc7ebeeddaa36447b65f1d3efbc0e2098f`**（class major 69），JUnit **160/160**，`verify_all` **181/7/2**（7 为缺 PIL/numpy），`verify_r38_fixes` **25/0**、`verify_r36_display_tombstone` **54/0**。
+- **r38（历史回退点）· 神龛像素闪烁 + 魂符创造栏 + 空手不攻击**：主 jar **`2cd81ed0c106e404a145aae75e4a9efc7ebeeddaa36447b65f1d3efbc0e2098f`**（class major 69），JUnit **160/160**，`verify_all` **181/7/2**（7 为缺 PIL/numpy），`verify_r38_fixes` **25/0**、`verify_r36_display_tombstone` **54/0**。
   1. **神龛闪烁**：共面同向面片 z-fighting（屋顶两坡/屋脊 z 端面、内芯/外壳顶底、[2,3,2]/[0,3,0] 底面）；`models/block/shrine.json` 与 `gen_v90_block_fix.py` 错开 1~2/1000 格（`_Z_NUDGE`）。
   2. **魂符**：`MaidItems.configure` 对 `smart_slab_has_maid` 跳过 `setCreativeTab`（上游 InitCreativeTabs 只收录 EMPTY + INIT 两种）；仍注册。
   3. **空手不攻击**：`AttackTaskExecutor.isTaskWeapon` + `MaidCombatLogic.ensureTaskWeapon`（先从背包补武器，仍无则不索敌/不攻击/清目标），门控接入 tick 开头 / refreshAttackTarget / findAttackTarget / tryRefreshAttackTarget / MaidCreeperDefense.canFinish / MaidBrainAi 护主锁定。自检新增 case 53 `empty_hand_no_attack`（PASS）；近战用例补铁剑。
@@ -84,16 +129,15 @@
 
 ## 1. 当前交付物与仓库
 
-> 当前交付为 **r39（2026-12-22）**，回退点为 r38。源码已同步到 GitHub 仓库，本地归档同时保留完整源码快照与安装包。
+> 当前交付为 **r44（2026-12-26）**，回退首选 r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。Git 工作树改动尚未 commit/push。
 
-- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，`main` 分支）。当前源码对应 r39，含 MIT 许可、CI 修复与更新后的 README/交接口径。
-- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9`（class major 69）。
-- **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`，缺它主模组不加载；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
-- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-22-r39-src.zip`（顶层 `工程/` + `r39说明.txt`；SHA-256 见同名 `.zip.sha256`，`d428edc9…`）。
-- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-22-r39/`（`mods/` 两个 jar + `LICENSE.md` + `安装说明.txt` + `验证/` + `SHA256SUMS.txt`，并归档同名 `.zip`）；r38/r37/r36/r35/r34/r31 保留为回退点。
-- **完整归档源码树**：`02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/`（目录名 r7 为历史原因，内容已同步 r39；附 `参考-上游26.1.2/` 与 `参考-上游26.1.2-完整jar/`，不进源码 zip）。
-- **离线依赖**：`TLM-check.edDUUK/pinned-libs/` 与 `~/.gradle/caches/unimined/maven`，构建必需，勿删。
-- **CI 产物**：GitHub Actions 每次 push 自动构建，Artifacts 下载 `TLM-2.0.0-outlands-<sha>`。
+- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，`main`）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`（未 commit/push）。
+- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37`（class major 69）。
+- **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
+- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-26-r44-src.zip`（顶层 `工程/` + `r44说明.txt`；源码根清单 2498 条目）。
+- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-26-r44/`（+同名 `.zip`/`.sha256`）；r43/r42/r41/r40/r39 全部原样保留。
+- **完整归档源码树**：`02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/`（目录名 r7 为历史原因）。
+- **离线依赖**：`TLM-check.edDUUK/pinned-libs/` 与 `~/.gradle/caches/unimined/maven`，勿删。
 
 ## 2. 环境与构建
 
@@ -185,7 +229,7 @@ export TLM_UNIMINED_MAVEN=/home/Gold/.gradle/caches/unimined/maven
 
 - 硬约束：JDK 25、class major 69、Outlands/Cleanroom；JDK 8 / `--release 8` 都不可用。
 - **苦力怕策略多次翻转**：r20/r26 曾恢复「苦力怕躲女仆」，r35 已按用户要求彻底删除 `CreeperAvoidMaidGoal` / `MaidWorldEvents` 与旧 `BlastSense` / `MaidCreeperFuse`，现行为是 `CreeperDoctrine` + `MaidCreeperDefense`；旧记录仅作历史。
-- **战斗门控**：r38 引入「空手不攻击」，r39 修正过严门控（主手有任意物品即开战并允许近战退路）；改战斗前先看 `verify_r39_fixes.py` 与 `verify_r38_fixes.py`。
+- **战斗门控与战术核心**：r38 引入「空手不攻击」，r39 修正过严门控，r40 重做纯决策站位/日程/迟滞层（`CombatPolicy`/`CombatPositioning`/`WeaponCadence`）；改战斗前先看 `tools/verify_r40_combat.py`、`verify_r39_fixes.py` 与 `verify_r38_fixes.py`。
 - GECKO 永不走原生引擎：`RenderMaidNative` 对 GECKO 不支持；分派入口 `GeoRenderMaid`。
 - **上游参照目录有四部分**：归档 `参考-上游26.1.2/src/main/java`（TLM 源码 + vendored `geckolib3`）、`com/`（`simplebedrockmodel` 库源码）、`data/`、`assets/`（裁剪）。查「上游怎么做」必须全树 grep：`BedrockCubePerFace.emptyFacesMask` 只在 `com/` 与 `src/main/java/…/simplebedrockmodel/` 下，只搜 TLM 包会得出「上游没有」的错误结论。
 - **`uv_size:[0,0]` 在两条上游渲染链里语义相反**（BEDROCK 跳过、GECKO 照画）。改任何一侧面处理前先分清模型类型，见 `tools/verify_flat_face_r16.py`。

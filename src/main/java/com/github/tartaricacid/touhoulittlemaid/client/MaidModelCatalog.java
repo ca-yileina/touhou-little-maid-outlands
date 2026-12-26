@@ -241,7 +241,10 @@ public final class MaidModelCatalog {
      * 读不到 / 解析失败 → 返回空 clip，绝不抛。
      */
     public com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip bedrockClip(Def d) {
-        if (d == null || !d.isBedrock() || d.animation() == null) return EMPTY_CLIP;
+        if (d == null || !d.isBedrock()) return EMPTY_CLIP;
+        var runtimeClip = runtimeBedrockAnimations.get(d.modelId());
+        if (runtimeClip != null) return runtimeClip;
+        if (d.animation() == null) return EMPTY_CLIP;
         String key = d.modelId() + "@" + d.animation();
         com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip cached = bedrockClips.get(key);
         if (cached != null) return cached;
@@ -264,6 +267,16 @@ public final class MaidModelCatalog {
 
     private final Map<String, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip> bedrockClips =
             new java.util.concurrent.ConcurrentHashMap<>();
+    /** r43：运行时 BEDROCK 皮肤包 modelId → 已编译的 .animation.json 时间轴。 */
+    private final Map<String, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip> runtimeBedrockAnimations =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    /** r43：运行时 BEDROCK 皮肤包 modelId → 标准 .animation_controllers.json 状态机。 */
+    private final Map<String, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController> runtimeControllers =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    public com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController controllerFor(String modelId) {
+        return runtimeControllers.get(modelId);
+    }
 
     public boolean isGecko(String modelId) {
         return !findOrDefault(modelId).isBedrock();
@@ -359,6 +372,13 @@ public final class MaidModelCatalog {
         runtime.clear();
         runtimeClips.clear();
         runtimeScripts.clear();
+        // r43：换包/重载时一并失效 BEDROCK 动画时间轴缓存与姿态失败去重集合，
+        // 否则新包的 animation.json 或修好的模型仍沿用旧 clip / 旧黑名单。
+        bedrockClips.clear();
+        runtimeBedrockAnimations.clear();
+        runtimeControllers.clear();
+        com.github.tartaricacid.touhoulittlemaid.client.MaidGeoModel.clearPoseFailureCache();
+        com.github.tartaricacid.touhoulittlemaid.client.BedrockAnimation.clearControllerCache();
         DynamicGeoStore store = DynamicGeoStore.get();
         store.clear();
         // 几何解析缓存也要跟着清，否则换肤包热加载后还会用旧的 tlm_dynamic 几何。
@@ -416,6 +436,25 @@ public final class MaidModelCatalog {
                     runtimeClips.remove(id);
                     runtimeScripts.put(id, entry.animations().stream().map(SkinPack.AnimationSource::id)
                             .filter(BedrockAnimation.knownKeys()::contains).toList());
+                    // r43：把 BEDROCK 包自带的 .json 动画内容编译为 BedrockClip 并按 modelId 缓存，
+                    // 与 ClientProxy 注入的 CLIP_RESOLVER(maid.getModelId()) 闭环。
+                    for (SkinPack.AnimationSource src : entry.animations()) {
+                        if (!src.id().endsWith(".json") || src.json() == null || src.json().isEmpty()) continue;
+                        try {
+                            JsonObject root = JsonParser.parseString(src.json()).getAsJsonObject();
+                            if (root.has("animation_controllers")) {
+                                var ctrl = com.github.tartaricacid.touhoulittlemaid.client.bedrock
+                                        .BedrockController.parse(root);
+                                if (!ctrl.isEmpty()) runtimeControllers.put(id, ctrl);
+                            } else {
+                                var clip = com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip.parse(root);
+                                if (!clip.isEmpty()) runtimeBedrockAnimations.put(id, clip);
+                            }
+                        } catch (Exception ex) {
+                            TouhouLittleMaid.LOGGER.debug("[TLM/anim] 运行时 BEDROCK 动画解析失败 {}: {}",
+                                    id, ex.toString());
+                        }
+                    }
                 }
                 runtime.put(id, new Def(id, geo, tex, entry.isGecko() ? MaidGeoModel.COMMON_ANIM : null,
                         entry.scale(), null, entry.name(), entry.kind(),

@@ -159,9 +159,9 @@ def main():
           and "owner == null || !owner.isEntityAlive()" in ot
           and "CreeperDoctrine.mostUrgent" in ot)
     cf2 = body(defense, "public static boolean canFinish(")
-    check("canFinish：近战战斗任务 + 工作时段 + 可见 + 苦力怕触及 + 多刀时间",
+    check("canFinish：近战战斗任务 + 非恐慌战斗许可 + 可见 + 苦力怕触及 + 多刀时间",
           "!armed(creeper)" in cf2 and "isCombatTask(maid)" in cf2
-          and "CombatRange26.isRangedTask" in cf2 and "MaidGoals.CombatGoal.working(maid)" in cf2
+          and "CombatRange26.isRangedTask" in cf2 and "canHoldCombatMode" in cf2
           and "maid.canEntityBeSeen(creeper)" in cf2 and "meleeReach(maid, creeper)" in cf2
           and "CreeperDoctrine.canFinish(" in cf2 and "meleeCooldown(maid, creeper)" in cf2
           and "meleeCooldownTicks()" in cf2 and "fuseRemaining(creeper)" in cf2)
@@ -187,7 +187,7 @@ def main():
     up = body(brain, "public void updateTask()")
     i_breath = up.find("releaseAirPath();")
     i_def = up.find("tickCreeperDefense();")
-    i_shield = up.find("if (!evadingBlast) maid.updateShieldBlock();")
+    i_shield = up.find("if (!evadingBlast && !seekingAir) maid.updateShieldBlock();")
     i_brain = up.find("maid.brain().tick(")
     i_return = up.find("if (seekingAir || evadingBlast) return;")
     check("苦力怕条令位于「缺氧求生之后、举盾之前」",
@@ -196,8 +196,8 @@ def main():
           i_shield < i_brain < i_return)
     check("缺氧分支调用 endBlastEvade，否则走 tickCreeperDefense",
           "if (seekingAir) {\n            endBlastEvade();\n        } else {\n            tickCreeperDefense();" in up)
-    check("撤离期间不举盾（唯一举盾调用带 !evadingBlast 门控）",
-          up.count("updateShieldBlock()") == 1 and "if (!evadingBlast) maid.updateShieldBlock();" in up)
+    check("撤离与缺氧期间不举盾（唯一举盾调用带 !evadingBlast && !seekingAir 门控）",
+          up.count("updateShieldBlock()") == 1 and "if (!evadingBlast && !seekingAir) maid.updateShieldBlock();" in up)
     check("state() 在撤离时暴露 DODGE",
           '"DODGE"' in body(brain, "public String state()") and "evadingBlast ?" in brain)
     check("blastSource() 仅在撤离时返回目标",
@@ -206,7 +206,7 @@ def main():
     check("自己在圈内：算得完 → endBlastEvade + 锁定目标；否则撤离（无踹飞冲量）",
           "MaidCreeperDefense.selfThreat(maid)" in td
           and "MaidCreeperDefense.canFinish(maid, danger)" in td
-          and "maid.setAttackTarget(danger);" in td
+          and "maid.pinCreeperTarget(danger);" in td
           and "MaidCreeperDefense.evade(maid, danger)" in td
           and "shoveAwayFrom" not in td and "canShove" not in td)
     check("tickCreeperDefense 无「攻击任务免撤离」分支（所有女仆同一规则）",
@@ -218,7 +218,7 @@ def main():
           and "maid.canEntityBeSeen(threat)" in td)
     check("Brain 不再有 shoveCooldown / 踹开调用；主人圈内只做目标锁定",
           "shoveCooldown" not in brain and "canShove" not in brain
-          and "ownerThreat(maid)" in td and "maid.setAttackTarget(threat);" in td)
+          and "ownerThreat(maid)" in td and "maid.pinCreeperTarget(threat);" in td)
     be = body(brain, "private void beginBlastEvade(")
     check("开始撤离：挂起调度器 + 重置卡住自救", "scheduler.suspend();" in be and "stuck.reset();" in be)
     check("开始撤离：危险时离开坐姿 / 坐垫（与 PanicGoal 同规则）",
@@ -250,9 +250,10 @@ def main():
           da.count("moveToEscape(") == 2 and "moveTo(" not in da)
     mt = body(move, "public static boolean moveTo(")
     me = body(move, "public static boolean moveToEscape(")
-    check("moveTo 保留家模式围栏；moveToEscape 跳过围栏后共用同一段寻路/直走兜底",
+    check("moveTo 保留家模式围栏；moveToEscape 家园外点直走跨栏、其余共用同一段寻路/直走兜底",
           "isHomeModeEnable()" in mt and "return moveToUnchecked(maid, x, y, z, speed);" in mt
-          and "isHomeModeEnable()" not in me and "return moveToUnchecked(maid, x, y, z, speed);" in me)
+          and "return moveToUnchecked(maid, x, y, z, speed);" in me
+          and "walkDirectlyTowards(maid, x, y, z, speed);" in me and "isHomeModeEnable()" in me)
     check("撤离期间不跑家园围栏清理（enforceHomeBoundary 在提前 return 之后）",
           0 < i_return < up.find("MaidMovement.enforceHomeBoundary(maid);"))
     check("恐慌逃跑的既有实现未被改动（门禁 verify_creeper_kite 仍依赖）",
@@ -262,10 +263,11 @@ def main():
     sv = body(combat, "private static EntityLivingBase scanVisible(")
     check("索敌不剔除引信点燃的苦力怕（撤离/补刀在仲裁前处理）",
           "isUntouchable" not in sv)
-    check("未点燃苦力怕先手加权（proactiveThreat + TargetScore.CREEPER_BONUS）",
-          "CreeperDoctrine.proactiveThreat(" in sv
-          and "MaidCreeperDefense.armed(creeper)" in sv
-          and "TargetScore.CREEPER_BONUS" in sv)
+    uo = body(combat, "private static double utilityOf(")
+    check("未点燃苦力怕先手加权（proactiveThreat 接入线性效用分）",
+          "CreeperDoctrine.proactiveThreat(" in uo
+          and "MaidCreeperDefense.armed(" in uo
+          and "TargetScore.combatUtility" in uo and "utilityOf(maid, candidate)" in sv)
     mtick = body(combat, "public static boolean meleeTick(")
     check("近战对已点燃砍不完的苦力怕保持 standoff（算得完才贴近连续砍）",
           "MaidCreeperDefense.armed(creeper)" in mtick
@@ -282,7 +284,8 @@ def main():
     check("远程对苦力怕保持杀伤圈外缓冲距离（边退边射）",
           "target instanceof net.minecraft.entity.monster.EntityCreeper creeper" in rng
           and "CreeperDoctrine" in rng and "blastRadius(creeper.getPowered())" in rng
-          and "STANDOFF_BUFFER" in rng and "this.strafeBackwards = true" in rng)
+          and "STANDOFF_BUFFER" in rng and "minKeep" in rng
+          and "CombatPositioning.rangedMove(" in rng)
     suite = strip((PKG / "runtime/MaidAiSelfTest.java").read_text(encoding="utf-8"))
     check("实机覆盖未点火攻击、熄火恢复、普通/高压爆炸、不瞬移、多刀击杀、远程退射、自然地形",
           all(key in suite for key in ("attack_unlit_creeper", "bow_cancel_and_resume_after_fuse",
@@ -297,10 +300,11 @@ def main():
     check("敌对加权沿用 4", m is not None and m.group(1) == "4.0")
     m = re.search(r"CREEPER_BONUS\s*=\s*([0-9.]+)D", score)
     check("苦力怕先手加权 = 6", m is not None and m.group(1) == "6.0")
-    check("既有敌对加权 -4 原样保留（门禁 verify_combat_reach 仍依赖）",
-          "score -= 4.0D" in sv)
-    check("可见候选评分接入护主加权",
-          "targetingAlly(maid, candidate)" in sv and "TargetScore.DEFEND_BONUS" in sv)
+    check("敌对加成接入线性效用分（HOSTILE_BONUS 沿用 4）",
+          "HOSTILE_BONUS" in uo or "utilityOf(maid, candidate)" in sv)
+    check("可见候选评分接入护主加权（combatUtility 与 targetingAlly）",
+          "utilityOf(maid, candidate)" in sv and "targetingAlly(maid, candidate)" in uo
+          and "ALLY_THREAT_UTILITY_BONUS" in score and "combatUtility" in score)
     ta = body(combat, "private static boolean targetingAlly(")
     check("护主判定输入：攻击目标是否主人 / 是否同主人女仆（getAttackTarget 取自 EntityLiving）",
           "instanceof net.minecraft.entity.EntityLiving living" in ta

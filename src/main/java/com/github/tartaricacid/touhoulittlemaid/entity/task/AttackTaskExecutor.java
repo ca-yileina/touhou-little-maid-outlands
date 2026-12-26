@@ -1,9 +1,13 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.task;
 
 import com.github.tartaricacid.touhoulittlemaid.ai.CombatMemory;
+import com.github.tartaricacid.touhoulittlemaid.ai.CombatPositioning;
 import com.github.tartaricacid.touhoulittlemaid.ai.ShotMemory;
+import com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCombatLogic;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidMovement;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidPerception;
 import com.github.tartaricacid.touhoulittlemaid.playbook.CombatRange26;
 import com.github.tartaricacid.touhoulittlemaid.playbook.WorkRange26;
 import net.minecraft.entity.EntityLivingBase;
@@ -75,6 +79,7 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
     private double bestDistance = Double.POSITIVE_INFINITY;
     private int nextMoveTick;
     private int unseenTicks;
+    private long lastUnseenScanTick;
     private static final int CHASE_GIVEUP_TICKS = 60;
 
     /** 追击时女仆自身的位移锚点：目标在跑时距离可能不缩短，但只要她在前进就不算卡死。 */
@@ -97,6 +102,11 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
     private boolean strafeClockwise;
     private boolean strafeBackwards;
     private int strafeTime = -1;
+    /** r40：法杖近战兜底状态与连续挡线无替代目标计时。 */
+    private boolean wandMeleeFallback;
+    private int wandUnproductiveSince = -1;
+    private long wandLastAttemptTick = Long.MIN_VALUE;
+    private int blockedLaneTicks;
 
     public AttackTaskExecutor(String taskId) {
         this.taskId = taskId;
@@ -167,19 +177,25 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         // 冷却，于是每 tick 空挥手、零伤害，看上去像「对着怪抽搐却不打」。
         // 现在弹幕同样要求主手御币：无御币则 canShoot=false → 走 melee() 近战，
         // 符合类注释「弹幕需御币，否则退回近战」，也对齐上游 hasGohei 前置。
-        boolean canShoot = this.ranged != NONE && usesWeapon(maid.getHeldItemMainhand());
+        boolean canShoot = this.ranged != NONE && usesWeapon(maid.getHeldItemMainhand())
+                && !wandFallbackActive(maid);
 
         double reach = canShoot ? searchRange(maid) : MaidCombatLogic.meleeReach(maid, target);
         double distance = maid.getDistance(target);
-        boolean visible = maid.canEntityBeSeen(target);
-        boolean needsRepath = CombatRange26.needsApproach(distance, reach, canShoot, visible);
+        // r44：复用本 tick 视线缓存，近战「够得着」与 meleeTick 同口径（含蜘蛛宽体与跳跃容差）。
+        boolean visible = MaidCombatLogic.canSeeCached(maid, target);
+        boolean needsRepath = canShoot ? CombatRange26.needsApproach(distance, reach, true, visible)
+                : !(MaidCombatLogic.meleeInStrikeRange(maid, target) && visible);
         // 对齐上游 StartAttacking / StopAttackingIfTargetInvalid：只按可见与射程判定。
         // 苦力怕条令（r35）：已点燃时的补刀/撤离由 MaidBrainAi 正交层统一处理；
         // 远程女仆在安全距离外可以继续射杀，见下方 standoff。
         // 短暂遮挡允许绕路。持续半秒看不到旧目标时尝试转向可见敌人。
         if (visible) {
             unseenTicks = 0;
-        } else if (++unseenTicks % 10 == 0) {
+        } else if (++unseenTicks % 10 == 0
+                && maid.ticksExisted - lastUnseenScanTick >= 12L) {
+            // r44：失明重扫加时间戳下限，避免多只女仆在同一 tick 同步全量扫描+BFS。
+            lastUnseenScanTick = maid.ticksExisted;
             EntityLivingBase replacement = MaidCombatLogic.scanNearestVisible(maid);
             if (replacement != null) {
                 stopPursuit(maid);
@@ -197,13 +213,16 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
                 return false;
             }
         }
-        if (pursuit.exhausted(visible, !needsRepath, distance)) {
+        // r40：远程追击进展按「是否还在距离带外接近」判定，后退风筝不算接近进度、也不会误触卡死放弃。
+        boolean approaching = canShoot
+                ? (needsRepath || distance > CombatPositioning.holdAbove(this.taskId)) : needsRepath;
+        if (pursuit.exhausted(visible, !approaching, distance)) {
             maid.forceAttackTargetRescan(target);
             maid.setAttackTarget(null);
             stopPursuit(maid);
             return false;
         }
-        if (!needsRepath) {
+        if (!approaching) {
             bestDistance = Double.POSITIVE_INFINITY;
             this.chaseNoPathTicks = 0;
             rememberProgress(maid);
@@ -316,7 +335,17 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
                 stopPursuit(maid);
                 maid.deferBlockedShot(target);
                 maid.setAttackTarget(other);
+                return true;
             }
+        }
+        // r40：没有替代目标且长时间（80 tick）一直挡线/隔墙 → 拉黑放弃当前目标重选，
+        // 不再每 4 tick 永久循环站在墙后/队友身后空耗（pursuit 在 visible&&inRange 下不会超时）。
+        if (++this.blockedLaneTicks >= 80) {
+            this.blockedLaneTicks = 0;
+            maid.forceAttackTargetRescan(target);
+            maid.setAttackTarget(null);
+            stopPursuit(maid);
+            return false;
         }
         return true;
     }
@@ -324,9 +353,13 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
     private boolean ranged(EntityMaid maid, EntityLivingBase target) {
         double dist = maid.getDistance(target);
         double searchRange = searchRange(maid);
+        boolean visible = maid.canEntityBeSeen(target);
 
-        // 目标在射程外或不可见：靠近；可见且在射程内即可开火，不再强行贴到 14 格。
-        if (dist > searchRange || !maid.canEntityBeSeen(target)) {
+        // r40：超射程 → 寻路接近并取消蓄力；非弓武器或弓超过视线宽限仍看不见 → 寻路接近。
+        // 弓短暂被柱/树挡住（unseenTicks < BOW_SIGHT_GRACE）不取消拉弓，进入下方宽限保持逻辑。
+        boolean unseenTooLong = !visible && (!usesBowDraw(maid)
+                || CombatPositioning.shouldAbortBowDraw(dist, searchRange, unseenTicks));
+        if (dist > searchRange || unseenTooLong) {
             if (maid.isRiding()) return false;
             stopStrafe(maid);
             abortBowDraw(maid);
@@ -339,47 +372,52 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
             return true;
         }
 
-        // 连续侧移：对齐 26.1 MaidAttackStrafingTask / MaidAttackTridentTask。
-        // 1.12.2 的 EntityMoveHelper.strafe 就是 MoveControl.strafe 的等价实现，
-        // 每 tick 驱动前进/横移，不再每 20 tick 才重设一次寻路点造成一顿一顿。
         ++this.strafeTime;
         if (this.strafeTime >= 20 || (this.ranged == TRIDENT && this.strafeTime >= 10)) {
             if (maid.getRNG().nextFloat() < 0.3F) this.strafeClockwise = !this.strafeClockwise;
-            if (maid.getRNG().nextFloat() < 0.3F) this.strafeBackwards = !this.strafeBackwards;
             this.strafeTime = 0;
         }
-        double ideal = this.ranged.strafe();
-        if (dist > ideal * 0.5D) this.strafeBackwards = false;
-        else if (dist < ideal * 0.2D) this.strafeBackwards = true;
-        // r35 苦力怕条令：目标若是苦力怕，保持杀伤圈外缓冲距离，边退边射，
-        // 不给它贴到 3 格内点燃引信的机会（高压苦力怕圈更大，退得更远）。
+
+        // 最小保持距离底线：苦力怕圈外缓冲（普通 9 / 高压 15）与引雷三叉戟 6 格。
+        double minKeep = 0.0D;
         if (target instanceof net.minecraft.entity.monster.EntityCreeper creeper) {
-            double keep = com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine
+            minKeep = com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine
                     .blastRadius(creeper.getPowered())
                     + com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine.STANDOFF_BUFFER;
-            if (dist < keep) this.strafeBackwards = true;
         }
-        // 引雷三叉戟近身会劈到自己，保持 6 格外。
-        if (this.ranged == TRIDENT && dist < 6.0D && hasChanneling(maid)) {
-            this.strafeBackwards = true;
-        }
+        if (this.ranged == TRIDENT && hasChanneling(maid)) minKeep = Math.max(minKeep, 6.0D);
 
-        EntityLivingBase owner = maid.getOwner();
-        boolean tooFarFromOwner = !maid.isHomeModeEnable() && owner != null
-                && maid.getDistance(owner) >= maid.getWorkRange();
+        float yaw = facingYawToward(maid, target);
+        boolean posSafe = lateralSpotSafe(maid, yaw, CombatPositioning.LATERAL_STRAFE);
+        boolean negSafe = lateralSpotSafe(maid, yaw, -CombatPositioning.LATERAL_STRAFE);
+        var move = CombatPositioning.rangedMove(this.taskId, dist, searchRange, visible, minKeep,
+                this.strafeClockwise, posSafe, negSafe);
+        boolean backSafe = move.forward() >= 0.0F || vectorSpotSafe(maid, yaw, move.forward(), 0.0F);
+        move = CombatPositioning.clampBackSafety(move, backSafe);
+
         if (maid.isRiding()) {
             turnToward(maid, target, 30.0F);
-        } else if (tooFarFromOwner) {
+        } else if (move.pathApproach()) {
+            // 距离高于保持带上沿但仍在射程内：用 A* 接近，进带即停（不靠 +0.5 慢蹭，也不站原地硬顶）。
             stopStrafe(maid);
-            maid.getNavigator().clearPath();
+            if (maid.ticksExisted >= nextMoveTick) {
+                maid.getNavigator().tryMoveToEntityLiving(target, 1.15D);
+                nextMoveTick = maid.ticksExisted + 5;
+            }
+            turnToward(maid, target, 30.0F);
         } else {
             if (!this.strafing) {
                 maid.getNavigator().clearPath();
                 this.strafing = true;
             }
-            float forward = this.strafeBackwards ? -0.5F : 0.5F;
-            float side = this.strafeClockwise ? 0.5F : -0.5F;
-            maid.getMoveHelper().strafe(forward, side);
+            this.strafeBackwards = move.retreating();
+            if (move.forward() == 0.0F && move.strafe() == 0.0F) {
+                stopStrafe(maid);
+            } else {
+                float forward = move.forward();
+                float side = move.strafe();
+                maid.getMoveHelper().strafe(forward, side);
+            }
             turnToward(maid, target, 30.0F);
         }
 
@@ -388,7 +426,6 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
             return true;
         }
 
-        // 只在即将发射时检查，避免每个蓄力 tick 扫描整条射线。
         if (maid.isHandActive() && maid.getActiveHand() == EnumHand.OFF_HAND) return true;
 
         if (shot.waiting()) {
@@ -396,14 +433,12 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
             shot.clear();
         }
 
-        // 引雷三叉戟：6 格内不释放（上游在安全距离外才投掷，避免雷劈自己）。
-        // 只阻止投掷，不取消已举起的 FFD 三叉戟蓄力，退出 6 格后可立即掷出。
+        // 引雷三叉戟：6 格内不释放（只阻止投掷，不取消已举起的 FFD 三叉戟蓄力，退出 6 格后可立即掷出）。
         if (this.ranged == TRIDENT && dist < 6.0D && hasChanneling(maid)) {
             if (usesBowDraw(maid)) abortBowDraw(maid);
             return true;
         }
 
-        // 弓：先拉弓再射（上游 MaidShootTargetTask 20 tick，quick_charge 每级 -5）。
         if (usesBowDraw(maid)) {
             int needed = CombatRange26.bowDrawTicks(MaidBowAttack.quickCharge(maid.getHeldItemMainhand()));
             if (needed > 0) {
@@ -416,20 +451,35 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
                 }
                 ++this.drawTicks;
                 if (this.drawTicks < needed) return true;
-                if (MaidCombatLogic.allyInLine(maid, target)) return blockedShot(maid, target);
+                // r40 视线宽限：满弓后暂时看不见不泄力（保持在满弓），恢复视线立刻射出；
+                // 连续超过 BOW_SIGHT_GRACE 仍不可见时由上方 mustApproach 分支取消拉弓并寻路。
+                if (!visible) {
+                    this.drawTicks = needed;
+                    return true;
+                }
+                if (MaidCombatLogic.allyInLine(maid, target) || projectilePathBlocked(maid, target)) {
+                    return blockedShot(maid, target);
+                }
                 this.drawingBow = false;
                 this.drawTicks = 0;
                 maid.resetActiveHand();
             } else {
                 abortBowDraw(maid);
-                if (MaidCombatLogic.allyInLine(maid, target)) return blockedShot(maid, target);
+                if (!visible) return true;
+                if (MaidCombatLogic.allyInLine(maid, target) || projectilePathBlocked(maid, target)) {
+                    return blockedShot(maid, target);
+                }
             }
             fire(maid, target);
             this.attackCooldown = bowCooldown();
+            this.blockedLaneTicks = 0;
             return true;
         }
 
-        if (MaidCombatLogic.allyInLine(maid, target)) return blockedShot(maid, target);
+        if (!visible) return true;
+        if (MaidCombatLogic.allyInLine(maid, target) || projectilePathBlocked(maid, target)) {
+            return blockedShot(maid, target);
+        }
         fire(maid, target);
         // 弹幕分支的 speedy 在 fire 内设了缩短后的冷却，不能再无条件覆盖。
         if (this.ffdSelfCooldown) {
@@ -437,6 +487,56 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         } else if (this.ranged != DANMAKU) {
             int quickCharge = MaidBowAttack.quickCharge(maid.getHeldItemMainhand());
             this.attackCooldown = Math.max(5, this.ranged.cooldown() - quickCharge * 5);
+            this.blockedLaneTicks = 0;
+        }
+        return true;
+    }
+
+    private static float facingYawToward(EntityMaid maid, EntityLivingBase target) {
+        double dx = target.posX - maid.posX;
+        double dz = target.posZ - maid.posZ;
+        return (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0D);
+    }
+
+    private static boolean lateralSpotSafe(EntityMaid maid, float yaw, float side) {
+        return vectorSpotSafe(maid, yaw, 0.0F, side);
+    }
+
+    /** 用 CombatPositioning 的世界方向向量探测前方 1.1 格是否安全，且家模式下不出家园。 */
+    private static boolean vectorSpotSafe(EntityMaid maid, float yaw, float forward, float strafe) {
+        double vx = CombatPositioning.strafeVectorX(yaw, forward, strafe);
+        double vz = CombatPositioning.strafeVectorZ(yaw, forward, strafe);
+        double len = Math.hypot(vx, vz);
+        if (len < 1.0E-6D) return true;
+        double x = maid.posX + vx / len * CombatPositioning.STRAFE_PROBE_DISTANCE;
+        double z = maid.posZ + vz / len * CombatPositioning.STRAFE_PROBE_DISTANCE;
+        net.minecraft.util.math.BlockPos probe = new net.minecraft.util.math.BlockPos(x, maid.posY, z);
+        if (maid.isHomeModeEnable() && !MaidPerception.withinHome(maid, probe)) return false;
+        return MaidMovement.safeDirectStep(maid, x, z);
+    }
+
+    /** 弹丸实际起点（眼高附近）到瞄准点之间是否有方块碰撞（补 canEntityBeSeen 只查视线的漏）。 */
+    private static boolean projectilePathBlocked(EntityMaid maid, EntityLivingBase target) {
+        var start = new net.minecraft.util.math.Vec3d(maid.posX, maid.posY + maid.getEyeHeight() - 0.15D, maid.posZ);
+        var end = new net.minecraft.util.math.Vec3d(target.posX, target.posY + target.height * 0.5D, target.posZ);
+        return maid.world.rayTraceBlocks(start, end, false, true, false) != null;
+    }
+
+    /** 法杖近战兜底是否生效中（含到期重试窗口重置）。 */
+    private boolean wandFallbackActive(EntityMaid maid) {
+        if (!com.github.tartaricacid.touhoulittlemaid.compat.WizardryCompat
+                .isWand(maid.getHeldItemMainhand())) {
+            this.wandMeleeFallback = false;
+            this.wandUnproductiveSince = -1;
+            return false;
+        }
+        if (!this.wandMeleeFallback) return false;
+        long now = maid.ticksExisted;
+        if (WeaponCadence.wandShouldRetry(true, now, this.wandLastAttemptTick)) {
+            this.wandMeleeFallback = false;
+            this.wandUnproductiveSince = -1;
+            this.attackCooldown = 0;
+            return false;
         }
         return true;
     }
@@ -515,19 +615,19 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
     }
 
     private void fire(EntityMaid maid, EntityLivingBase target) {
-        maid.swingArm(EnumHand.MAIN_HAND);
-
+        // r40：不在入口无条件挥臂。FFD 装填/三叉戟蓄力的 30 tick 步进不再每 tick 空挥抽风；
+        // 挥臂分别放在真实击发（FFD 内部/箭矢 spawn 成功/弹幕齐射/法杖 cast 成功）的位置。
         if (this.ranged == DANMAKU) {
             fireDanmaku(maid, target);
             return;
         }
 
-        // build214：FFD 弩/三叉戟真实武器分派。FFD 在场时走其反射 API，
-        // 缺席时下面这段 MaidBowAttack 箭矢弹道原样保留（build213 行为不变）。
         var held = maid.getHeldItemMainhand();
+        // r40：未装填且断粮的 FFD 弩不再调 useCrossbow 死循环空装填，落回下方箭矢弹道（灵力箭兜底）。
         if (this.ranged == CROSSBOW
                 && com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isCrossbowAvailable()
-                && com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isCrossbow(held)) {
+                && com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.isCrossbow(held)
+                && com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons.canUseCrossbowNow(maid)) {
             this.ffdSelfCooldown = true;
             this.attackCooldown = com.github.tartaricacid.touhoulittlemaid.compat.FfdRangedWeapons
                     .useCrossbow(maid, target);
@@ -542,12 +642,31 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
             return;
         }
 
-        // build214：Wizardry 法杖施法。反射实现，Mod 缺席时 isWand 恒 false。
-        if (this.ranged == RANGED
-                && com.github.tartaricacid.touhoulittlemaid.compat.WizardryCompat.isWand(held)) {
+        // Wizardry 法杖施法（任意远程任务拿法杖都走施法，不再误走弓弩箭矢分支耗法杖耐久射箭）。
+        // r40：细分冷却/缺蓝/法术不支持；长期打不出伤害切近战兜底，普通冷却期间正常风筝。
+        if (com.github.tartaricacid.touhoulittlemaid.compat.WizardryCompat.isWand(held)) {
             this.ffdSelfCooldown = true;
-            this.attackCooldown = com.github.tartaricacid.touhoulittlemaid.compat.WizardryCompat
-                    .tryCast(maid, target);
+            var result = com.github.tartaricacid.touhoulittlemaid.compat.WizardryCompat
+                    .tryCastDetailed(maid, target);
+            int now = maid.ticksExisted;
+            if (result.status() > 0) {
+                this.wandUnproductiveSince = -1;
+                this.attackCooldown = result.delayTicks();
+            } else if (WeaponCadence.wandIsPlainCooldown(result.status())) {
+                this.wandUnproductiveSince = -1;
+                this.attackCooldown = Math.min(Math.max(1, result.delayTicks()), 10);
+            } else {
+                if (this.wandUnproductiveSince < 0) this.wandUnproductiveSince = now;
+                int unproductiveTicks = now - this.wandUnproductiveSince;
+                if (WeaponCadence.wandShouldMeleeFallback(result.status(), unproductiveTicks)) {
+                    this.wandMeleeFallback = true;
+                    this.wandLastAttemptTick = now;
+                    this.wandUnproductiveSince = -1;
+                    this.attackCooldown = 2;
+                } else {
+                    this.attackCooldown = Math.min(Math.max(1, result.delayTicks()), 10);
+                }
+            }
             return;
         }
 
@@ -576,17 +695,19 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         // 无重力后直线命中，去掉上抬补偿；箭撞方块/实体仍会 setDead，不会泄漏。
         arrow.setNoGravity(true);
 
-        // 直线弹道：无重力后直接瞄准目标体心；箭速按距离 clamp(1.6..3.2)、
-        // 散布按上游 1 - clamp(distance/100, 0, 0.9)，远距离更快更准。
-        double dx = target.posX - maid.posX;
-        double dy = target.posY + target.height * 0.5D - arrow.posY;
-        double dz = target.posZ - maid.posZ;
+        // 直线弹道（无重力）：加入短程线性提前量，减少横移目标走出弹道的空箭。
         double distance = maid.getDistance(target);
         boolean bowLike = this.ranged == RANGED || this.ranged == TRIDENT;
         float velocity = bowLike ? CombatRange26.bowArrowSpeed(distance) : this.ranged.speed();
+        var lead = CombatPositioning.linearLead(target.posX - target.prevPosX,
+                target.posZ - target.prevPosZ, distance, velocity);
+        double dx = target.posX + lead.dx() - maid.posX;
+        double dy = target.posY + target.height * 0.5D - arrow.posY;
+        double dz = target.posZ + lead.dz() - maid.posZ;
         float inaccuracy = bowLike ? CombatRange26.bowInaccuracy(distance) : 0.5F;
         arrow.shoot(dx, dy, dz, velocity, inaccuracy);
         if (maid.world.spawnEntity(arrow)) {
+            maid.swingArm(EnumHand.MAIN_HAND);
             // build219：只有真正射出去了才扣弹药，避免 spawn 失败白丢箭。
             MaidBowAttack.consume(maid, ammo, infinite);
             // build218：对齐大佬版 MaidBowAttack——发射成功后弓要掉 1 点耐久。
@@ -634,7 +755,10 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         // 本工程新增御币限定 multishot 附魔（TLMEnchantments.MULTISHOT）对齐同一语义。
 
         if (target instanceof net.minecraft.entity.monster.EntityEnderman && endersEnder <= 0) {
+            // r40：兜底防御——索敌层已不选末影人；若外部直接塞了末影人目标也不无限空挥锁死。
             this.attackCooldown = this.ranged.cooldown();
+            maid.deferBlockedShot(target);
+            maid.setAttackTarget(null);
             return;
         }
         // build178：删除「发射瞬间给主目标挂缓慢」。上游 DanmakuShoot 把 impedingLevel
@@ -697,6 +821,7 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
             inaccuracy *= 5.0F;
         }
 
+        maid.swingArm(EnumHand.MAIN_HAND);
         for (int i = 0; i < shots; i++) {
             double angleOffset = shots == 1 ? 0.0D : ((i / (double) (shots - 1)) - 0.5D) * yawTotal;
             double yaw = baseYaw + angleOffset;
@@ -722,8 +847,8 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
                 net.minecraft.init.SoundEvents.ENTITY_SHULKER_SHOOT,
                 net.minecraft.util.SoundCategory.HOSTILE, 0.7F, 1.2F);
 
-        // 对齐上游 mainHandItem.hurtAndBreak(1)：每次弹幕扣 1 点耐久
-        main.damageItem(1, maid);
+        // 对齐上游 mainHandItem.hurtAndBreak(1)：每次弹幕扣 1 点耐久（走带装备槽回写的接口，防坏御币残留）
+        maid.damageMainHand(1);
         this.attackCooldown = Math.max(5, this.ranged.cooldown() - speedy * 2);
     }
 
@@ -757,6 +882,10 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         this.strafing = false;
         this.drawingBow = false;
         this.drawTicks = 0;
+        this.wandMeleeFallback = false;
+        this.wandUnproductiveSince = -1;
+        this.wandLastAttemptTick = Long.MIN_VALUE;
+        this.blockedLaneTicks = 0;
     }
 
     /** 直接取 26.1 好感度分级的攻击力：0/64/192/384 对应 2/3/4/6。 */

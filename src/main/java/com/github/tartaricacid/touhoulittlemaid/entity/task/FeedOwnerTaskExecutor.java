@@ -29,9 +29,17 @@ public final class FeedOwnerTaskExecutor implements MaidTaskExecutor {
     /** build169：喂食冷却（tick）。上游 MaidFeedOwnerTask.setMaxCheckRate(20) + 喂后 nextCheck=5。 */
     private static final int FEED_COOLDOWN = 20;
     private int nextFeedTick;
+    /** r42：锁定的主人目标（对齐 r41 工作探针锁目标契约，避免走去喂食途中被打断）。 */
+    private EntityPlayer target;
 
     @Override
     public String taskId() { return "feed"; }
+
+    @Override public boolean hasWorkTarget() { return this.target != null; }
+
+    @Override public long nextIdleWorkTick(long now) {
+        return Math.max(this.nextFeedTick, now + idleRetryTicks());
+    }
 
     @Override
     public boolean tick(EntityMaid maid) {
@@ -50,6 +58,12 @@ public final class FeedOwnerTaskExecutor implements MaidTaskExecutor {
         int slot = findFeedSlot(inv, player);
         if (slot < 0) return false;
 
+        if (this.target == null || this.target != player) {
+            if (!com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidTargets.take(maid, player)) {
+                return false;
+            }
+            this.target = player;
+        }
         if (maid.getDistance(player) > REACH) {
             return maid.getNavigator().tryMoveToEntityLiving(player, 1.0D);
         }
@@ -81,6 +95,8 @@ public final class FeedOwnerTaskExecutor implements MaidTaskExecutor {
             }
         }
         this.nextFeedTick = maid.ticksExisted + FEED_COOLDOWN;
+        this.target = null;
+        com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidTargets.release(maid);
         maid.swingArm(EnumHand.MAIN_HAND);
         com.github.tartaricacid.touhoulittlemaid.advancements.MaidAchievements.trigger(
                 player, com.github.tartaricacid.touhoulittlemaid.advancements.MaidAchievements.MAID_FEED_PLAYER);
@@ -133,5 +149,6 @@ public final class FeedOwnerTaskExecutor implements MaidTaskExecutor {
     @Override
     public void reset() {
         this.nextFeedTick = 0;
+        this.target = null;
     }
 }

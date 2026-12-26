@@ -80,10 +80,12 @@ def main():
         # 而不能在 clearPath() 之后单独 return。
         # 抽取 clearPath 之后到 canEntityBeSeen 之间的片段判断旧/新写法。
         clear_pos = melee.find("clearPath()")
-        sees = [m.start() for m in re.finditer(r"canEntityBeSeen", melee)]
-        # 新写法：canEntityBeSeen 出现在 clearPath 之前（作为靠近分支的条件）
+        sees = [m.start() for m in re.finditer(r"(?:canEntityBeSeen|canSeeCached)\s*\(", melee)]
+        # r44：可见性经 canSeeCached（内部即 canEntityBeSeen，同 tick 缓存一次）与统一近战距离
+        # meleeInStrikeRange 一起并入「靠近分支」——够不着或看不见都继续寻路，隔墙绝不挥击。
         old_pattern = "clearPath();" in melee and any(p > clear_pos for p in sees)
-        merged = "CombatRange26.needsApproach(dist, reach, false, maid.canEntityBeSeen(target))" in melee
+        merged = ("CombatRange26.needsApproach(dist, reach, false, maid.canEntityBeSeen(target))" in melee
+                  or ("if (!inStrike || !visible)" in melee and "meleeInStrikeRange(maid, target)" in melee))
         check("C2 可见性检查并入靠近分支（dist>=reach || !canSee，Bug C 修复）",
               merged,
               "仍是 clearPath 后单独 canSee return 的隔墙卡死写法" if old_pattern and not merged else "")
@@ -91,8 +93,10 @@ def main():
         check("C3 靠近分支仍调用 tryMoveToEntityLiving（寻路不丢）",
               "tryMoveToEntityLiving" in melee)
         # 挥击前仍保留 canEntityBeSeen 语义（不许隔墙造成伤害）
-        check("C4 挥击仍以 canEntityBeSeen 为前提（不隔墙结算伤害）",
-              "canEntityBeSeen" in melee)
+        check("C4 挥击仍以 canEntityBeSeen 为前提（不隔墙结算伤害，经 canSeeCached 每 tick 缓存）",
+              "canEntityBeSeen" in melee or "canSeeCached(maid, target)" in melee)
+        check("C4b canSeeCached 底层确实委托 maid.canEntityBeSeen（非假可见）",
+              "maid.canEntityBeSeen(target)" in combat)
 
     # AttackTaskExecutor 的放弃计时也要覆盖「够得着但不可见」——否则隔墙不可达
     # 时 chaseNoPathTicks 走 else 清零，女仆既不绕路也不放弃。
@@ -101,7 +105,7 @@ def main():
     if tick:
         # 新写法：放弃计时的触发条件覆盖「超出 reach 或不可见」。
         # 可能是 needsRepath 中间变量，也可能内联；两种都认。
-        needs_repath = "needsRepath" in tick and "canEntityBeSeen" in tick
+        needs_repath = "needsRepath" in tick and ("canEntityBeSeen" in tick or "canSeeCached" in tick)
         inline = re.search(r"noPath\(\)[^\n]*canEntityBeSeen|canEntityBeSeen[^\n]*noPath\(\)", tick)
         giveup = bool(needs_repath or inline)
         check("C6 放弃计时覆盖隔墙不可达（noPath && !canSee，Bug C 修复）",

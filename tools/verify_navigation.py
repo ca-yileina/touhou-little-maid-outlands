@@ -122,9 +122,10 @@ def part_a(f):
           "isHomeModeEnable()" in move_body
           and "return moveToUnchecked(maid, x, y, z, speed);" in move_body
           and "tryMoveToXYZ" not in move_body)
-    check("moveToEscape 只给保命反射用：跳过围栏，与 moveTo 共用同一段寻路 / 直走兜底",
-          "isHomeModeEnable()" not in escape_body
+    check("moveToEscape 只给保命反射用：家园外落点直走跨栏在前，moveToUnchecked 寻路/直走兜底在后",
+          "walkDirectlyTowards(maid, x, y, z, speed);" in escape_body
           and "return moveToUnchecked(maid, x, y, z, speed);" in escape_body
+          and escape_body.index("walkDirectlyTowards(maid, x, y, z, speed);") < escape_body.index("return moveToUnchecked(")
           and "tryMoveToXYZ" not in escape_body)
     move_body = unchecked_body
     check("MaidMovement.moveTo 先寻路、失败才直走",
@@ -140,8 +141,8 @@ def part_a(f):
     move_call_count = len(re.findall(r"\bmoveTo(?:Escape)?\s*\(\s*maid\s*,", f["move"]))
     # r16：引爆规避 dodgeAwayFrom 新增 2 处落点（圈外安全点 + 背向直走兜底），
     # 走 moveToEscape，计数由 4 → 6；契约不变 —— 移动层所有落点都必须经统一入口。
-    check("MaidMovement 内部 6 处落点全部改用 moveTo / moveToEscape",
-          move_call_count == 6, f"实际 {move_call_count} 处")
+    check("MaidMovement 内部 7 处落点全部改用 moveTo / moveToEscape（含 r41 恐慌兜底 fleeEscape）",
+          move_call_count == 7, f"实际 {move_call_count} 处")
     # v119 起新增 HomeMealGoal（优先级 19，对齐 26.1 MaidHomeMealTask），
     # build257 起 PICKUP 也改走 MaidMovement.moveTo（目标可能是经验球/箭/P 点，
     # 不是 EntityLivingBase，无法用 tryMoveToEntityLiving），目标层 5 处。

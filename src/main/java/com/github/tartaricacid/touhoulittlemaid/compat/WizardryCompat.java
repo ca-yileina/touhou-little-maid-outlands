@@ -76,17 +76,32 @@ public final class WizardryCompat {
         return !stack.isEmpty() && Availability.SUPPORTED && resolve() && wandClass.isInstance(stack.getItem());
     }
 
-    /** 施法；正数表示下一状态延迟 tick。 */
+    /** 施法；正数表示下一状态延迟 tick（保留旧签名兼容调用方）。 */
     public static int tryCast(EntityMaid maid, EntityLivingBase target) {
-        if (maid.world.isRemote || !isWand(maid.getHeldItemMainhand())) return RETRY_TICKS;
-        if (!resolve()) return RETRY_TICKS;
+        return tryCastDetailed(maid, target).delayTicks();
+    }
+
+    /**
+     * r40 细分施法结果：区分「法术冷却中」「缺蓝」「当前法术不支持自动施放」，让执行器决定
+     * 是正常风筝等待冷却还是切近战兜底，不再把 10 tick 重试误当开过一次火。
+     */
+    public static com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult
+            tryCastDetailed(EntityMaid maid, EntityLivingBase target) {
+        if (maid.world.isRemote || !isWand(maid.getHeldItemMainhand())) {
+            return new com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult(
+                    com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WAND_UNSUPPORTED, RETRY_TICKS);
+        }
+        if (!resolve()) {
+            return new com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult(
+                    com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WAND_UNSUPPORTED, RETRY_TICKS);
+        }
         try {
-            return cast(maid, target);
+            return castDetailed(maid, target);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
             // build218：反射兼容层任何异常都不能穿透实体 tick（否则客户端崩溃）。
-            // 失败即整层禁用，后续 isWand 恒 false 回落到弓箭逻辑。
             disable(e);
-            return RETRY_TICKS;
+            return new com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult(
+                    com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WAND_UNSUPPORTED, RETRY_TICKS);
         }
     }
 
@@ -98,35 +113,41 @@ public final class WizardryCompat {
         }
     }
 
-    private static int cast(EntityMaid maid, EntityLivingBase target) throws ReflectiveOperationException {
+    private static com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult
+            castDetailed(EntityMaid maid, EntityLivingBase target) throws ReflectiveOperationException {
         var stack = maid.getHeldItemMainhand();
         Object wand = stack.getItem();
+        final int COOLDOWN = com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WAND_COOLDOWN;
+        final int NO_MANA = com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WAND_NO_MANA;
+        final int UNSUPPORTED = com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WAND_UNSUPPORTED;
 
         int remaining = num(wandCooldown.invoke(wand, stack)).intValue();
-        if (remaining > 0) return remaining;
+        if (remaining > 0) return new com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult(COOLDOWN, remaining);
 
         Object spell = wandSpell.invoke(wand, stack);
         if (spell == null || spellIsContinuous.getBoolean(spell)
-                || num(spellGetChargeup.invoke(spell)).intValue() > 0) return RETRY_TICKS;
+                || num(spellGetChargeup.invoke(spell)).intValue() > 0) {
+            return new com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult(UNSUPPORTED, RETRY_TICKS);
+        }
         String type = ((Enum<?>) spellGetType.invoke(spell)).name();
-        if (!"ATTACK".equals(type) && !"PROJECTILE".equals(type)) return RETRY_TICKS;
+        if (!"ATTACK".equals(type) && !"PROJECTILE".equals(type)) {
+            return new com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult(UNSUPPORTED, RETRY_TICKS);
+        }
 
         Object modifiers = modifiersCtor.newInstance();
-        // build218：反射返回的原始数值被包装为 Integer/Float，旧代码用 (int)/(float)
-        // 强转会 ClassCastException。统一用 Number 读取，兼容 int 与 float 两种返回。
         int cost = Math.max(0, (int) (num(spellGetCost.invoke(spell)).floatValue() + 0.1F));
         float mana = num(wandMana.invoke(wand, stack)).floatValue();
-        if (cost > mana) return RETRY_TICKS;
+        if (cost > mana) return new com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult(NO_MANA, RETRY_TICKS);
         boolean castOk = (Boolean) spellCast.invoke(spell, maid.world, maid,
                 EnumHand.MAIN_HAND, 0, target, modifiers);
-        if (!castOk) return RETRY_TICKS;
+        if (!castOk) return new com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult(NO_MANA, RETRY_TICKS);
 
         int cooldown = Math.max(1, num(spellGetCooldown.invoke(spell)).intValue());
         wandConsumeMana.invoke(wand, stack, cost, maid);
         setCurrentCooldown.invoke(null, stack, cooldown);
         maid.getMaidEquipment().markDirty();
         maid.swingArm(EnumHand.MAIN_HAND);
-        return cooldown;
+        return new com.github.tartaricacid.touhoulittlemaid.ai.WeaponCadence.WandCastResult(cooldown, cooldown);
     }
 
     /** 反射返回的装箱数值统一读取（兼容 Integer / Float / Double 等）。 */

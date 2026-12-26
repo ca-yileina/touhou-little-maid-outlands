@@ -189,7 +189,7 @@ def main() -> int:
     check("自检新增 case 53 empty_hand_no_attack（前 60 tick 空手不索敌/不掉血，背包放剑后开打）",
           '"empty_hand_no_attack"' in st and "setupEmptyHandNoAttack()" in st
           and "empty-hand 非法锁定目标" in st and "empty-hand 仍造成伤害" in st
-          and "zombieNear.getHealth() < baseline" in st and "caseIndex >= 55" in st)
+          and "zombieNear.getHealth() < baseline" in st and "caseIndex >= 86" in st)
     check("自检近战用例补铁剑（setupCombatPriority / setupMelee / setupAttackHomeOffset / setupCombatRegression / 27,36）",
           "giveTestSword()" in st and st.count("giveTestSword()") >= 6)
     check("自检暴露 isCompleted，AutoShot 等自检真正结束再截图/关服（固定 1900 tick 会切掉新 case 53）",

@@ -10,6 +10,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
 
 /**
  * <b>苦力怕条令的实体层</b>（r35）—— 纯决策见 {@link CreeperDoctrine}。
@@ -75,15 +76,28 @@ public final class MaidCreeperDefense {
      * <p>不参与：客户端、拴绳、睡在床上（位置不由导航决定）、与玩家同乘载具。
      * 不判视线 —— 一堵薄墙挡不住爆炸伤害，宁可多躲一次。
      */
+    private static final Map<EntityMaid, ThreatSlot> SELF_SLOTS =
+            new java.util.WeakHashMap<>();
+    private static final Map<EntityMaid, ThreatSlot> OWNER_SLOTS =
+            new java.util.WeakHashMap<>();
+    private record ThreatSlot(long tick, EntityCreeper creeper) {}
+
     public static EntityCreeper selfThreat(EntityMaid maid) {
         if (maid == null || maid.world == null || maid.world.isRemote) return null;
         if (maid.getLeashed() || maid.isInBed()) return null;
         if (maid.isRiding() && !maid.shouldLeaveMountOrSitForDanger()) return null;
+        // r44：13m 苦力怕 AABB 每 tick 对全员扫两遍开销大；缓存 2 tick（引信 30 tick，1 tick 延迟足够安全，
+        // 命中缓存的点燃苦力怕在 Brain 层仍每 tick 做撤离/补刀裁决）。
+        ThreatSlot cached = SELF_SLOTS.get(maid);
+        if (cached != null && maid.ticksExisted - cached.tick() < 2L) return cached.creeper();
 
         double reach = CreeperDoctrine.blastRadius(true);
         List<EntityCreeper> creepers = maid.world.getEntitiesWithinAABB(EntityCreeper.class,
                 maid.getEntityBoundingBox().grow(reach));
-        if (creepers.isEmpty()) return null;
+        if (creepers.isEmpty()) {
+            SELF_SLOTS.put(maid, new ThreatSlot(maid.ticksExisted, null));
+            return null;
+        }
 
         double[] distanceSq = new double[creepers.size()];
         boolean[] swelling = new boolean[creepers.size()];
@@ -95,7 +109,9 @@ public final class MaidCreeperDefense {
             powered[i] = creeper.getPowered();
         }
         int pick = CreeperDoctrine.mostUrgent(distanceSq, swelling, powered);
-        return pick < 0 ? null : creepers.get(pick);
+        EntityCreeper best = pick < 0 ? null : creepers.get(pick);
+        SELF_SLOTS.put(maid, new ThreatSlot(maid.ticksExisted, best));
+        return best;
     }
 
     /**
@@ -107,11 +123,16 @@ public final class MaidCreeperDefense {
         if (maid.getLeashed() || maid.isInBed()) return null;
         EntityLivingBase owner = maid.getOwner();
         if (owner == null || !owner.isEntityAlive() || owner.world != maid.world) return null;
+        ThreatSlot cached = OWNER_SLOTS.get(maid);
+        if (cached != null && maid.ticksExisted - cached.tick() < 3L) return cached.creeper();
 
         double reach = CreeperDoctrine.blastRadius(true);
         List<EntityCreeper> creepers = maid.world.getEntitiesWithinAABB(EntityCreeper.class,
                 owner.getEntityBoundingBox().grow(reach));
-        if (creepers.isEmpty()) return null;
+        if (creepers.isEmpty()) {
+            OWNER_SLOTS.put(maid, new ThreatSlot(maid.ticksExisted, null));
+            return null;
+        }
 
         double[] distanceSq = new double[creepers.size()];
         boolean[] swelling = new boolean[creepers.size()];
@@ -123,7 +144,9 @@ public final class MaidCreeperDefense {
             powered[i] = creeper.getPowered();
         }
         int pick = CreeperDoctrine.mostUrgent(distanceSq, swelling, powered);
-        return pick < 0 ? null : creepers.get(pick);
+        EntityCreeper best = pick < 0 ? null : creepers.get(pick);
+        OWNER_SLOTS.put(maid, new ThreatSlot(maid.ticksExisted, best));
+        return best;
     }
 
     /**
@@ -139,7 +162,9 @@ public final class MaidCreeperDefense {
         // 不再要求手里正拿本任务理想武器。真正空手（手里+背包都无武器）才不补刀、由 Brain 撤离。
         if (!MaidCombatLogic.canEngage(maid)) return false;
         if (maid.isSitting() || maid.isRiding() || maid.isInBed() || maid.getLeashed()) return false;
-        if (!MaidGoals.CombatGoal.working(maid) || maid.isAbandonedTarget(creeper)) return false;
+        // r40：非工作时段若点燃苦力怕已威胁到女仆自身，仍允许按算得完条件近战补刀。
+        if (!com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy
+                .canHoldCombatMode(maid.brain().activity()) || maid.isAbandonedTarget(creeper)) return false;
         if (!maid.canEntityBeSeen(creeper)) return false;
         return CreeperDoctrine.canFinish(maid.getDistanceSq(creeper), MaidCombatLogic.meleeReach(maid, creeper),
                 MaidCombatLogic.attackDamage(maid, creeper), creeper.getHealth(),

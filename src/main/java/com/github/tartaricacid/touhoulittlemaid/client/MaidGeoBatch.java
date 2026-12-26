@@ -258,11 +258,18 @@ final class MaidGeoBatch {
         }
     }
 
+    /** r43：纯判定——某 pass 是否需要 alpha 混合（含 pass 3 = GLOW|TRANSLUCENT）。 */
+    public static boolean needsBlend(int pass) {
+        return (pass & TRANSLUCENT) != 0;
+    }
+
     private void flush() {
         float block = OpenGlHelper.lastBrightnessX;
         float sky = OpenGlHelper.lastBrightnessY;
         for (int pass = 0; pass < buffers.length; pass++) {
-            if (pass == TRANSLUCENT && (pending >> TRANSLUCENT) != 0) {
+            // r43：pass 3 = GLOW | TRANSLUCENT，同样需要开混合并关闭深度写入，
+            // 否则「发光且半透明」的骨骼不混合且会遮挡后续半透明/装备。
+            if (needsBlend(pass) && (pending >> TRANSLUCENT) != 0) {
                 GlStateManager.depthMask(false);
                 GlStateManager.enableBlend();
                 GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA,

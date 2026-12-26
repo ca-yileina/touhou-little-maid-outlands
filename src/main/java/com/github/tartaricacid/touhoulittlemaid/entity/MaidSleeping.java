@@ -82,16 +82,17 @@ public final class MaidSleeping {
         }
 
         if (maid.getDistanceSqToCenter(bed) > SIT_DISTANCE_SQ) {
-            maid.getNavigator().tryMoveToXYZ(
+            // r41：统一走 MaidMovement.moveTo（自带寻路、直走兜底与滚动 30-tick 零进展自停），
+            // 不再每 tick 裸 tryMoveToXYZ + 无自停 walkDirectlyTowards。
+            com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidMovement.moveTo(maid,
                     bed.getX() + 0.5D, bed.getY(), bed.getZ() + 0.5D, 1.0D);
-            // 床可能就在墙/家具后面：寻路给不出路径时直接走过去，
-            // 否则女仆会站在床边发呆直到 REST 结束（真机 sleep_in_bed 偶发失败）。
-            if (maid.getNavigator().noPath()) {
-                maid.traceAi("sleep:walk-direct");
-                MaidMovement.walkDirectlyTowards(maid,
-                        bed.getX() + 0.5D, bed.getY(), bed.getZ() + 0.5D, 0.9D);
-            }
             return true;
+        }
+
+        // r41：与 JoySeating.withinMountReach 一致，贴床也要射线无墙，防隔墙骑上床坐垫。
+        if (!bedLineClear(maid, bed)) {
+            maid.traceAi("sleep:blocked-los");
+            return false;
         }
 
         IBlockState state = maid.world.getBlockState(bed);
@@ -184,6 +185,8 @@ public final class MaidSleeping {
             }
             if (!MaidTargets.available(maid, pos)) continue;
             if (!withinHome(maid, pos)) { outOfHome++; continue; }
+            if (!isUsableBed(maid, pos)) continue;
+            if (maid.getDistanceSqToCenter(pos) > SIT_DISTANCE_SQ && !canReachBed(maid, pos)) continue;
 
             double dist = maid.getDistanceSqToCenter(pos);
             if (dist >= bestDist) { tooFar++; continue; }
@@ -218,6 +221,7 @@ public final class MaidSleeping {
                     if (!MaidTargets.available(maid, pos)) continue;
                     if (!isUsableBed(maid, pos)) continue;
                     if (!withinHome(maid, pos)) continue;
+                    if (maid.getDistanceSqToCenter(pos) > SIT_DISTANCE_SQ && !canReachBed(maid, pos)) continue;
                     double dist = maid.getDistanceSqToCenter(pos);
                     if (dist < bestDist) {
                         bestDist = dist;
@@ -227,6 +231,19 @@ public final class MaidSleeping {
             }
         }
         return best;
+    }
+
+    private static boolean canReachBed(EntityMaid maid, BlockPos pos) {
+        return com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidMovement.canReach(maid, pos);
+    }
+
+    /** 眼高到床中心的射线不撞到其它方块（命中床本身或完全无碰撞视为通畅）。 */
+    private static boolean bedLineClear(EntityMaid maid, BlockPos pos) {
+        net.minecraft.util.math.Vec3d center = new net.minecraft.util.math.Vec3d(
+                pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+        net.minecraft.util.math.RayTraceResult hit = maid.world.rayTraceBlocks(
+                maid.getPositionEyes(1.0F), center, false, true, false);
+        return hit == null || pos.equals(hit.getBlockPos());
     }
 
     /** 这张床能不能睡：能被占，但不能被「僵尸坐垫」占着。 */

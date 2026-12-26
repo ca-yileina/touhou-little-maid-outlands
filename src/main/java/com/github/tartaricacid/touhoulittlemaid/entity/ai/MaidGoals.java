@@ -232,6 +232,9 @@ public final class MaidGoals {
     public static final class PanicGoal implements MaidGoal {
         private int repathCooldown;
         private EntityLivingBase lastThreat;
+        private double lastThreatDistSq = -1.0D;
+        private int fleeNoProgressTicks;
+        private boolean directEscape;
 
         @Override public String name() { return "FLEE"; }
 
@@ -250,13 +253,14 @@ public final class MaidGoals {
         @Override public boolean requiresMovement() { return false; }
 
         @Override public boolean canUse(EntityMaid maid, MaidPerception p) {
-            // v71：门控必须放在最前面。旧版首行 panicTicks()>0 直接放行，
-            // 把 enablePanic 整个绕过 —— 攻击任务女仆受击写入的恐慌计时
-            // 会抢走战斗，弃战逃跑约 7 秒；而 Brain 因 panicEnabled=false
-            // 不进 PANIC 活动，模型又不摆慌乱姿态，行为与渲染互相矛盾。
+            // r41：恐慌状态唯一来源收敛到 MaidBrainEngine 的 panicking 决策（含 20 tick 退出保持窗），
+            // panicAllowed 门控仍在最前，保证 FLEE 与 PANIC 活动同帧进出。
             if (!panicAllowed(maid)) return false;
-            if (maid.panicTicks() > 0) return true;
-            return p.threatNear();
+            return enginePanicking(maid);
+        }
+
+        private static boolean enginePanicking(EntityMaid maid) {
+            return maid.brain().lastDecision() != null && maid.brain().lastDecision().panicking();
         }
 
         @Override public void start(EntityMaid maid, MaidPerception p) {
@@ -271,6 +275,9 @@ public final class MaidGoals {
             maid.setPanicking(true);
             lastThreat = p.threat();
             this.repathCooldown = 0;
+            this.lastThreatDistSq = -1.0D;
+            this.fleeNoProgressTicks = 0;
+            this.directEscape = false;
         }
 
         /**
@@ -279,56 +286,67 @@ public final class MaidGoals {
          */
         @Override public boolean canContinue(EntityMaid maid, MaidPerception p) {
             if (!panicAllowed(maid)) return false;
-            // 对齐 26.1 MaidHostilesSensor + MaidRunAwayTask：恐慌由
-            // NEAREST_HOSTILE（8 格内可见苦力怕）驱动，离开 8 格 / 不可见即结束；
-            // 受伤恐慌（panicTicks>0，本地等价 HURT_BY 记忆）在记忆消失时压缩到 20 tick。
             EntityLivingBase threat = p.threat();
             if (threat != null && threat != lastThreat) {
                 lastThreat = threat;
                 repathCooldown = 0;
             }
-            boolean threatGone = lastThreat == null || !lastThreat.isEntityAlive()
-                    || lastThreat.world != maid.world || !p.threatNear();
-            if (threatGone && maid.panicTicks() > 20) {
-                maid.triggerPanicStopTo(20);
-            }
-            if (maid.panicTicks() > 0) return true;
-            return p.threatNear();
+            return enginePanicking(maid);
         }
 
         @Override public void tick(EntityMaid maid, MaidPerception p) {
             EntityLivingBase threat = p.threat();
-            if (threat == null) {
-                // 上游 MaidRunAwayTask 需要 NEAREST_HOSTILE 记忆存在才会设置逃跑目标；
-                // 只有本地受伤恐慌（panicTicks>0）在无明确威胁时保留旧的背向撤离兜底。
-                if (maid.panicTicks() > 0 && --repathCooldown <= 0) {
-                    repathCooldown = 15;
-                    MaidMovement.fleeFrom(maid, null);
+            // 传感器半径 8m 恰等于触发半径：刚逃过 8m 时 threat 会立刻变 null。若引擎仍在恐慌保持窗，
+            // 沿用 lastThreat 继续逃到 11m 安全缓冲带再停，避免正好停在 8.0~8.3m 边缘线一转身又触发。
+            if ((threat == null || !threat.isEntityAlive()) && enginePanicking(maid)
+                    && lastThreat != null && lastThreat.isEntityAlive() && lastThreat.world == maid.world) {
+                threat = lastThreat;
+            }
+            if (threat != null && threat.isEntityAlive()) {
+                if (maid.getDistance(threat) >= 11.0D) {
+                    if (maid.getMoveHelper().isUpdating() || !maid.getNavigator().noPath()) {
+                        maid.getNavigator().clearPath();
+                        MaidMovement.stopDirectMove(maid);
+                    }
+                    return;
                 }
+                maid.getLookHelper().setLookPositionWithEntity(threat, 30.0F, 30.0F);
+                // r41：先走原上游规则 runAwayFrom；workRange<8 或家围栏挡路时回落到可绕开围栏的逃跑兜底。
+                double distSq = maid.getDistanceSq(threat);
+                if (distSq > this.lastThreatDistSq + 0.5D) this.fleeNoProgressTicks = 0;
+                else this.fleeNoProgressTicks++;
+                this.lastThreatDistSq = distSq;
+                // runAwayFrom 走 A* 受家园围栏约束，moveTo 被家外落点拒绝时仍可能返回 true；
+                // 一旦进入 directEscape 兜底模式就保持下去：原版 EntityMoveHelper 每 tick 消费一次
+                // MOVE_TO（action 当帧回 WAIT），必须每 tick 重发 walkDirectlyTowards 才能持续位移。
+                if (!this.directEscape) {
+                    boolean standardMove = MaidMovement.runAwayFrom(maid, threat);
+                    if (!standardMove || this.fleeNoProgressTicks >= 4) this.directEscape = true;
+                }
+                if (this.directEscape) MaidMovement.fleeEscape(maid, threat);
                 return;
             }
-            maid.getLookHelper().setLookPositionWithEntity(threat, 30.0F, 30.0F);
-            // 对齐 26.1 MaidRunAwayTask / SetWalkTargetAwayFrom：每 tick 检查是否
-            // 已经在背离威胁的方向行走；没有才随机挑一个背离落点，不固定 15 tick 重选。
-            MaidMovement.runAwayFrom(maid, threat);
+            if (maid.panicTicks() > 0 && --repathCooldown <= 0) {
+                repathCooldown = 15;
+                MaidMovement.fleeFrom(maid, null);
+            }
         }
 
         @Override public void stop(EntityMaid maid, MaidPerception p) {
             lastThreat = null;
-            // v71：清掉恐慌计时，否则被 ESCAPE(0) 抢占后下一 tick
-            // canUse 又因 panicTicks()>0 抢回来，两个目标来回抖动。
-            // clearPanic() 里已包含 setPanicking(false)。
-            maid.clearPanic();
-            // 同时清掉逃跑路径，避免停跑后还沿旧路径继续跑。
+            this.directEscape = false;
+            this.fleeNoProgressTicks = 0;
+            // r41：被缺氧/苦力怕正交层 suspend 暂时打断而引擎仍在 panic 时，保留剩余
+            // panicTicks 记忆（出安全层后继续逃）；真正退出 panic 才清空记忆。
+            if (!enginePanicking(maid)) {
+                maid.clearPanic();
+            } else {
+                maid.setPanicking(false);
+            }
+            // requiresMovement=false 使调度器不会替它 releasePath：必须同时撤销直走 MoveHelper。
             maid.getNavigator().clearPath();
-            // v101：补齐上游 MaidClearHurtTask 的另一半 —— eraseMemory(HURT_BY_ENTITY)。
-            // v100 的 clearStaleHurt() 只清了 HURT_BY 等价物（panicTicks），
-            // 刻意留下 revengeTarget 以免影响攻击任务反击。但 PanicGoal.stop()
-            // 只会被 panicAllowed 的非攻击女仆触发，这里清掉是安全的：
-            // 不清的话威胁早已消失，nearestThreat() 仍会持续返回这个攻击者，
-            // 女仆会反复进 PANIC。只在「威胁真的没了」时清，避免被
-            // 高优先级目标抢占时误抹掉正在进行的反击。
-            if (p.threat() == null) {
+            MaidMovement.stopDirectMove(maid);
+            if (p.threat() == null && !enginePanicking(maid)) {
                 maid.setRevengeTarget(null);
                 p.forgetThreat();
             }
@@ -371,8 +389,11 @@ public final class MaidGoals {
      * {@code applyBrainDecision} 统一写入 PANICKING，不会出现姿态抖动。
      */
     public static void clearStaleHurt(EntityMaid maid, MaidPerception p) {
-        boolean hurtOrHostile = maid.panicTicks() > 0 || p.threat() != null;
-        if (!MaidCombatLogic.panicAllowed(maid) || !hurtOrHostile) {
+        // r41：引擎处于 PANIC（含退出保持窗）时不得由本清理层调 clearPanic 擦掉 panicHoldUntil；
+        // 纯苦力怕惊吓 panicTicks=0，若按 !hurtOrHostile 每 tick clear 会让保持窗完全失效。
+        boolean engineHoldingPanic = maid.brain() != null && maid.brain().activity() == MaidActivity.PANIC;
+        boolean hurtOrHostile = maid.panicTicks() > 0 || p.threatNear();
+        if (!engineHoldingPanic && (!MaidCombatLogic.panicAllowed(maid) || !hurtOrHostile)) {
             if (maid.panicTicks() > 0 || maid.isRenderPanicking()) {
                 maid.clearPanic();
             }
@@ -423,21 +444,50 @@ public final class MaidGoals {
 
         @Override public boolean canContinue(EntityMaid maid, MaidPerception p) {
             if (maid.isSitting() || maid.isHomeModeEnable()) return false;
-            if (busyFighting(maid, p)) return false;
             EntityLivingBase owner = p.owner();
-            return owner != null && p.ownerDistance() > STOP_DISTANCE;
+            if (owner == null) return false;
+            // r40 迟滞：一旦进入战斗归队段（ownerDist ≥ regroupStart），要一路走回支援距离带
+            // （约 startDistance+2）才交还战斗，不再在 regroupStart 边界每 tick 反复横跳。
+            // 贴身正打女仆的威胁除外，允许立即停跟反击。
+            EntityLivingBase target = maid.getAttackTarget();
+            boolean combatTargetValid = MaidCombatLogic.isCombatTask(maid)
+                    && MaidCombatLogic.isValidTarget(maid, target)
+                    && MaidCombatLogic.withinAttackLeash(maid, target);
+            boolean rangedFollow = com.github.tartaricacid.touhoulittlemaid.playbook.CombatRange26
+                    .isRangedTask(maid.getTaskId());
+            double tDist = target != null ? maid.getDistance(target) : Double.MAX_VALUE;
+            if (closeSelfThreat(maid, target)
+                    || com.github.tartaricacid.touhoulittlemaid.ai.CombatFeel
+                            .followYieldForCloseMelee(rangedFollow, tDist, combatTargetValid
+                            && p.ownerDistance() <= MaidCombatLogic.attackLeashRadius(maid))) return false;
+            double stop = combatTargetValid
+                    ? com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy.combatFollowStopDistance(startDistance(maid))
+                    : STOP_DISTANCE;
+            return com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy
+                    .followShouldContinue(p.ownerDistance(), stop);
         }
 
         /** 主动感知已在仲裁前完成，仅当 COMBAT 确实能接管时才让位。 */
         private boolean busyFighting(EntityMaid maid, MaidPerception p) {
-            if (!MaidCombatLogic.isCombatTask(maid) || !CombatGoal.working(maid)) return false;
-            // 普通追击仍按目标到主人的距离判定。只有本体同时脱离战斗圈和传送圈
-            // 才由 CORE 跟随接管，防止敌人刚好夹在中间时，女仆长期掉队。
-            if (p.owner() != null && p.ownerDistance() > MaidCombatLogic.attackLeashRadius(maid)
-                    && p.ownerDistance() >= teleportDistance(maid)) return false;
+            if (!MaidCombatLogic.isCombatTask(maid)
+                    || !com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy
+                            .canHoldCombatMode(maid.brain().activity())) return false;
             EntityLivingBase target = maid.getAttackTarget();
-            return MaidCombatLogic.isValidTarget(maid, target)
-                    && MaidCombatLogic.withinAttackLeash(maid, target);
+            if (!MaidCombatLogic.isValidTarget(maid, target)
+                    || !MaidCombatLogic.withinAttackLeash(maid, target)) return false;
+            boolean ranged = com.github.tartaricacid.touhoulittlemaid.playbook.CombatRange26
+                    .isRangedTask(maid.getTaskId());
+            boolean closeThreat = closeSelfThreat(maid, target);
+            double start = startDistance(maid);
+            return com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy.combatBlocksFollow(
+                    ranged, closeThreat, p.ownerDistance(), MaidCombatLogic.attackLeashRadius(maid),
+                    teleportDistance(maid), start);
+        }
+
+        private boolean closeSelfThreat(EntityMaid maid, EntityLivingBase target) {
+            return target != null && maid.getDistance(target)
+                    <= com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy.CLOSE_SELF_THREAT_DISTANCE
+                    && MaidCombatLogic.reactiveReasonFor(maid, target);
         }
 
         @Override public void start(EntityMaid maid, MaidPerception p) {
@@ -454,7 +504,13 @@ public final class MaidGoals {
             if (owner == null) return;
             double dist = p.ownerDistance();
 
-            if (dist >= teleportDistance(maid) && maid.ticksExisted >= nextTeleportTick) {
+            EntityLivingBase combatTarget = maid.getAttackTarget();
+            boolean hasValidCombatTarget = MaidCombatLogic.isCombatTask(maid)
+                    && MaidCombatLogic.isValidTarget(maid, combatTarget)
+                    && MaidCombatLogic.withinAttackLeash(maid, combatTarget);
+            if (com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy.followShouldTeleport(
+                    dist, teleportDistance(maid), MaidCombatLogic.attackLeashRadius(maid), hasValidCombatTarget)
+                    && maid.ticksExisted >= nextTeleportTick) {
                 if (MaidMovement.teleportToOwner(maid)) return;
                 // 主人周围没有安全落点时，继续步行，半秒后再找落点。
                 nextTeleportTick = (long) maid.ticksExisted + 10;
@@ -537,7 +593,9 @@ public final class MaidGoals {
 
     /** 攻击任务：目标选择、走位、射箭/挥击全部交给 {@code MaidCombatLogic} + 执行器。 */
     public static final class CombatGoal implements MaidGoal {
-        @Override public BehaviorScope scope() { return BehaviorScope.WORK; }
+        // r40：改为 CORE 作用域，由 CombatPolicy 在 canUse/canContinue 内区分 WORK 主动猎杀与
+        // 非 WORK 反应式自卫/护主（否则 BehaviorScope.WORK 直接把 IDLE/REST 的反击挡死在仲裁前）。
+        @Override public BehaviorScope scope() { return BehaviorScope.CORE; }
         /**
          * build172：无目标时不许霸占调度器。上游 {@code MaidStartSnowballAttacking}
          * 的启动前置明确要求 {@code targetFinder.apply(owner).isPresent() && alive()}，
@@ -561,31 +619,28 @@ public final class MaidGoals {
         @Override public int priority() { return 5; }
 
         @Override public boolean canUse(EntityMaid maid, MaidPerception p) {
-            if (!MaidCombatLogic.isCombatTask(maid) || maid.isSitting() || !working(maid)) {
+            if (!MaidCombatLogic.isCombatTask(maid) || maid.isSitting() || maid.isInBed()) {
                 return false;
             }
-            // build181：统一走 EntityMaid.tryRefreshAttackTarget() 单一索敌入口
-            // （对齐上游 StartAttacking）。过去这里用 ticksExisted 取模做 10 tick
-            // 独立探测，一旦 acquire() 因 FOLLOW running 短路没调到本方法，取模
-            // 窗口就被跳过、要多等 10 tick —— 攻击欲望低的一大来源。统一入口用
-            // 「距上次扫描≥间隔」的时间戳判据，被短路跳过后下次调用立即补扫。
-            // 时间戳存在 maid 实例上（非 Goal 字段），不受 canUse 缓存副作用影响。
-            // 目标由 MaidBrainAi 的主动感知阶段统一刷新，启动判定保持纯读。
+            // r40：目标由 MaidBrainAi 感知阶段统一刷新，这里纯读判定许可与 leash。
             EntityLivingBase target = maid.getAttackTarget();
             return MaidCombatLogic.isValidTarget(maid, target)
-                    && MaidCombatLogic.withinAttackLeash(maid, target);
+                    && MaidCombatLogic.withinAttackLeash(maid, target)
+                    && com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy
+                            .canHoldCombatMode(maid.brain().activity())
+                    && com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy.mayEngage(
+                            maid.brain().activity(), MaidCombatLogic.reactiveReasonFor(maid, target));
         }
 
         @Override public boolean canContinue(EntityMaid maid, MaidPerception p) {
             EntityLivingBase target = maid.getAttackTarget();
-            // 目标一失效就立刻下台，别让 executor 清目标后 COMBAT 仍霸占。
-            if (!MaidCombatLogic.isValidTarget(maid, target)
-                    || maid.isSitting() || !working(maid)) {
-                return false;
-            }
-            // 对齐上游 TaskAttack.farAway：目标离开岗位 / 主人工作半径就停手，
-            // 否则家模式攻击女仆会被怪一路引走，玩家看到「女仆跑出基地不回来」。
-            return MaidCombatLogic.withinAttackLeash(maid, target);
+            if (maid.isSitting() || maid.isInBed()) return false;
+            return MaidCombatLogic.isValidTarget(maid, target)
+                    && MaidCombatLogic.withinAttackLeash(maid, target)
+                    && com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy
+                            .canHoldCombatMode(maid.brain().activity())
+                    && com.github.tartaricacid.touhoulittlemaid.ai.CombatPolicy.mayEngage(
+                            maid.brain().activity(), MaidCombatLogic.reactiveReasonFor(maid, target));
         }
 
         @Override public void tick(EntityMaid maid, MaidPerception p) {
@@ -640,7 +695,10 @@ public final class MaidGoals {
          * 退避期内让出调度器，由 WanderGoal(20)/LookGoal(21) 接管；退避过后重试。
          */
         private long noRestSpotUntil = Long.MIN_VALUE;
+        private long walkStartTick;
         private static final long NO_REST_SPOT_COOLDOWN = 40L;
+
+        void resetCooldown() { this.noRestSpotUntil = Long.MIN_VALUE; this.walkStartTick = 0; }
 
         @Override public String name() { return "REST"; }
 
@@ -656,6 +714,23 @@ public final class MaidGoals {
             if (!rest) return false;
             if (maid.ticksExisted < this.noRestSpotUntil) return false;
             return !maid.isRiding();
+        }
+
+        @Override public void start(EntityMaid maid, MaidPerception p) {
+            this.walkStartTick = maid.ticksExisted;
+        }
+
+        @Override public boolean canContinue(EntityMaid maid, MaidPerception p) {
+            MaidActivity a = maid.brain().activity();
+            boolean rest = a == MaidActivity.REST || a == MaidActivity.RIDE_REST;
+            return rest && maid.ticksExisted >= this.noRestSpotUntil
+                    && maid.ticksExisted - this.walkStartTick < 160L;
+        }
+
+        @Override public void stop(EntityMaid maid, MaidPerception p) {
+            if (!maid.isRiding()) {
+                this.noRestSpotUntil = Math.max(this.noRestSpotUntil, (long) maid.ticksExisted + NO_REST_SPOT_COOLDOWN);
+            }
         }
 
         @Override public void tick(EntityMaid maid, MaidPerception p) {
@@ -679,7 +754,12 @@ public final class MaidGoals {
      */
     public static final class JoyGoal implements MaidGoal {
         @Override public BehaviorScope scope() { return BehaviorScope.IDLE; }
-        private int scanCooldown;
+        private long cooldownUntil = Long.MIN_VALUE;
+        private long startTick;
+        private long nextPathTick;
+        private BlockPos targetSeat;
+
+        void resetCooldown() { this.cooldownUntil = Long.MIN_VALUE; this.targetSeat = null; }
 
         @Override public String name() { return "JOY"; }
 
@@ -692,17 +772,38 @@ public final class MaidGoals {
         @Override public boolean canUse(EntityMaid maid, MaidPerception p) {
             MaidActivity a = maid.brain().activity();
             if (a != MaidActivity.IDLE && a != MaidActivity.RIDE_IDLE) return false;
-            if (maid.isBegging() || p.joySeat() == null) return false;
-            return !maid.isRiding();
+            if (maid.isBegging() || p.joySeat() == null || maid.isRiding()) return false;
+            return maid.ticksExisted >= this.cooldownUntil;
+        }
+
+        @Override public boolean canContinue(EntityMaid maid, MaidPerception p) {
+            if (maid.isRiding() || this.targetSeat == null) return false;
+            if (maid.ticksExisted >= this.cooldownUntil) return false;
+            return maid.ticksExisted - this.startTick < 120L;
+        }
+
+        @Override public void start(EntityMaid maid, MaidPerception p) {
+            this.targetSeat = p.joySeat();
+            this.startTick = maid.ticksExisted;
+            this.nextPathTick = 0;
+            this.cooldownUntil = Long.MIN_VALUE;
         }
 
         @Override public void tick(EntityMaid maid, MaidPerception p) {
-            if (--this.scanCooldown > 0) return;
-            this.scanCooldown = 10 + maid.getRNG().nextInt(10);
-            if (!JoySeating.trySit(maid)) {
-                MaidTargets.release(maid);
-                maid.getNavigator().clearPath();
+            if (maid.getRidingEntity() instanceof com.github.tartaricacid.touhoulittlemaid.entity.EntitySit) return;
+            if (maid.ticksExisted >= this.nextPathTick) {
+                this.nextPathTick = (long) maid.ticksExisted + 5L;
+                if (!JoySeating.trySit(maid)) {
+                    this.cooldownUntil = (long) maid.ticksExisted + 20L;
+                }
             }
+        }
+
+        @Override public void stop(EntityMaid maid, MaidPerception p) {
+            if (!maid.isRiding() && this.targetSeat != null) {
+                this.cooldownUntil = Math.max(this.cooldownUntil, (long) maid.ticksExisted + 20L);
+            }
+            this.targetSeat = null;
         }
     }
 
@@ -796,6 +897,14 @@ public final class MaidGoals {
 
     /** 家模式：走出岗位半径就回去（26.1 家模式下不跟随主人）。 */
     public static final class HomeGoal implements MaidGoal {
+        /** r41：不可达岗位退避与进展/寻路节流（不瞬移，到期再试）。 */
+        private long nextRetryTick;
+        private long lastProgressTick;
+        private double bestDist = Double.MAX_VALUE;
+        private long nextPathTick;
+
+        void resetCooldown() { this.nextRetryTick = Long.MIN_VALUE; }
+
         @Override public boolean allowsIdleLook() { return true; }
         @Override public String name() { return "HOME"; }
 
@@ -806,13 +915,47 @@ public final class MaidGoals {
         @Override public int priority() { return 6; }
 
         @Override public boolean canUse(EntityMaid maid, MaidPerception p) {
-            return maid.isHomeModeEnable() && !maid.isSitting() && outside(maid);
+            return maid.isHomeModeEnable() && !maid.isSitting() && outside(maid)
+                    && maid.ticksExisted >= this.nextRetryTick;
+        }
+
+        @Override public boolean canContinue(EntityMaid maid, MaidPerception p) {
+            return maid.isHomeModeEnable() && !maid.isSitting() && outside(maid)
+                    && maid.ticksExisted >= this.nextRetryTick;
+        }
+
+        @Override public void start(EntityMaid maid, MaidPerception p) {
+            this.nextRetryTick = 0;
+            this.lastProgressTick = maid.ticksExisted;
+            this.nextPathTick = 0;
+            BlockPos c = maid.getRestrictCenter();
+            this.bestDist = c == null ? Double.MAX_VALUE
+                    : Math.sqrt(c.distanceSqToCenter(maid.posX, maid.posY, maid.posZ));
         }
 
         @Override public void tick(EntityMaid maid, MaidPerception p) {
             BlockPos center = maid.getRestrictCenter();
-            MaidMovement.moveTo(maid, center.getX() + 0.5D, center.getY(),
-                    center.getZ() + 0.5D, 1.0D);
+            if (center == null) return;
+            double d = Math.sqrt(center.distanceSqToCenter(maid.posX, maid.posY, maid.posZ));
+            if (d < this.bestDist - 0.25D) {
+                this.bestDist = d;
+                this.lastProgressTick = maid.ticksExisted;
+            }
+            // r41：家中心不可达且 80 tick 无进展 → 退避让位 80 tick，不瞬移也不永久霸占 priority 6。
+            if (com.github.tartaricacid.touhoulittlemaid.ai.DailyBrainPolicy
+                    .homeShouldBackOff(maid.ticksExisted, this.lastProgressTick)) {
+                this.nextRetryTick = (long) maid.ticksExisted
+                        + com.github.tartaricacid.touhoulittlemaid.ai.DailyBrainPolicy.HOME_RETRY_BACKOFF_TICKS;
+                maid.getNavigator().clearPath();
+                MaidMovement.stopDirectMove(maid);
+                return;
+            }
+            if (maid.ticksExisted >= this.nextPathTick) {
+                this.nextPathTick = (long) maid.ticksExisted
+                        + com.github.tartaricacid.touhoulittlemaid.ai.DailyBrainPolicy.HOME_REPATH_INTERVAL;
+                MaidMovement.moveTo(maid, center.getX() + 0.5D, center.getY(),
+                        center.getZ() + 0.5D, 1.0D);
+            }
         }
 
         static boolean outside(EntityMaid maid) {
@@ -848,22 +991,29 @@ public final class MaidGoals {
             if (maid.isSitting() || MaidCombatLogic.isCombatTask(maid)) return false;
             if (!CombatGoal.working(maid)) return false;
             MaidTaskExecutor executor = maid.taskExecutor();
-            // 有执行器 ≠ 有活干：idle 的执行器故意返回 false，
-            // 若只判 null，它会一直以优先级 7 占位，漫游(20)/看主人(21) 永远轮不到
             if (executor == null || !executor.hasWork()) return false;
-            // 等工具、等作物的空转执行器不应压住远处拾取。换任务或目标消失立即复查。
-            return retry.ready(executor, maid.ticksExisted);
+            return executor.hasWorkTarget() || retry.ready(executor, maid.ticksExisted);
+        }
+
+        @Override public boolean canContinue(EntityMaid maid, MaidPerception p) {
+            if (maid.isSitting() || MaidCombatLogic.isCombatTask(maid)) return false;
+            if (!CombatGoal.working(maid)) return false;
+            MaidTaskExecutor executor = maid.taskExecutor();
+            return executor != null && (executor.hasWorkTarget()
+                    || (executor.hasWork() && retry.ready(executor, maid.ticksExisted)));
         }
 
         @Override public void tick(EntityMaid maid, MaidPerception p) {
             MaidTaskExecutor executor = maid.taskExecutor();
             boolean busy = executor != null && executor.tick(maid);
-            maid.setWorking(busy);
+            boolean holdingTarget = executor != null && executor.hasWorkTarget();
+            maid.setWorking(busy || holdingTarget);
             if (executor != null) {
-                retry.record(executor, maid.ticksExisted, busy, executor.idleRetryTicks());
+                retry.recordAt(executor, maid.ticksExisted, busy || holdingTarget, executor.nextIdleWorkTick(maid.ticksExisted));
             }
-            if (!busy) MaidTargets.release(maid);
-            if (!busy) MaidMovement.releasePath(maid);
+            // r41：tick 返回 false 可能只是内部冷却期，只要执行器仍锁目标就不释放预约与路径。
+            if (!busy && !holdingTarget) MaidTargets.release(maid);
+            if (!busy && !holdingTarget) MaidMovement.releasePath(maid);
         }
 
         @Override public void stop(EntityMaid maid, MaidPerception p) {
@@ -893,6 +1043,7 @@ public final class MaidGoals {
             double range = Math.max(2, maid.getWorkRange()) + 1.0D;
             return !target.isInWater() && maid.getDistanceSq(target) <= range * range
                     && MaidPerception.withinHome(maid, target.getPosition())
+                    && MaidTargets.available(maid, target)
                     && MaidItemPickup.isPickupTarget(maid, target);
         }
 
@@ -912,11 +1063,12 @@ public final class MaidGoals {
                 return;
             }
             if (!MaidTargets.take(maid, target)) {
-                p.forgetPickup();
+                p.rejectPickup(target);
                 MaidMovement.releasePath(maid);
                 return;
             }
             if (!p.trackPickup(maid, target)) {
+                p.rejectPickup(target);
                 MaidTargets.release(maid);
                 MaidMovement.releasePath(maid);
                 return;
@@ -996,25 +1148,34 @@ public final class MaidGoals {
             return p.ownerHoldsTemptation();
         }
 
+        private long nextPathTick;
+        private boolean begMoving;
+
         @Override public void start(EntityMaid maid, MaidPerception p) {
             maid.setBegging(true);
+            this.nextPathTick = 0;
+            this.begMoving = false;
         }
 
         @Override public void tick(EntityMaid maid, MaidPerception p) {
             EntityLivingBase owner = p.owner();
             if (owner == null) return;
             if (p.ownerDistance() > CLOSE_ENOUGH) {
-                // 对齐上游 setWalkAndLookTargetMemories(maid, owner, 0.6f, 2)
-                maid.getNavigator().tryMoveToEntityLiving(owner, 0.6D);
+                this.begMoving = true;
+                if (maid.ticksExisted >= this.nextPathTick) {
+                    this.nextPathTick = (long) maid.ticksExisted + 5L;
+                    maid.getNavigator().tryMoveToEntityLiving(owner, 0.6D);
+                }
             } else {
-                maid.getNavigator().clearPath();
+                if (this.begMoving) maid.getNavigator().clearPath();
+                this.begMoving = false;
             }
-            // 对齐上游 lookAtEntity(maid, owner)
             maid.getLookHelper().setLookPositionWithEntity(owner, 30.0F, 30.0F);
         }
 
         @Override public void stop(EntityMaid maid, MaidPerception p) {
             maid.setBegging(false);
+            this.begMoving = false;
         }
     }
 
@@ -1044,6 +1205,7 @@ public final class MaidGoals {
         private static final int NEXT_CHECK_TICKS = 45 * 20;
 
         private long cooldownUntil = Long.MIN_VALUE;
+        void resetCooldown() { this.cooldownUntil = Long.MIN_VALUE; }
         private BlockPos target;
         /** r19：记录不可达/无进展的蛋糕位置，避免死锁在墙后的蛋糕上。 */
         private final com.github.tartaricacid.touhoulittlemaid.ai.ApproachMemory<BlockPos> approach =
@@ -1074,10 +1236,12 @@ public final class MaidGoals {
             this.target = p.edibleBlock();
             if (this.target != null) {
                 double d = this.target.distanceSqToCenter(maid.posX, maid.posY, maid.posZ);
-                if (d > REACH_SQ && !MaidMovement.canReach(maid, this.target)) {
+                if (d > REACH_SQ && !p.reachable(maid, this.target)) {
                     // r19：蛋糕在墙后 / 封死的房间里时不要死锁 —— 旧版 tick 每 tick 重发
                     // moveTo 却永不放��，还把 JOY/HOME_MEAL/WANDER/LOOK 全部饿死。
                     this.approach.reject(this.target, maid.ticksExisted);
+                    p.rejectEdible(this.target);
+                    p.rejectReachable(maid, this.target);
                     this.target = null;
                 }
             }
@@ -1096,6 +1260,8 @@ public final class MaidGoals {
             if (distSq > REACH_SQ) {
                 // r19：持续追却靠近不了（60 tick 无进展）→ 拉黑该蛋糕，让给低优先级目标。
                 if (!this.approach.observe(this.target, Math.sqrt(distSq), maid.ticksExisted)) {
+                    p.rejectEdible(this.target);
+                    p.rejectReachable(maid, this.target);
                     this.target = null;
                     return;
                 }
@@ -1163,6 +1329,9 @@ public final class MaidGoals {
         private boolean canThrow;
         private boolean gaveSnowball;
         private EnumHand gaveSnowballHand;
+        /** r42：背包里已有真实雪球时消耗库存，不再凭空造雪球。 */
+        private boolean useInventorySnowball;
+        private int inventorySnowballSlot = -1;
 
         @Override public String name() { return "SNOWBALL"; }
 
@@ -1195,7 +1364,15 @@ public final class MaidGoals {
             this.canThrow = false;
             this.gaveSnowball = false;
             this.gaveSnowballHand = null;
+            this.useInventorySnowball = false;
+            this.inventorySnowballSlot = -1;
             if (this.target == null) return;
+            int stock = findInventorySnowball(maid.getMaidInventory());
+            if (stock >= 0) {
+                this.useInventorySnowball = true;
+                this.inventorySnowballSlot = stock;
+                return;
+            }
             ItemStack main = maid.getHeldItemMainhand();
             if (main.isEmpty()) {
                 maid.setHeldItem(EnumHand.MAIN_HAND, new ItemStack(Items.SNOWBALL));
@@ -1226,6 +1403,19 @@ public final class MaidGoals {
                         ? EnumHand.MAIN_HAND : EnumHand.OFF_HAND;
                 maid.swingArm(swing);
                 throwSnowball(maid, this.target);
+                if (this.useInventorySnowball) {
+                    var inv = maid.getMaidInventory();
+                    if (this.inventorySnowballSlot >= 0 && this.inventorySnowballSlot < inv.getSizeInventory()) {
+                        ItemStack left = inv.decrStackSize(this.inventorySnowballSlot, 1);
+                        if (left.isEmpty()) {
+                            this.useInventorySnowball = false;
+                            this.inventorySnowballSlot = -1;
+                        }
+                    } else {
+                        this.useInventorySnowball = false;
+                        this.inventorySnowballSlot = -1;
+                    }
+                }
                 this.attackTime = COOLDOWN_BASE + maid.getRNG().nextInt(COOLDOWN_BASE);
             } else if (--this.attackTime <= 0) {
                 this.canThrow = true;
@@ -1245,6 +1435,8 @@ public final class MaidGoals {
             }
             this.gaveSnowball = false;
             this.gaveSnowballHand = null;
+            this.useInventorySnowball = false;
+            this.inventorySnowballSlot = -1;
             this.target = null;
             this.attackTime = -1;
             this.canThrow = false;
@@ -1253,11 +1445,29 @@ public final class MaidGoals {
         private static boolean canFight(EntityMaid maid) {
             if (maid.world == null || !"idle".equals(maid.getTaskId()) || maid.isBegging()) return false;
             BlockPos pos = maid.getPosition();
-            if (!(maid.world.getBlockState(pos).getBlock() instanceof net.minecraft.block.BlockSnow)) {
-                return false;
-            }
+            boolean onSnow = maid.world.getBlockState(pos).getBlock() instanceof net.minecraft.block.BlockSnow;
             net.minecraft.world.biome.Biome biome = maid.world.getBiome(pos);
-            return biome != null && (biome.getEnableSnow() || biome.getTemperature(pos) <= 0.15F);
+            boolean cold = biome != null && (biome.getEnableSnow() || biome.getTemperature(pos) <= 0.15F);
+            // r42：主人手里拿着雪球时，女仆也可在近处陪玩（不必非得站在雪层上）。
+            return (onSnow && cold) || ownerHoldsSnowball(maid);
+        }
+
+        private static boolean ownerHoldsSnowball(EntityMaid maid) {
+            EntityLivingBase owner = maid.getOwner();
+            return owner != null && owner.isEntityAlive() && owner.world == maid.world
+                    && maid.getDistance(owner) <= 8.0D
+                    && (owner.getHeldItemMainhand().getItem() == Items.SNOWBALL
+                        || owner.getHeldItemOffhand().getItem() == Items.SNOWBALL);
+        }
+
+        /** 背包里第一个雪球槽（至少 2 个才消耗，保留 1 个避免空手退出）。 */
+        private static int findInventorySnowball(com.github.tartaricacid.touhoulittlemaid.inventory.MaidInventory inv) {
+            if (inv == null) return -1;
+            for (int i = 0; i < inv.getSizeInventory(); i++) {
+                ItemStack stack = inv.getStackInSlot(i);
+                if (!stack.isEmpty() && stack.getItem() == Items.SNOWBALL && stack.getCount() >= 2) return i;
+            }
+            return -1;
         }
 
         private static boolean holdingAllowed(EntityMaid maid) {
@@ -1346,7 +1556,10 @@ public final class MaidGoals {
         private static final long MISS_COOLDOWN = 60L;
 
         private long cooldownUntil = Long.MIN_VALUE;
+        void resetCooldown() { this.cooldownUntil = Long.MIN_VALUE; }
         private BlockPos target;
+        private long lastProgressTick;
+        private double bestDistSq = Double.MAX_VALUE;
 
         @Override public String name() { return "HOME_MEAL"; }
 
@@ -1370,6 +1583,8 @@ public final class MaidGoals {
 
         @Override public void start(EntityMaid maid, MaidPerception p) {
             this.target = findMealBlock(maid);
+            this.lastProgressTick = maid.ticksExisted;
+            this.bestDistSq = this.target == null ? Double.MAX_VALUE : this.target.distanceSqToCenter(maid.posX, maid.posY, maid.posZ);
             if (this.target == null) {
                 // build169：找不到餐点也要退避。旧版 target=null 后 canContinue 立即失败、
                 // stop 又不写冷却，于是 HOME_MEAL↔LOOK 每 tick 反复抢占，每轮都全量遍历
@@ -1386,24 +1601,52 @@ public final class MaidGoals {
 
         @Override public void tick(EntityMaid maid, MaidPerception p) {
             if (this.target == null || maid.world == null || maid.world.isRemote) return;
-            if (this.target.distanceSqToCenter(maid.posX, maid.posY, maid.posZ) > REACH_SQ) {
+            double dSq = this.target.distanceSqToCenter(maid.posX, maid.posY, maid.posZ);
+            if (dSq < this.bestDistSq - 0.5D) {
+                this.bestDistSq = dSq;
+                this.lastProgressTick = maid.ticksExisted;
+            }
+            if (com.github.tartaricacid.touhoulittlemaid.ai.DailyBrainPolicy
+                    .approachStalled(maid.ticksExisted, this.lastProgressTick, 80)) {
+                this.missAndClear(maid);
+                return;
+            }
+            if (dSq > REACH_SQ) {
                 MaidMovement.moveTo(maid,
                         this.target.getX() + 0.5D, this.target.getY(), this.target.getZ() + 0.5D, 0.7D);
                 return;
             }
-
-            TileEntity te = maid.world.getTileEntity(this.target);
-            if (!(te instanceof TileEntityMaidStorage storage)) {
-                this.missAndClear(maid);
-                return;
-            }
-            int slot = findFoodSlot(storage);
-            if (slot < 0) {
+            // r41：不隔墙/隔箱壁吸食物（命中目标箱体本身算正常视线）
+            var hit = maid.world.rayTraceBlocks(maid.getPositionEyes(1.0F),
+                    new net.minecraft.util.math.Vec3d(this.target.getX() + 0.5D, this.target.getY() + 0.5D, this.target.getZ() + 0.5D),
+                    false, true, false);
+            if (hit != null && hit.getBlockPos() != null && !this.target.equals(hit.getBlockPos())) {
                 this.missAndClear(maid);
                 return;
             }
 
-            ItemStack food = storage.decrStackSize(slot, 1);
+            TileEntity te = maid.world.getTileEntity(this.target);
+            IBlockState mealState = maid.world.getBlockState(this.target);
+            ItemStack food = ItemStack.EMPTY;
+            if (te instanceof TileEntityMaidStorage storage) {
+                int slot = findFoodSlot(storage);
+                if (slot >= 0) food = storage.decrStackSize(slot, 1);
+            } else if (MaidPerception.isEdibleBlock(mealState)
+                    && !p.edibleBlocked(this.target, maid.ticksExisted)) {
+                // r42：储物箱没食物时的野餐/可食用方块兜底 —— 直接啃一块蛋糕/可食方块，
+                // 与偷吃共享 BITES 语义与黑名单，避免饿着肚子对着空柜子发呆。
+                food = new ItemStack(Items.CAKE);
+                if (MaidPerception.isBiteCake(mealState)) {
+                    int bites = mealState.getValue(BlockCake.BITES);
+                    if (bites >= 6) maid.world.setBlockToAir(this.target);
+                    else maid.world.setBlockState(this.target,
+                            mealState.withProperty(BlockCake.BITES, bites + 1), 3);
+                } else {
+                    maid.world.setBlockToAir(this.target);
+                }
+                p.rejectEdible(this.target);
+                p.rejectReachable(maid, this.target);
+            }
             if (food.isEmpty()) {
                 this.missAndClear(maid);
                 return;
@@ -1411,7 +1654,8 @@ public final class MaidGoals {
             maid.getNavigator().clearPath();
 
             // 吃掉：恢复饥饿（对齐食物营养）+ 少量回血，触发 HomeMeal 好感
-            int nutrition = ((ItemFood) food.getItem()).getHealAmount(food);
+            int nutrition = food.getItem() instanceof ItemFood
+                    ? ((ItemFood) food.getItem()).getHealAmount(food) : 2;
             maid.setHunger(Math.min(20, maid.getHunger() + Math.max(2, nutrition)));
             maid.heal(1.0F);
             // r19：applyJoy 内部已经 +1 经验，去掉重复的 addMaidExperience(1)。
@@ -1446,12 +1690,14 @@ public final class MaidGoals {
             this.target = null;
         }
 
-        /** 方块还在、仍是餐点、含食物、且在家园范围内。 */
+        /** 方块还在、仍是餐点（含食物储物箱或可食用方块）、且在家园范围内。 */
         private static boolean isValidMealBlock(EntityMaid maid, BlockPos pos) {
             if (!maid.world.isBlockLoaded(pos)) return false;
             if (!MaidPerception.withinHome(maid, pos)) return false;
             TileEntity te = maid.world.getTileEntity(pos);
-            return te instanceof TileEntityMaidStorage storage && findFoodSlot(storage) >= 0;
+            if (te instanceof TileEntityMaidStorage storage) return findFoodSlot(storage) >= 0;
+            // r42：可食用方块兜底也受 edibleProgress 黑名单约束，避免与 STEAL 抢同一死目标。
+            return MaidPerception.isEdibleBlock(maid.world.getBlockState(pos));
         }
 
         /** 扫描家园范围内最近的含食物餐点（野餐篮 / 零食柜）。 */
@@ -1472,6 +1718,23 @@ public final class MaidGoals {
                 if (d > REACH_SQ && !MaidMovement.canReach(maid, pos)) continue;
                 best = pos;
                 bestDist = d;
+            }
+            // r42：储物箱空了时，把数据化的可食用方块当作家园餐点兜底。
+            if (best == null) {
+                MaidPerception p = maid.brainAi().scheduler().perception();
+                BlockPos center = maid.getPosition();
+                int r = (int) Math.min(SEARCH_RADIUS, maid.getWorkRange());
+                for (BlockPos pos : BlockPos.getAllInBox(
+                        center.add(-r, -2, -r), center.add(r, 2, r))) {
+                    if (!maid.world.isBlockLoaded(pos)
+                            || !MaidPerception.isEdibleBlock(maid.world.getBlockState(pos))) continue;
+                    if (p.edibleBlocked(pos, maid.ticksExisted)) continue;
+                    if (!MaidPerception.withinHome(maid, pos)) continue;
+                    double d = maid.getDistanceSqToCenter(pos);
+                    if (d >= bestDist || !p.reachable(maid, pos)) continue;
+                    best = pos.toImmutable();
+                    bestDist = d;
+                }
             }
             return best;
         }
@@ -1498,6 +1761,9 @@ public final class MaidGoals {
         private long nextWanderTick = Long.MIN_VALUE;
         /** build171：本轮漫游开始 tick，用于超时兜底（防止不可达点让女仆永久顶墙）。 */
         private long startTick;
+        private double startPosX, startPosZ;
+
+        void resetCooldown() { this.nextWanderTick = Long.MIN_VALUE; }
         /** build171：选点时最多试几个候选落点（findSafeSpot 本身已随机 12 次，这里再验可达）。 */
         private static final int WANDER_PICK_TRIES = 6;
         /**
@@ -1546,6 +1812,8 @@ public final class MaidGoals {
 
         @Override public void start(EntityMaid maid, MaidPerception p) {
             this.startTick = maid.ticksExisted;
+            this.startPosX = maid.posX;
+            this.startPosZ = maid.posZ;
             chooseSpot(maid, p);
         }
 
@@ -1559,12 +1827,15 @@ public final class MaidGoals {
         }
 
         @Override public void stop(EntityMaid maid, MaidPerception p) {
-            // build171：清掉残留的直走兜底。否则 A* 放弃后 MoveHelper 仍在 MOVE_TO
-            // 顶着墙推（腿在摆、零位移），直到下一轮 Goal 重设才停 —— 玩家看到
-            // 女仆「站在原地抽风」。与 MaidStuckRecovery 一级自救同一收尾动作。
             MaidMovement.stopDirectMove(maid);
-            this.nextWanderTick = (long) maid.ticksExisted
-                    + 100L + maid.getRNG().nextInt(200);
+            double dx = maid.posX - this.startPosX, dz = maid.posZ - this.startPosZ;
+            double movedSq = dx * dx + dz * dz;
+            // r41：真正走动过才付 100~299 tick 正常长冷却；选点失败或零位移被取消只付 15 tick 短重试。
+            long retryDelay = com.github.tartaricacid.touhoulittlemaid.ai.DailyBrainPolicy
+                    .wanderCountsAsWalk(maid.ticksExisted, this.startTick, movedSq)
+                    ? 100L + maid.getRNG().nextInt(200)
+                    : (long) com.github.tartaricacid.touhoulittlemaid.ai.DailyBrainPolicy.WANDER_FAILED_RETRY_TICKS;
+            this.nextWanderTick = (long) maid.ticksExisted + retryDelay;
         }
 
         private void chooseSpot(EntityMaid maid, MaidPerception p) {
@@ -1572,17 +1843,20 @@ public final class MaidGoals {
             double cz = maid.posZ;
             EntityLivingBase owner = p.owner();
             if (owner != null && p.ownerDistance() < 16.0D && p.ownerDistance() > 4.0D) {
-                // 朝主人方向靠一点，而不是越走越远
                 cx = (maid.posX + owner.posX) / 2.0D;
                 cz = (maid.posZ + owner.posZ) / 2.0D;
             }
-            // build171：findSafeSpot 只验「能站」，不验「走得过去」。若选到隔墙/
-            // 隔台阶的不可达点，moveTo 会退化成直走兜底 → noPath 恒 true → 卡死。
-            // 对齐上游 LandRandomPos.getPosAway：选点即验证可达，最多试 N 个候选。
             for (int i = 0; i < WANDER_PICK_TRIES; i++) {
                 BlockPos spot = MaidMovement.findSafeSpot(maid, cx, cz, maid.posY, null, 6.0D);
-                if (spot == null) return;
-                if (!MaidPerception.withinHome(maid, spot) || !MaidMovement.canReach(maid, spot)) continue;
+                if (spot == null) continue;
+                if (!MaidPerception.withinHome(maid, spot)) continue;
+                double sx = spot.getX() + 0.5D - maid.posX, sz = spot.getZ() + 0.5D - maid.posZ;
+                if (!com.github.tartaricacid.touhoulittlemaid.ai.DailyBrainPolicy.wanderSpotFarEnough(sx * sx + sz * sz)) continue;
+                boolean ok = MaidMovement.canReach(maid, spot)
+                        || (Math.abs(spot.getY() - maid.posY) <= 1.0D
+                            && MaidMovement.safeDirectStep(maid, spot.getX() + 0.5D, spot.getZ() + 0.5D));
+                p.recordReachable(maid, spot, ok);
+                if (!ok) continue;
                 MaidMovement.moveTo(maid, spot.getX() + 0.5D, spot.getY(),
                         spot.getZ() + 0.5D, 0.7D);
                 return;

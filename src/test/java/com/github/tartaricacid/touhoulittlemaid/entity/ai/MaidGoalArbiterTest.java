@@ -126,6 +126,9 @@ class MaidGoalArbiterTest {
             goal.stops++;
             events.add("stop:" + goal.name);
         }
+        @Override public boolean canPreempt(Goal candidate, Goal runningGoal) {
+            return candidate.allowPreempt;
+        }
     }
 
     private static final class Goal {
@@ -134,6 +137,7 @@ class MaidGoalArbiterTest {
         private final boolean moving;
         private boolean usable;
         private boolean continuable = true;
+        private boolean allowPreempt = true;
         private int useChecks;
         private int starts;
         private int stops;
@@ -143,5 +147,41 @@ class MaidGoalArbiterTest {
             this.priority = priority;
             this.moving = moving;
         }
+    }
+
+    @Test
+    void deferredProbeLetsRunningGoalFinishWithoutRestart() {
+        Fixture f = new Fixture();
+        Goal probe = new Goal("work-probe", 7, true);
+        probe.usable = true;
+        probe.allowPreempt = false;
+        Goal walker = new Goal("pickup", 10, true);
+        walker.usable = true;
+        f.arbiter = new MaidGoalArbiter<>(List.of(probe, walker), f);
+
+        // t=1：walker 先成为 running（通过让 probe 暂不可用以模拟其退避中）
+        probe.usable = false;
+        f.arbiter.tick(f, () -> true);
+        assertSame(walker, f.arbiter.running());
+        f.events.clear();
+
+        // t=2：probe 退避到期（usable=true），但 canPreempt=false → 不抢占 walker，walker 不重复 start
+        probe.usable = true;
+        f.arbiter.tick(f, () -> true);
+        assertSame(walker, f.arbiter.running());
+        assertEquals(List.of("tick:pickup"), f.events);
+        assertEquals(1, walker.starts);
+        assertEquals(0, walker.stops);
+    }
+
+    @Test
+    void nonContinuableCandidatesNeverTicked() {
+        Fixture f = new Fixture();
+        Goal a = new Goal("a", 7, true); a.usable = true; a.continuable = false;
+        Goal b = new Goal("b", 8, true); b.usable = true; b.continuable = false;
+        f.arbiter = new MaidGoalArbiter<>(List.of(a, b), f);
+        f.arbiter.tick(f, () -> true);
+        assertNull(f.arbiter.running());
+        assertFalse(f.events.stream().anyMatch(e -> e.startsWith("tick:")));
     }
 }

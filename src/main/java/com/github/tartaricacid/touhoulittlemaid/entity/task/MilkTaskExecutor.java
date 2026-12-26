@@ -28,6 +28,14 @@ public final class MilkTaskExecutor implements MaidTaskExecutor {
     @Override
     public String taskId() { return "milk"; }
 
+    @Override public boolean hasWorkTarget() { return this.target != null; }
+
+    @Override public long nextIdleWorkTick(long now) {
+        if (this.target != null) return now;
+        long gate = Math.max(this.nextMilkTick, this.nextSearchTick);
+        return Math.max(gate, now + idleRetryTicks());
+    }
+
     @Override
     public boolean tick(EntityMaid maid) {
         if (maid.world == null || maid.world.isRemote || maid.ticksExisted < nextMilkTick) return false;
