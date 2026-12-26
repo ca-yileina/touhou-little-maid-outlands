@@ -117,14 +117,21 @@ public final class BedrockNativeRenderer {
                     started = true;
                 }
                 // BedrockPart.compile 的六个方向依次为 -Y,+Y,-Z,+Z,-X,+X。
-                // 骨骼仅含刚体变换，法线矩阵等于姿态矩阵的旋转部分。
+                // 非均匀缩放及旋转子骨骼使用逆转置法线矩阵。
                 int col = switch (q.faceIndex) { case 0, 1 -> 1; case 2, 3 -> 2; default -> 0; };
                 float sign = (q.faceIndex & 1) == 0 ? -1.0F : 1.0F;
-                float nx = m.getElement(0, col) * sign;
-                float ny = m.getElement(1, col) * sign;
-                float nz = m.getElement(2, col) * sign;
+                float nx = node.normal.getElement(0, col) * sign;
+                float ny = node.normal.getElement(1, col) * sign;
+                float nz = node.normal.getElement(2, col) * sign;
+                if (node.scaled) {
+                    double length = Math.sqrt((double) nx*nx + (double) ny*ny + (double) nz*nz);
+                    if (!(length > 0) || !Double.isFinite(length)) continue;
+                    nx /= length; ny /= length; nz /= length;
+                }
                 float baseLight = lit ? 1.0F : q.light;
-                for (int k = 0; k < 4; k++) {
+                for (int vertex = 0; vertex < 4; vertex++) {
+                    // 负缩放改变绕序，位置/UV/接触阴影一起反序，保持厚块剔除语义。
+                    int k = node.mirrored ? 3 - vertex : vertex;
                     float c = baseLight * q.contactLight(node, k);
                     float[] v = q.v[k];
                     float x = v[0] / 16, y = v[1] / 16, z = v[2] / 16;

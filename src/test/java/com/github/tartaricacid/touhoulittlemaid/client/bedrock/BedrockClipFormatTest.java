@@ -38,6 +38,18 @@ class BedrockClipFormatTest {
     }
 
     @Test
+    void preValueControlsApproachAndPostValueControlsDeparture() {
+        String json = """
+                {"animations":{"a":{"animation_length":2,"bones":{"body":{
+                  "position":{"0.0":[0,0,0],"1.0":{"pre":[0,10,0],"post":[0,20,0]},"2.0":[0,30,0]}}}}}}""";
+        BedrockClip clip = BedrockClip.parse(JsonParser.parseString(json).getAsJsonObject());
+        // 1 秒关键帧之前使用 pre，之后使用 post；两侧分别和相邻关键帧插值。
+        assertArrayEquals(new float[]{0, 5, 0}, clip.sample("a", 0.5F).get("body").pos, 1e-4f);
+        assertArrayEquals(new float[]{0, 10, 0}, clip.sample("a", 1.0F).get("body").pos, 1e-4f);
+        assertArrayEquals(new float[]{0, 25, 0}, clip.sample("a", 1.5F).get("body").pos, 1e-4f);
+    }
+
+    @Test
     void scaleTrackSeparateFromPosition() {
         String json = """
                 {"animations":{"a":{"animation_length":1,"bones":{"head":{

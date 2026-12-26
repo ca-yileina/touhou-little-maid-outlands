@@ -226,7 +226,7 @@ public final class BedrockAnimation {
      * r28：把模型自带 {@code animation.json} 的旋转关键帧叠加到当前姿态上。
      * 选动画：优先脚本列表里第一个能在 clip 中命中的名字；否则用 clip 的第一个动画。
      * 时间：{@code age / 20} 秒（20 tick = 1 秒，与 Bedrock {@code animation_length} 对齐）。
-     * 位移：本 v1 只做旋转（位移单位/朝向需真机核对，暂不接以免几何错位）。
+     * 旋转与缩放按片段权重写回；位移仍需 TLM_BEDROCK_ANIM_POS=1 才启用。
      * 任何异常/空 clip 一律静默跳过，回落到 r27 行为，绝不让渲染更糟。
      */
     private static void applyClips(Ctx c,
@@ -243,26 +243,9 @@ public final class BedrockAnimation {
                         .BedrockAnimState.fallback(clip.names());
             }
             if (name == null) return;
-            float seconds = ageTicks / 20.0F;
-            for (Map.Entry<String, com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip.Sample> e
-                    : clip.sample(name, seconds).entrySet()) {
-                com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip.Sample s = e.getValue();
-            if (s.rotDeg == null && s.pos == null) continue;
-            if (s.rotDeg != null) {
-                c.addRot(e.getKey(), Ctx.X, s.rotDeg[0] * DEG);
-                c.addRot(e.getKey(), Ctx.Y, s.rotDeg[1] * DEG);
-                c.addRot(e.getKey(), Ctx.Z, s.rotDeg[2] * DEG);
-            }
-            // r30：position 通道默认**关闭**。Bedrock animation.json 的 position 值与
-            // Node.ox/oy/oz 的轴向/单位需真机 A/B 核对（Y 上下、格/像素），贸然打开会
-            // 让某些包的骨骼肉眼可见地飘。设 TLM_BEDROCK_ANIM_POS=1 才应用；核对无误后
-            // 再默认开启。旋转是安全的（addRot 与既有脚本同一 init+delta 约定），无门。
-            if (s.pos != null && BEDROCK_ANIM_POS_ENABLED) {
-                c.offsetX(e.getKey(), s.pos[0]);
-                c.offsetY(e.getKey(), s.pos[1]);
-                c.offsetZ(e.getKey(), s.pos[2]);
-            }
-            }
+            com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClipPlayer.apply(
+                    clip, name, ageTicks / 20.0F, 1, animationVars(c, ageTicks, maid), c::bone,
+                    BEDROCK_ANIM_POS_ENABLED, OFFSET_TO_PX);
         } catch (Throwable t) {
             warnOnce("clipfail:" + (maid == null ? "?" : maid.getModelId()) + ":" + t.getClass().getName(),
                     "[TLM/anim] BEDROCK animation.json 播放降级: {}", t.toString());
@@ -281,42 +264,41 @@ public final class BedrockAnimation {
         try {
             var def = CONTROLLER_RESOLVER.apply(maid.getModelId());
             if (def == null || def.isEmpty()) { lastControllerState = ""; return; }
-            var runtime = CONTROLLER_RUNTIME.computeIfAbsent(maid,
-                    k -> new com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController.Runtime(def));
-            String ctrl = def.controllerNames().iterator().next();
-            Map<String, Double> vars = com.github.tartaricacid.touhoulittlemaid.client.bedrock
-                    .MolangEval.standardVars(ageTicks / 20.0F, c.headYaw, c.headPitch,
-                            maid.getHealth(), maid.getMaxHealth(), c.limbSwing, c.amount,
-                            false, !maid.getHeldItemMainhand().isEmpty(),
-                            !maid.getHeldItemOffhand().isEmpty());
-            vars.put("query.swing", (double) c.swing);
-            vars.put("query.use_weight", (double) c.useWeight);
-            vars.put("query.sit_weight", (double) c.sitWeight);
-            vars.put("query.sleep_weight", (double) c.sleepWeight);
-            vars.put("query.swim_weight", (double) c.swimWeight);
-            var step = runtime.step(ctrl, vars);
-            lastControllerState = step.state();
-            float seconds = ageTicks / 20.0F;
-            for (var layer : step.layers()) {
-                var sampled = clip.sample(layer.animation(), seconds);
-                for (var e : sampled.entrySet()) {
-                    var s = e.getValue();
-                    if (s.rotDeg != null) {
-                        c.addRot(e.getKey(), Ctx.X, s.rotDeg[0] * DEG * (float) layer.weight());
-                        c.addRot(e.getKey(), Ctx.Y, s.rotDeg[1] * DEG * (float) layer.weight());
-                        c.addRot(e.getKey(), Ctx.Z, s.rotDeg[2] * DEG * (float) layer.weight());
-                    }
-                    if (s.pos != null && BEDROCK_ANIM_POS_ENABLED) {
-                        c.offsetX(e.getKey(), s.pos[0] * (float) layer.weight());
-                        c.offsetY(e.getKey(), s.pos[1] * (float) layer.weight());
-                        c.offsetZ(e.getKey(), s.pos[2] * (float) layer.weight());
-                    }
+            var runtime = CONTROLLER_RUNTIME.get(maid);
+            // 同一女仆切换模型后不能沿用旧定义（资源重载也会换 def 实例）。
+            if (runtime == null || !runtime.matches(def)) {
+                runtime = new com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockController.Runtime(def);
+                CONTROLLER_RUNTIME.put(maid, runtime);
+            }
+            Map<String, Double> vars = animationVars(c, ageTicks, maid);
+            lastControllerState = "";
+            for (String ctrl : def.controllerNames()) {
+                var step = runtime.step(ctrl, vars);
+                lastControllerState = step.state();
+                for (var layer : step.layers()) {
+                    com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClipPlayer.apply(
+                            clip, layer.animation(), ageTicks / 20.0F, (float) layer.weight(),
+                            runtime.variables(vars), c::bone, BEDROCK_ANIM_POS_ENABLED, OFFSET_TO_PX);
                 }
             }
         } catch (Throwable t) {
             warnOnce("ctrl:" + maid.getModelId() + ":" + t.getClass().getName(),
                     "[TLM/anim] 控制器状态层降级: {}", t.toString());
         }
+    }
+
+    private static Map<String, Double> animationVars(Ctx c, float ageTicks, EntityMaid maid) {
+        Map<String, Double> vars = com.github.tartaricacid.touhoulittlemaid.client.bedrock
+                .MolangEval.standardVars(ageTicks / 20.0F, c.headYaw, c.headPitch,
+                        maid.getHealth(), maid.getMaxHealth(), c.amount,
+                        maid.motionY, false, !maid.getHeldItemMainhand().isEmpty(),
+                        !maid.getHeldItemOffhand().isEmpty());
+        vars.put("query.swing", (double) c.swing);
+        vars.put("query.use_weight", (double) c.useWeight);
+        vars.put("query.sit_weight", (double) c.sitWeight);
+        vars.put("query.sleep_weight", (double) c.sleepWeight);
+        vars.put("query.swim_weight", (double) c.swimWeight);
+        return vars;
     }
 
     /** 与上游 EntityMaidRenderState 一致，消费渲染器已经按骑乘等状态计算的姿态。 */
@@ -969,6 +951,7 @@ public final class BedrockAnimation {
     }
 
     private static void resetBone(AnimBone bone) {
+        bone.resetAnimationScale();
         float[] in = bone.initialTransform();
         if (in != null) {
             bone.rotX(in[0]);

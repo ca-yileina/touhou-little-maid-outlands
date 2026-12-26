@@ -50,6 +50,17 @@ public interface AnimBone {
 
     void posZ(float px);
 
+    /** 原生动画的无量纲缩放；旧适配器保持单位缩放，不影响 GECKO。 */
+    default float scaleX() { return 1.0F; }
+    default float scaleY() { return 1.0F; }
+    default float scaleZ() { return 1.0F; }
+    default void scaleX(float value) {}
+    default void scaleY(float value) {}
+    default void scaleZ(float value) {}
+
+    /** 共享模型每帧复位缩放，避免前一个实体的动画残留。 */
+    default void resetAnimationScale() {}
+
     /** 是否整体隐藏（连同子树）。 */
     boolean hidden();
 

@@ -89,13 +89,14 @@ def main():
           'readTrack(bo, "scale", bt, 2, boneCurve)' in clip and "public Map<String, float[]> sampleScale(" in clip)
     check("loop 字符串走 MolangEval 保守求值（未知表达式不循环）",
           "MolangEval.truth(str(loopEl)" in clip)
-    check("blend_weight 数字与表达式串分别处理并 clamp",
-          "float weight = 1f;" in clip and "MolangEval.eval(str(w)" in clip
+    check("blend_weight 常量/表达式保留到运行帧求值并 clamp",
+          "float weight = 1f;" in clip and "weightExpr = str(w);" in clip
+          and "public float weight(String clipName, Map<String, Double> vars)" in clip
           and "Math.max(0f, Math.min(1f, blendWeight))" in clip)
     check("r30 契约锚点仍在（linear/catmullrom 公式、mod、catch RuntimeException、Sample）",
-          "(b.v[0] - a.v[0]) * u" in clip and "(-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j])" in clip
+          "(b.pre[0] - a.post[0]) * u" in clip and "(-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j])" in clip
           and "private static float mod" in clip and "catch (RuntimeException ex)" in clip
-          and "new Sample(rot, pos)" in clip)
+          and "new Sample(rot, pos, scale)" in clip)
 
     print("[C] MolangEval 纯求值器（零 MC 依赖）")
     check("MolangEval 不导入 Minecraft", "import net.minecraft" not in molang)
@@ -124,6 +125,35 @@ def main():
           and "warnOnce(\"ctrl:" in anim)
     check("未开启控制器时 r42 行为不变（默认 false + 空 clip 直接 return）",
           'if (!CONTROLLER_ENABLED || clip == null || clip.isEmpty() || maid == null) return;' in method(anim, "private static void applyControllers("))
+    player = (JAVA / "client/bedrock/BedrockClipPlayer.java").read_text(encoding="utf-8")
+    native = (JAVA / "client/bedrock/BedrockNativeModel.java").read_text(encoding="utf-8")
+    renderer = (JAVA / "client/bedrock/BedrockNativeRenderer.java").read_text(encoding="utf-8")
+    check("普通 clip 与控制器层共用权重/旋转/position/scale 写回器",
+          "BedrockClipPlayer.apply(" in method(anim, "private static void applyClips(")
+          and "BedrockClipPlayer.apply(" in method(anim, "private static void applyControllers(")
+          and "clips.weight(name, vars)" in player and "bone.scaleX(scale(" in player)
+    check("动画权重从单位缩放混合，骨骼每帧重置单位缩放",
+          "1 + (target - 1) * weight" in player and "bone.resetAnimationScale();" in anim)
+    check("缩放进入本地矩阵但不拉伸自身 pivot",
+          "local.m00 *= n.sx" in native and "local.m03 = (n.px + n.ox) / 16.0F" in native)
+    check("父缩放传递至子骨骼和装备挂点",
+          "n.pose.mul(n.parent.pose, local)" in native and "public Matrix4f attachMatrix(" in native)
+    check("非均匀缩放使用逆转置法线，负缩放恢复正面绕序",
+          "n.normal.invert();" in native and "n.normal.transpose();" in native
+          and "node.mirrored ? 3 - vertex : vertex" in renderer)
+    check("零/负缩放与接触阴影退化路径可安全处理",
+          "n.singular = true;" in native and "contact.head.singular" in native
+          and "!Double.isFinite(length)" in renderer)
+    check("控制器初始 on_entry、多个控制器与新帧 query 均执行",
+          "if (!states.containsKey(controller)) execute(state.onEntry, externalVars);" in ctrl
+          and "for (String ctrl : def.controllerNames())" in anim
+          and "maid.motionY" in anim and "groundSpeed" in molang)
+    for tcls, markers in [("BedrockClipPlayerTest", ("expressionWeightIsEvaluatedEveryFrameAndClamped", "scaleOnlyTrackReachesRuntimeAndInterpolatesFromIdentity")),
+                          ("BedrockScaleTest", ("negativeScaleReversesWindingOncePerMirroredHierarchy", "nonUniformParentAndRotatedChildKeepNormalOrthogonalToSurface")),
+                          ("BedrockControllerTest", ("initialEntryRunsOnceAndReadsFrameQueries", "controllersKeepIndependentStatesAndDefinitionIdentity"))]:
+        source = TEST / "client/bedrock" / f"{tcls}.java"
+        body = source.read_text(encoding="utf-8") if source.is_file() else ""
+        check(f"{tcls} 覆盖本轮新增运行语义", all(marker in body for marker in markers))
 
     print("[E] position 通道离线数学 oracle（qingluka，默认仍关）")
     sample = json.loads((RES / "animations/chair/qingluka.animation.json").read_text(encoding="utf-8"))
@@ -145,10 +175,11 @@ def main():
     check("oracle：@0.3s 线性内插介于 0.2917/0.3333 关键帧之间",
           -0.30476 <= y03 <= -0.25)
     check("position 通道仍默认关且保留 TLM_BEDROCK_ANIM_POS 开关（不盲翻默认）",
-          "TLM_BEDROCK_ANIM_POS" in anim and 'if (s.pos != null && BEDROCK_ANIM_POS_ENABLED)' in anim)
+          "TLM_BEDROCK_ANIM_POS" in anim and "if (sample.pos != null && positionEnabled)" in player)
     check("控制器层的位移也走同一开关并按 layer 权重缩放",
-          "if (s.pos != null && BEDROCK_ANIM_POS_ENABLED)" in method(anim, "private static void applyControllers(")
-          and "s.pos[1] * (float) layer.weight()" in anim)
+          "BedrockClipPlayer.apply(" in method(anim, "private static void applyControllers(")
+          and "BEDROCK_ANIM_POS_ENABLED, OFFSET_TO_PX" in method(anim, "private static void applyControllers(")
+          and "positionToPixels * weight" in player)
 
     print("[F] 真机数值断言接线与 JUnit")
     check("AutoShot.checkModelEngine 输出 [TLM/model-check] PASS|FAIL 并接在自检完成处",

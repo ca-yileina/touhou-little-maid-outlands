@@ -125,7 +125,13 @@ public final class BedrockController {
             } else if (item.isJsonObject()) {
                 JsonObject o = item.getAsJsonObject();
                 String name = o.has("animation") ? str(o.get("animation")) : "";
-                if (name.isEmpty()) continue;
+                if (name.isEmpty()) {
+                    // 标准 Bedrock 简写：{"walk":"query.ground_speed"}。
+                    for (var entry : o.entrySet()) {
+                        out.add(new Layer(entry.getKey(), 1.0D, str(entry.getValue())));
+                    }
+                    continue;
+                }
                 double weight = 1.0D;
                 String expr = "";
                 if (o.has("blend_weight")) {
@@ -172,6 +178,26 @@ public final class BedrockController {
 
         public Runtime(BedrockController def) { this.def = def; }
 
+        public boolean matches(BedrockController definition) { return def == definition; }
+
+        /** 当前帧求值上下文的副本，供 clip 的 blend_weight 读取控制器变量。 */
+        public Map<String, Double> variables(Map<String, Double> externalVars) {
+            Map<String, Double> merged = new HashMap<>(vars);
+            if (externalVars != null) merged.putAll(externalVars);
+            return merged;
+        }
+
+        private void execute(List<String> commands, Map<String, Double> externalVars) {
+            Map<String, Double> context = variables(externalVars);
+            for (String command : commands) context = MolangEval.statements(command, context);
+            // query 是只读帧输入，不把旧帧数据带进下一帧；只持久保存 variable.*。
+            for (var entry : context.entrySet()) {
+                if (entry.getKey().startsWith("v.") || entry.getKey().startsWith("variable.")) {
+                    vars.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+
         public String currentState(String controller) {
             return states.getOrDefault(controller, def.initialState(controller));
         }
@@ -187,9 +213,9 @@ public final class BedrockController {
                 state = all.get(stateName);
                 if (state == null) return Step.EMPTY;
             }
+            if (!states.containsKey(controller)) execute(state.onEntry, externalVars);
             for (int hop = 0; hop < 4; hop++) {
-                Map<String, Double> merged = new HashMap<>(vars);
-                if (externalVars != null) merged.putAll(externalVars);
+                Map<String, Double> merged = variables(externalVars);
                 String next = null;
                 for (Map.Entry<String, String> t : state.transitions) {
                     if (all.containsKey(t.getKey()) && !t.getValue().isBlank()
@@ -199,14 +225,13 @@ public final class BedrockController {
                     }
                 }
                 if (next == null) break;
-                for (String cmd : state.onExit) vars = MolangEval.statements(cmd, vars);
+                execute(state.onExit, externalVars);
                 stateName = next;
                 state = all.get(stateName);
-                for (String cmd : state.onEntry) vars = MolangEval.statements(cmd, vars);
+                execute(state.onEntry, externalVars);
             }
             states.put(controller, stateName);
-            Map<String, Double> merged = new HashMap<>(vars);
-            if (externalVars != null) merged.putAll(externalVars);
+            Map<String, Double> merged = variables(externalVars);
             List<Layer> layers = new ArrayList<>();
             for (Layer l : state.animations) {
                 double w = l.weightExpr().isEmpty() ? l.weight() : MolangEval.eval(l.weightExpr(), merged);

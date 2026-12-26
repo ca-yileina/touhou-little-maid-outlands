@@ -5,8 +5,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import javax.vecmath.Matrix3f;
 import javax.vecmath.Matrix4f;
 import javax.vecmath.Quat4f;
+import javax.vecmath.SingularMatrixException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -57,17 +59,18 @@ public final class BedrockNativeModel {
         /** 顶面与头部底面在初始姿态相接时，模拟固定管线缺失的接触阴影。
          * 逐顶点换到当前头部坐标，头部隐藏、移开或抬高时自动恢复亮度。 */
         public float contactLight(Node body, int vertex) {
-            if (contact == null || !contact.head.drawn) return 1.0F;
+            if (contact == null || !contact.head.drawn || contact.head.singular) return 1.0F;
             Matrix4f b = body.pose, h = contact.head.pose;
             float[] point = v[vertex];
             float x = point[0], y = point[1], z = point[2];
             float dx = b.m00*x + b.m01*y + b.m02*z + (b.m03-h.m03)*16;
             float dy = b.m10*x + b.m11*y + b.m12*z + (b.m13-h.m13)*16;
             float dz = b.m20*x + b.m21*y + b.m22*z + (b.m23-h.m23)*16;
-            // 刚体旋转的逆矩阵是转置。距离单位为模型像素。
-            float hx = dx*h.m00 + dy*h.m10 + dz*h.m20;
-            float hy = dx*h.m01 + dy*h.m11 + dz*h.m21;
-            float hz = dx*h.m02 + dy*h.m12 + dz*h.m22;
+            // normal 是逆转置；其转置将点还原到头部局部空间，兼容缩放与层级剪切。
+            Matrix3f inverseTranspose = contact.head.normal;
+            float hx = dx*inverseTranspose.m00 + dy*inverseTranspose.m10 + dz*inverseTranspose.m20;
+            float hy = dx*inverseTranspose.m01 + dy*inverseTranspose.m11 + dz*inverseTranspose.m21;
+            float hz = dx*inverseTranspose.m02 + dy*inverseTranspose.m12 + dz*inverseTranspose.m22;
             float gap = Math.max(0, hy - contact.y);
             gap += Math.max(0, Math.max(contact.minX - hx, hx - contact.maxX));
             gap += Math.max(0, Math.max(contact.minZ - hz, hz - contact.maxZ));
@@ -97,11 +100,15 @@ public final class BedrockNativeModel {
         public float initRx, initRy, initRz;
         /** 动画位移偏移（像素，父空间，等价上游 BedrockPart.offsetX/Y/Z）。 */
         public float ox, oy, oz;
+        /** 动画缩放，以自身 pivot 为中心，默认单位矩阵。 */
+        private float sx = 1, sy = 1, sz = 1;
         /** 是否渲染（含子树）；脚本只通过 {@link #hidden(boolean)} 改它。 */
         public boolean visible = true;
         public boolean mirror;
         // 编译时建立父节点优先的遍历顺序。每帧复用矩阵，避免消耗 GL 矩阵栈。
         final Matrix4f pose = new Matrix4f();
+        final Matrix3f normal = new Matrix3f();
+        boolean scaled, mirrored, singular;
         boolean drawn, hasThin;
         public Node parent;
         public final List<Quad> quads = new ArrayList<>();
@@ -174,6 +181,14 @@ public final class BedrockNativeModel {
         public void posZ(float v) {
             oz = v;
         }
+
+        @Override public float scaleX() { return sx; }
+        @Override public float scaleY() { return sy; }
+        @Override public float scaleZ() { return sz; }
+        @Override public void scaleX(float value) { sx = value; }
+        @Override public void scaleY(float value) { sy = value; }
+        @Override public void scaleZ(float value) { sz = value; }
+        @Override public void resetAnimationScale() { sx = sy = sz = 1.0F; }
 
         @Override
         public boolean hidden() {
@@ -308,12 +323,55 @@ public final class BedrockNativeModel {
             }
             local.set(q);
         }
+        // T * R * S：只缩放旋转矩阵的列，不缩放自身 pivot/动画位移。
+        local.m00 *= n.sx; local.m10 *= n.sx; local.m20 *= n.sx;
+        local.m01 *= n.sy; local.m11 *= n.sy; local.m21 *= n.sy;
+        local.m02 *= n.sz; local.m12 *= n.sz; local.m22 *= n.sz;
         local.m03 = (n.px + n.ox) / 16.0F;
         local.m13 = (n.py + n.oy) / 16.0F;
         local.m23 = (n.pz + n.oz) / 16.0F;
         if (n.parent == null) n.pose.set(local);
         else n.pose.mul(n.parent.pose, local);
         n.drawn = n.visible && (n.parent == null || n.parent.drawn);
+        n.scaled = n.sx != 1 || n.sy != 1 || n.sz != 1 || (n.parent != null && n.parent.scaled);
+        n.pose.getRotationScale(n.normal);
+        n.mirrored = false;
+        n.singular = false;
+        if (n.scaled) {
+            float det = n.normal.determinant();
+            if (!Float.isFinite(det)) {
+                n.drawn = false;
+                n.normal.setZero();
+                return;
+            }
+            if (det == 0) {
+                // 单轴零缩放仍可留下平面。用余子式保留未退化面的法线，禁止求逆。
+                n.singular = true;
+                Matrix4f m = n.pose;
+                n.normal.m00 = m.m11*m.m22-m.m12*m.m21;
+                n.normal.m01 = m.m12*m.m20-m.m10*m.m22;
+                n.normal.m02 = m.m10*m.m21-m.m11*m.m20;
+                n.normal.m10 = m.m02*m.m21-m.m01*m.m22;
+                n.normal.m11 = m.m00*m.m22-m.m02*m.m20;
+                n.normal.m12 = m.m01*m.m20-m.m00*m.m21;
+                n.normal.m20 = m.m01*m.m12-m.m02*m.m11;
+                n.normal.m21 = m.m02*m.m10-m.m00*m.m12;
+                n.normal.m22 = m.m00*m.m11-m.m01*m.m10;
+                // 两轴及以上坍缩时整棵子树都没有可绘制面积。
+                n.drawn &= n.normal.m00 != 0 || n.normal.m01 != 0 || n.normal.m02 != 0
+                        || n.normal.m10 != 0 || n.normal.m11 != 0 || n.normal.m12 != 0
+                        || n.normal.m20 != 0 || n.normal.m21 != 0 || n.normal.m22 != 0;
+                return;
+            }
+            n.mirrored = det < 0;
+            try {
+                n.normal.invert();
+                n.normal.transpose();
+            } catch (SingularMatrixException ignored) {
+                n.drawn = false;
+                n.normal.setZero();
+            }
+        }
     }
 
     void updatePose() {

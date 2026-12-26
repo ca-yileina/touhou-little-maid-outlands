@@ -1,5 +1,14 @@
 # Changelog
 
+### r45 前置 · Bedrock 动画运行时补齐：scale、blend_weight 与控制器入口（2026-12-26，收编自并发会话）
+
+- **缩放轨道开始参与实际姿态**：Bedrock clip scale 现在逐帧混合到原生骨骼的局部矩阵，按骨骼 pivot 缩放，不缩放该骨骼自身 pivot；父骨骼缩放会沿层级传递到子骨骼与装备挂点。缺省单位缩放不改变旧姿态，每帧复位缩放，避免共享模型缓存串帧。
+- **渲染矩阵随缩放完整更新**：非均匀缩放用逆转置矩阵变换法线并归一化；负缩放反转 quad 提交顺序，保留厚块剔除；零缩放保留未退化平面且不向 GL 提交非有限法线。接触阴影在缩放后按头部局部空间求值。
+- **clip 权重用于播放**：普通 clip 的数字或 Molang `blend_weight` 在每帧按 query 求值并钳位，控制器层权重再与 clip 权重相乘；旋转按当前姿态增量混合、缩放从单位值混合、位移仍由默认关闭的 `TLM_BEDROCK_ANIM_POS=1` 控制。Bedrock 缩放标量写法也已支持。
+- **控制器入口完善**：每个 controller 独立推进；初始状态的 `on_entry` 只执行一次，`on_entry` / `on_exit` 可读取当帧 query，只有 `v.*` 保留到下一帧，控制器产生的变量可供 clip 权重读取。模型或资源重载替换控制器定义时重建对应运行时状态。
+- **关键帧双侧语义补齐**：`BedrockClip` 不再把 `pre/post` 压成单个值；进入关键帧使用 `pre`，离开关键帧使用 `post`，缺失一侧自动复用另一侧。线性、Catmull-Rom 与 Hold 采样均使用正确的段起止值，避免关键帧处出现跳变或错误插值。
+- **验证（r45 收编时更正）**：新增 `BedrockClipPlayerTest` 7 项、`BedrockScaleTest` 5 项，扩展 `BedrockControllerTest` 3 项、`BedrockClipFormatTest` 1 项；`verify_r43_model_engine.py` 由 34 项扩展为 44 项。JDK 25 离线 Gradle `jar test` 成功；JUnit **232/232**（39 类，0 跳过）；`verify_r43_model_engine` **44/0**、`verify_bedrock_clip` **28/0**、`verify_r44_combat_horde` **32/0**；`verify_all` **187/7/2**（196 个脚本；7 项为缺 Pillow/numpy 的环境项）。原会话记录的 `180/14/2` 里多出的 7 项，来自其运行时另一会话尚未写完的 r44 战斗文件，收编时已不存在。本条目随 r45 主 jar 交付；真机数值断言、A/B 截图与配置开关见 r45 条目。
+
 对外版本号只有一个：**`2.0.0-outlands`**。括号里的 `build NNN` 是开发期内部构建序号，
 用于区分同一发布版本下的多轮迭代，**不对应独立的发布版本**。
 

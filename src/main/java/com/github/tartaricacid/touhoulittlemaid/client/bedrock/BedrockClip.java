@@ -28,8 +28,8 @@ import java.util.Map;
  */
 public final class BedrockClip {
 
-    /** 一个关键帧时间点 + 三维值。 */
-    private record Key(float t, float[] v) {}
+    /** 一个关键帧时间点；pre 用于进入该关键帧，post 用于离开该关键帧。 */
+    private record Key(float t, float[] pre, float[] post) {}
 
     /** 一条时间轴（按 t 升序）+ 曲线模式。 */
     private record Track(List<Key> keys, Curve curve) {
@@ -54,11 +54,14 @@ public final class BedrockClip {
         public final String name;
         final boolean loop;
         final float length;          // 秒；<=0 视为 1
-        final float blendWeight;     // r43：可选 blend_weight（0..1，未知表达式保守取 1）
+        final float blendWeight;
+        final String blendWeightExpr;
         final Map<String, BoneTrack> bones;
-        Clip(String name, boolean loop, float length, float blendWeight, Map<String, BoneTrack> bones) {
+        Clip(String name, boolean loop, float length, float blendWeight, String blendWeightExpr,
+             Map<String, BoneTrack> bones) {
             this.name = name; this.loop = loop; this.length = length > 0 ? length : 1f;
             this.blendWeight = Math.max(0f, Math.min(1f, blendWeight));
+            this.blendWeightExpr = blendWeightExpr;
             this.bones = bones;
         }
     }
@@ -93,13 +96,14 @@ public final class BedrockClip {
                         : "loop".equals(str(loopEl));
                 float len = a.has("animation_length") ? num(a.get("animation_length"), 1f) : 1f;
                 float weight = 1f;
+                String weightExpr = "";
                 if (a.has("blend_weight")) {
                     JsonElement w = a.get("blend_weight");
                     if (w != null && w.isJsonPrimitive() && w.getAsJsonPrimitive().isNumber()) {
                         weight = num(w, 1f);
                     } else if (w != null && w.isJsonPrimitive() && !w.getAsJsonPrimitive().isBoolean()) {
-                        // 字符串 blend_weight（Molang 表达式或数字串）走求值器；未知即 0。
-                        weight = (float) MolangEval.eval(str(w), Map.of());
+                        // 保留表达式，在播放帧读取 query/控制器变量，不能加载时用空变量求值。
+                        weightExpr = str(w);
                     }
                 }
                 Map<String, BoneTrack> bones = new HashMap<>();
@@ -118,7 +122,7 @@ public final class BedrockClip {
                         bones.put(be.getKey(), bt);
                     }
                 }
-                out.put(e.getKey(), new Clip(e.getKey(), loop, len, weight, bones));
+                out.put(e.getKey(), new Clip(e.getKey(), loop, len, weight, weightExpr, bones));
             }
         } catch (RuntimeException ex) {
             TouhouLittleMaid.LOGGER.warn("[TLM/anim] Bedrock 动画解析失败: {}", ex.toString());
@@ -131,8 +135,8 @@ public final class BedrockClip {
     private static void readTrack(JsonObject bone, String field, BoneTrack bt, int channel, Curve defCurve) {
         JsonElement el = bone.get(field);
         if (el == null) return;
-        if (el.isJsonArray()) {                 // 常量三元组
-            float[] v = vec(el);
+        if (el.isJsonArray() || (channel == 2 && el.isJsonPrimitive())) {
+            float[] v = channelVector(el, channel);
             if (channel == 0) bt.staticRot = v;
             else if (channel == 1) bt.staticPos = v;
             else bt.staticScale = v;
@@ -149,18 +153,24 @@ public final class BedrockClip {
             JsonElement kv = ke.getValue();
             float t = floatOr(k, -1f);
             if (t < 0f) continue;
-            float[] v = null;
-            // r43：Bedrock 关键帧可带 pre/post 步进值（{"0.0":{"post":[..]}}）。
+            float[] pre = null;
+            float[] post = null;
+            // Bedrock 关键帧可带 pre/post 步进值；缺一侧时复用另一侧。
             if (kv != null && kv.isJsonObject()) {
                 JsonObject ko = kv.getAsJsonObject();
-                if (ko.has("vector")) v = vec(ko.get("vector"));
-                else if (ko.has("post")) v = vec(ko.get("post"));
-                else if (ko.has("pre")) v = vec(ko.get("pre"));
+                if (ko.has("vector")) {
+                    pre = post = channelVector(ko.get("vector"), channel);
+                } else {
+                    pre = ko.has("pre") ? channelVector(ko.get("pre"), channel) : null;
+                    post = ko.has("post") ? channelVector(ko.get("post"), channel) : null;
+                }
             } else {
-                v = vec(kv);
+                pre = post = channelVector(kv, channel);
             }
-            if (v == null) continue;
-            keys.add(new Key(t, v));
+            if (pre == null && post == null) continue;
+            if (pre == null) pre = post;
+            if (post == null) post = pre;
+            keys.add(new Key(t, pre, post));
         }
         keys.sort((x, y) -> Float.compare(x.t, y.t));
         if (!keys.isEmpty()) {
@@ -185,7 +195,19 @@ public final class BedrockClip {
     public static final class Sample {
         public final float[] rotDeg;   // 可空
         public final float[] pos;      // 可空
-        Sample(float[] rotDeg, float[] pos) { this.rotDeg = rotDeg; this.pos = pos; }
+        public final float[] scale;    // 可空；绝对缩放因子，单位值为 1
+        Sample(float[] rotDeg, float[] pos, float[] scale) {
+            this.rotDeg = rotDeg; this.pos = pos; this.scale = scale;
+        }
+    }
+
+    /** 片段权重在当前帧求值；缺省为 1，非法/未知表达式安全返回 0。 */
+    public float weight(String clipName, Map<String, Double> vars) {
+        Clip c = clips.get(clipName);
+        if (c == null) return 0;
+        float weight = c.blendWeightExpr.isEmpty() ? c.blendWeight
+                : (float) MolangEval.eval(c.blendWeightExpr, vars);
+        return Float.isFinite(weight) ? Math.max(0, Math.min(1, weight)) : 0;
     }
 
     /** 时间轴采样。返回 Map：boneName → Sample（仅含该动画覆盖到的骨骼）。 */
@@ -198,7 +220,8 @@ public final class BedrockClip {
             BoneTrack bt = e.getValue();
             float[] rot = sampleTrack(bt.rot, bt.staticRot, t);
             float[] pos = sampleTrack(bt.pos, bt.staticPos, t);
-            if (rot != null || pos != null) out.put(e.getKey(), new Sample(rot, pos));
+            float[] scale = sampleTrack(bt.scale, bt.staticScale, t);
+            if (rot != null || pos != null || scale != null) out.put(e.getKey(), new Sample(rot, pos, scale));
         }
         return out;
     }
@@ -229,8 +252,9 @@ public final class BedrockClip {
 
     private static float[] interp(Track tr, float t) {
         List<Key> k = tr.keys;
-        if (k.size() == 1 || t <= k.get(0).t) return clone3(k.get(0).v);
-        if (t >= k.get(k.size() - 1).t) return clone3(k.get(k.size() - 1).v);
+        if (k.size() == 1) return clone3(t < k.get(0).t ? k.get(0).pre : k.get(0).post);
+        if (t < k.get(0).t) return clone3(k.get(0).pre);
+        if (t >= k.get(k.size() - 1).t) return clone3(k.get(k.size() - 1).post);
         int seg = 0;
         for (int i = 0; i + 1 < k.size(); i++) {
             if (t >= k.get(i).t && t <= k.get(i + 1).t) { seg = i; break; }
@@ -238,12 +262,12 @@ public final class BedrockClip {
         Key a = k.get(seg), b = k.get(seg + 1);
         float span = b.t - a.t;
         float u = span <= 1e-6f ? 0f : (t - a.t) / span;
-        if (tr.curve == Curve.HOLD) return clone3(a.v);
+        if (tr.curve == Curve.HOLD) return clone3(a.post);
         if (tr.curve == Curve.CATMULLROM && k.size() >= 3) {
             // 取前后各一控制点（端点处复制），标准 centripetal-agnostic Catmull-Rom。
-            float[] p0 = k.get(Math.max(0, seg - 1)).v;
-            float[] p1 = a.v, p2 = b.v;
-            float[] p3 = k.get(Math.min(k.size() - 1, seg + 2)).v;
+            float[] p0 = k.get(Math.max(0, seg - 1)).post;
+            float[] p1 = a.post, p2 = b.pre;
+            float[] p3 = k.get(Math.min(k.size() - 1, seg + 2)).pre;
             float u2 = u * u, u3 = u2 * u;
             float[] out = new float[3];
             for (int j = 0; j < 3; j++) {
@@ -255,9 +279,9 @@ public final class BedrockClip {
             return out;
         }
         return new float[]{
-                a.v[0] + (b.v[0] - a.v[0]) * u,
-                a.v[1] + (b.v[1] - a.v[1]) * u,
-                a.v[2] + (b.v[2] - a.v[2]) * u};
+                a.post[0] + (b.pre[0] - a.post[0]) * u,
+                a.post[1] + (b.pre[1] - a.post[1]) * u,
+                a.post[2] + (b.pre[2] - a.post[2]) * u};
     }
 
     private static float mod(float a, float b) {
@@ -274,8 +298,24 @@ public final class BedrockClip {
         return new float[]{num(a.get(0), 0), num(a.get(1), 0), num(a.get(2), 0)};
     }
 
+    private static float[] channelVector(JsonElement el, int channel) {
+        if (channel == 2 && el != null && el.isJsonPrimitive()) {
+            float value = num(el, 1);
+            return new float[]{value, value, value};
+        }
+        if (channel == 2 && el != null && el.isJsonArray()) {
+            List<JsonElement> values = el.getAsJsonArray().asList();
+            if (values.size() < 3) return null;
+            return new float[]{num(values.get(0), 1), num(values.get(1), 1), num(values.get(2), 1)};
+        }
+        return vec(el);
+    }
+
     private static float num(JsonElement el, float def) {
-        try { return el == null ? def : el.getAsFloat(); } catch (RuntimeException e) { return def; }
+        try {
+            float value = el == null ? def : el.getAsFloat();
+            return Float.isFinite(value) ? value : def;
+        } catch (RuntimeException e) { return def; }
     }
 
     private static String str(JsonElement el) { return el == null ? "" : el.getAsString(); }
