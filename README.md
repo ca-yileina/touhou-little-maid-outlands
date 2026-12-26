@@ -1,6 +1,6 @@
 # Touhou Little Maid（1.12.2 / Outlands 移植）
 
-[![Auto Build](actions/workflows/build.yml/badge.svg)](actions/workflows/build.yml)
+[![Auto Build](https://github.com/ca-yileina/touhou-little-maid-outlands/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ca-yileina/touhou-little-maid-outlands/actions/workflows/build.yml)
 
 [车万女仆（Touhou Little Maid）](https://github.com/tartaricacid/TouhouLittleMaid) 的 Minecraft 1.12.2 非官方回移植版本，目标运行环境为 **Minecraft 1.12.2 + Outlands**。
 
