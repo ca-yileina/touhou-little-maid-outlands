@@ -37,19 +37,22 @@ def write(name: str, body: str) -> None:
 # ---------------------------------------------------------------- 任务蓝本
 # PortStatus 是「26.1 玩法落到 1.12.2」的可行性判断，依据 MC 版本内容事实：
 #   1.12.2 无 弩(1.14) / 三叉戟(1.13) / 蜂蜜瓶与蜂巢(1.15) / 下界合金(1.16)。
+# note 是「本工程现在怎么落地」的事实备注（r45 逐条核对过 MaidTaskExecutors 与各执行器）。
+# 玩家看到的任务提示不再直接打印 note（GuiMaidMain#taskTooltip 改用 lang 的 desc），
+# 但它仍是开发期判断「这条任务怎么实现」的第一手说明，必须与代码一致。
 PORT_TABLE = {
     "idle":            ("DIRECT", "默认待机；1.12.2 直接可用"),
     "attack":          ("DIRECT", "近战攻击；EntityAIAttackMelee 等价"),
     "ranged_attack":   ("DIRECT", "弓；EntityAIArrowAttack 等价（26.1 类名 TaskBowAttack）"),
-    "crossbow_attack": ("NEEDS_MC_ITEM", "弩是 1.14 内容；需自制物品或降级为弓"),
-    "trident_attack":  ("NEEDS_MC_ITEM", "三叉戟是 1.13 内容；需自制投掷物"),
-    "danmaku_attack":  ("MOD_CONTENT", "弹幕依赖模组物品御币，1.12.2 可自建实体实现"),
-    "farm":            ("DIRECT", "常规耕作；Tag/BlockState 判定需换成 1.12.2 的 Block 判定"),
+    "crossbow_attack": ("NEEDS_MC_ITEM", "1.12.2 无原版弩：安装 FFD 时可用其弩，否则手持其它武器时降级为近战"),
+    "trident_attack":  ("NEEDS_MC_ITEM", "1.12.2 无三叉戟：任务可切换，手持其它武器时降级为近战"),
+    "danmaku_attack":  ("MOD_CONTENT", "需手持御币发射弹幕（本模组自建实体）；无御币时降级为近战"),
+    "farm":            ("DIRECT", "常规耕作；按 1.12.2 的方块状态判定"),
     "sugar_cane":      ("DIRECT", "甘蔗 1.12.2 存在"),
     "melon":           ("DIRECT", "西瓜 1.12.2 存在"),
     "cocoa":           ("DIRECT", "可可豆 1.12.2 存在"),
-    "honey":           ("NEEDS_MC_ITEM", "蜂蜜瓶/蜂巢是 1.15 内容"),
-    "grass":           ("REWRITE", "26.1 用 SHORT_GRASS(1.20+)，1.12.2 需改判 tallgrass/double_plant"),
+    "honey":           ("NEEDS_MC_ITEM", "1.12.2 无蜂蜜内容：仅在安装 FFD 且蜂巢、蜂蜜瓶可用时开放该任务"),
+    "grass":           ("REWRITE", "1.12.2 没有短草方块，花草判定已按本地方块重写"),
     "snow":            ("DIRECT", "雪球 1.12.2 存在"),
     "feed":            ("DIRECT", "喂主人"),
     "feed_animal":     ("DIRECT", "喂动物"),
@@ -57,8 +60,8 @@ PORT_TABLE = {
     "milk":            ("DIRECT", "挤奶"),
     "torch":           ("DIRECT", "插火把"),
     "fishing":         ("DIRECT", "钓鱼；26.1 有 FishingTypeManager 扩展点"),
-    "extinguishing":   ("REWRITE", "灭火依赖模组实体 EntityExtinguishingAgent，可重写"),
-    "board_games":     ("MOD_CONTENT", "五子棋/象棋/围棋是模组自带方块，非原版依赖"),
+    "extinguishing":   ("REWRITE", "已重写为只依赖原版方块的灭火，不需要模组实体"),
+    "board_games":     ("MOD_CONTENT", "五子棋 / 中国象棋 / 国际象棋棋盘已移植；女仆落座后与主人对局，应手由棋盘方块实体计算"),
 }
 GROUP_BY_INTERFACE = {
     "IAttackTask": "ATTACK",

@@ -10,8 +10,10 @@ package com.github.tartaricacid.touhoulittlemaid.gui;
  *   <tr><td>{@code TabIndex.MAIN=0} 主容器</td>
  *       <td>{@code ServerPlayer.openMenu(MenuProvider)} 打开 {@code AbstractMaidContainerGui}</td>
  *       <td>{@link #MAIN}：右键女仆 → 服务端校验 → S→C 打开 {@code GuiMaidMain}</td></tr>
- *   <tr><td>{@code TabIndex.TASK_CONFIG=1}</td><td>容器</td><td>{@link #TASK_CONFIG}（占位）</td></tr>
- *   <tr><td>{@code TabIndex.MAID_CONFIG=2}</td><td>容器</td><td>{@link #MAID_CONFIG}（占位）</td></tr>
+ *   <tr><td>{@code TabIndex.TASK_CONFIG=1}</td><td>容器</td>
+ *       <td>{@link #TASK_CONFIG}：{@code GuiMaidTaskConfig} 任务配置页（工作半径 / 攻击目标）</td></tr>
+ *   <tr><td>{@code TabIndex.MAID_CONFIG=2}</td><td>容器</td>
+ *       <td>{@link #MAID_CONFIG}：{@code GuiMaidConfig} 女仆配置页</td></tr>
  *   <tr><td>{@code client/gui/entity/model/MaidModelGui}</td>
  *       <td>{@code ScreenUtil.setScreen} 纯客户端 Screen</td>
  *       <td>{@link #SKIN}：{@code GuiMaidSkin} 换肤页</td></tr>

@@ -61,7 +61,8 @@ public abstract class GuiMaidConfigBase extends GuiMaidBase {
                         id, x, this.top + 5, u);
         // 与主界面一致：当前页画凹陷选中底
         tab.setSelected(u == active);
-        com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid.LOGGER.info(
+        // r45：这是建页签时的调试细节，每次开页 / 刷新列表都打一行 INFO 只会刷屏，降为 debug
+        com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid.LOGGER.debug(
                 "[TLM/gui] page={} tab u={} x={} selected={} stack={}",
                 getClass().getSimpleName(), u, x, tab.isSelected(), this.buttonList.size());
         this.buttonList.add(tab);

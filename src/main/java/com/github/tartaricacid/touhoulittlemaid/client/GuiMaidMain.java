@@ -63,13 +63,13 @@ import java.util.List;
  *       1.12.2 由 {@code drawEmptySlotHints()} 用 v30 裁出的
  *       {@code maid_gui_slot.png} 逐格补齐。</li>
  *   <li>任务行的<b>可点/禁用</b>判定 v34 起改用 {@link MaidTaskExecutors#has(String)}：
- *       有真实执行器的就能切换并每 tick 作业，只有 {@code honey / board_games}
- *       这两个确实没有执行器的才标灰。此前按规划期分类误禁了三个已可运行的
- *       攻击任务。</li>
+ *       有真实执行器的就能切换并每 tick 作业，真正没有执行器的才标灰
+ *       （目前只有依赖 FFD 模组内容的 {@code honey}，FFD 缺席时才标灰）。
+ *       此前按规划期分类误禁了三个已可运行的攻击任务。</li>
  *   <li>任务切换会真正落到 {@code EntityMaid.setTaskId}，进而同时改变
  *       {@code MaidBrainEngine} 注入的行为池（{@code BrainTaskInjection26}）
  *       <b>和</b> {@code MaidBrainAi.runTask()} 每 tick 驱动的作业执行器
- *       （耕作/剪毛/攻击/钓鱼…共 19 项）。tooltip 对每条如实标注状态。</li>
+ *       （耕作/剪毛/攻击/钓鱼…共 19 项）。悬浮提示对每条如实说明。</li>
  * </ol>
  */
 public final class GuiMaidMain extends net.minecraft.client.gui.inventory.GuiContainer {
@@ -131,16 +131,10 @@ public final class GuiMaidMain extends net.minecraft.client.gui.inventory.GuiCon
     /**
      * 任务列表是否展开（26.1 是 static 字段；这里放实例上，避免跨女仆串状态）。
      *
-     * <p><b>v34 调整</b>：上游 {@code TASK_LIST_OPEN} 默认 false，打开主界面时
-     * 工作模式列表是收起的，要点一下「切换工作模式」才展开。实机反馈里
-     * 「GUI 里的女仆工作功能都没有实现，也没有显示」正是因为默认收起 ——
-     * 玩家看到的是一整块空白，完全不知道能切换工作模式。这里改成默认展开，
-     * 让 21 个工作模式一开界面就可见；右上角的关闭按钮仍可随时收起。
-     */
-    /**
-     * 任务列表面板默认<b>收起</b>，与 26.1 一致：上游主界面只在点击「空闲/当前任务」
+     * <p>任务列表面板默认<b>收起</b>，与 26.1 一致：上游主界面只在点击「空闲/当前任务」
      * 按钮时把列表弹出来（{@code MaidTaskListButton} → {@code init()}），
      * 常驻展开会把左侧半个屏幕占满、把主面板挤到右边，观感与上游明显不同。
+     * （v34 曾因「工作模式不显示」的实机反馈默认展开过，后来为对齐上游改回收起。）
      */
     private boolean taskListOpen = false;
     private int taskPage;
@@ -938,7 +932,8 @@ public final class GuiMaidMain extends net.minecraft.client.gui.inventory.GuiCon
      * {@code extinguishing} 标着 REWRITE 却早有灭火执行器。
      *
      * <p>现在直接问 {@code MaidTaskExecutors.has(uid)}：有执行器的就能切、
-     * 就能真的干活；真正没有执行器的（{@code honey / board_games}）才标灰。
+     * 就能真的干活；真正没有执行器的才标灰（目前只有依赖 FFD 的 {@code honey}，
+     * 且仅在 FFD 缺席时）。
      */
     private static boolean isTaskUsable(MaidTaskIds.Spec spec) {
         return spec != null && MaidTaskExecutors.has(spec.uid());
@@ -949,6 +944,15 @@ public final class GuiMaidMain extends net.minecraft.client.gui.inventory.GuiCon
         return tr("task.touhou_little_maid." + uid, uid);
     }
 
+    /**
+     * 任务悬浮提示（r45 改为玩家向）：名称、一句话说明、需要准备什么、ID。
+     *
+     * <p>此前可用分支还打印「行为池：N 条」「作业执行器已接入，每 tick 驱动」两条
+     * 开发备注，以及生成表里的落地说明——其中棋类任务仍写着「对局 AI 未移植」，
+     * 而代码早已接通。这些是开发期事实，留在 {@link MaidTaskIds.Spec#note()} 与
+     * CHANGELOG 里，不再出现在玩家的悬浮提示里；玩家需要知道的「要准备什么」
+     * 改由 {@code task.<uid>.need} 语言键给出，只给逐条核实过的任务写。
+     */
     private List<String> taskTooltip(String uid, MaidTaskIds.Spec spec) {
         List<String> lines = new ArrayList<>(4);
         lines.add("§e" + taskName(uid));
@@ -956,27 +960,24 @@ public final class GuiMaidMain extends net.minecraft.client.gui.inventory.GuiCon
         if (I18n.hasKey(desc)) {
             lines.add("§7" + I18n.format(desc));
         }
+        String need = "task.touhou_little_maid." + uid + ".need";
+        if (spec != null && !isTaskUsable(spec)) {
+            // 如实说明为什么点不了（「未移植 / 不可切换」两词由门禁钉住）：
+            // 有专门的原因键就点名缺什么，没有再退回通用说法
+            String why = I18n.hasKey(need)
+                    ? "缺少所需的模组内容（" + I18n.format(need) + "）" : "缺少所需的模组内容";
+            lines.add("§c" + tr("gui.touhou_little_maid.task_tooltip.unavailable_prefix",
+                    "未移植，不可切换：") + why);
+            lines.add("§8切到其它工作模式即可正常作业");
+        } else if (I18n.hasKey(need)) {
+            lines.add("§7" + tr("gui.touhou_little_maid.task_tooltip.need_prefix", "需要：")
+                    + I18n.format(need));
+        }
         lines.add("§8ID: " + uid);
         if (spec == null) {
             lines.add("§c未在 26.1 的任务表里找到该 id");
-        } else if (!isTaskUsable(spec)) {
-            // 如实说明：这个任务确实没有 1.12.2 执行器，缺的是模组方块/高版本物品
-            lines.add("§c未移植：1.12.2 缺少所需内容（" + spec.note() + "）");
-            lines.add("§8该项不可切换，切换到其它工作模式即可正常作业");
-        } else {
-            lines.add("§8行为池：" + behaviorCount(uid) + " 条（已接入 Brain 决策）");
-            lines.add("§a作业执行器已接入，每 tick 驱动（1.12.2 等价重写）");
-            if (spec.status() == MaidTaskIds.PortStatus.REWRITE
-                    || spec.status() == MaidTaskIds.PortStatus.NEEDS_MC_ITEM
-                    || spec.status() == MaidTaskIds.PortStatus.MOD_CONTENT) {
-                lines.add("§8高版本专属内容已降级为 1.12.2 等价实现：" + spec.note());
-            }
         }
         return lines;
-    }
-
-    private static int behaviorCount(String uid) {
-        return com.github.tartaricacid.touhoulittlemaid.playbook.BrainTaskInjection26.of(uid).size();
     }
 
     /**

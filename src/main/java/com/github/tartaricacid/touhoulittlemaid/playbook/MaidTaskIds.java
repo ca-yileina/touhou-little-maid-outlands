@@ -25,24 +25,24 @@ public final class MaidTaskIds {
         new Spec("attack", "TaskAttack", "IAttackTask", "DIAMOND_SWORD", Group.ATTACK, PortStatus.DIRECT, "近战攻击；EntityAIAttackMelee 等价"),
         new Spec("feed_animal", "TaskFeedAnimal", "IAttackTask", "WHEAT", Group.ATTACK, PortStatus.DIRECT, "喂动物"),
         new Spec("cocoa", "TaskCocoa", "IFarmTask", "COCOA_BEANS", Group.FARM, PortStatus.DIRECT, "可可豆 1.12.2 存在"),
-        new Spec("farm", "TaskNormalFarm", "IFarmTask", "IRON_HOE", Group.FARM, PortStatus.DIRECT, "常规耕作；Tag/BlockState 判定需换成 1.12.2 的 Block 判定"),
-        new Spec("grass", "TaskGrass", "IFarmTask", "SHORT_GRASS", Group.FARM, PortStatus.REWRITE, "26.1 用 SHORT_GRASS(1.20+)，1.12.2 需改判 tallgrass/double_plant"),
+        new Spec("farm", "TaskNormalFarm", "IFarmTask", "IRON_HOE", Group.FARM, PortStatus.DIRECT, "常规耕作；按 1.12.2 的方块状态判定"),
+        new Spec("grass", "TaskGrass", "IFarmTask", "SHORT_GRASS", Group.FARM, PortStatus.REWRITE, "1.12.2 没有短草方块，花草判定已按本地方块重写"),
         new Spec("melon", "TaskMelon", "IFarmTask", "MELON_SLICE", Group.FARM, PortStatus.DIRECT, "西瓜 1.12.2 存在"),
         new Spec("snow", "TaskSnow", "IFarmTask", "SNOWBALL", Group.FARM, PortStatus.DIRECT, "雪球 1.12.2 存在"),
         new Spec("sugar_cane", "TaskSugarCane", "IFarmTask", "SUGAR_CANE", Group.FARM, PortStatus.DIRECT, "甘蔗 1.12.2 存在"),
         new Spec("feed", "TaskFeedOwner", "IFeedTask", "COOKED_BEEF", Group.FEED, PortStatus.DIRECT, "喂主人"),
-        new Spec("board_games", "TaskBoardGames", "IMaidTask", "GOMOKU", Group.GENERAL, PortStatus.REWRITE, "三种棋盘方块已移植；对局 AI 未移植，女仆会坐下并结算好感度"),
-        new Spec("extinguishing", "TaskExtinguishing", "IMaidTask", "EXTINGUISHER", Group.GENERAL, PortStatus.REWRITE, "灭火依赖模组实体 EntityExtinguishingAgent，可重写"),
+        new Spec("board_games", "TaskBoardGames", "IMaidTask", "GOMOKU", Group.GENERAL, PortStatus.MOD_CONTENT, "五子棋 / 中国象棋 / 国际象棋棋盘已移植；女仆落座后与主人对局，应手由棋盘方块实体计算"),
+        new Spec("extinguishing", "TaskExtinguishing", "IMaidTask", "EXTINGUISHER", Group.GENERAL, PortStatus.REWRITE, "已重写为只依赖原版方块的灭火，不需要模组实体"),
         new Spec("fishing", "TaskFishing", "IMaidTask", "FISHING_ROD", Group.GENERAL, PortStatus.DIRECT, "钓鱼；26.1 有 FishingTypeManager 扩展点"),
-        new Spec("honey", "TaskHoney", "IMaidTask", "HONEY_BOTTLE", Group.GENERAL, PortStatus.NEEDS_MC_ITEM, "蜂蜜瓶/蜂巢是 1.15 内容"),
+        new Spec("honey", "TaskHoney", "IMaidTask", "HONEY_BOTTLE", Group.GENERAL, PortStatus.NEEDS_MC_ITEM, "1.12.2 无蜂蜜内容：仅在安装 FFD 且蜂巢、蜂蜜瓶可用时开放该任务"),
         new Spec("idle", "TaskIdle", "IMaidTask", "FEATHER", Group.GENERAL, PortStatus.DIRECT, "默认待机；1.12.2 直接可用"),
         new Spec("milk", "TaskMilk", "IMaidTask", "MILK_BUCKET", Group.GENERAL, PortStatus.DIRECT, "挤奶"),
         new Spec("shears", "TaskShears", "IMaidTask", "SHEARS", Group.GENERAL, PortStatus.DIRECT, "剪羊毛"),
         new Spec("torch", "TaskTorch", "IMaidTask", "TORCH", Group.GENERAL, PortStatus.DIRECT, "插火把"),
-        new Spec("crossbow_attack", "TaskCrossBowAttack", "IRangedAttackTask", "CROSSBOW", Group.RANGED, PortStatus.NEEDS_MC_ITEM, "弩是 1.14 内容；需自制物品或降级为弓"),
-        new Spec("danmaku_attack", "TaskDanmakuAttack", "IRangedAttackTask", "HAKUREI_GOHEI", Group.RANGED, PortStatus.MOD_CONTENT, "弹幕依赖模组物品御币，1.12.2 可自建实体实现"),
+        new Spec("crossbow_attack", "TaskCrossBowAttack", "IRangedAttackTask", "CROSSBOW", Group.RANGED, PortStatus.NEEDS_MC_ITEM, "1.12.2 无原版弩：安装 FFD 时可用其弩，否则手持其它武器时降级为近战"),
+        new Spec("danmaku_attack", "TaskDanmakuAttack", "IRangedAttackTask", "HAKUREI_GOHEI", Group.RANGED, PortStatus.MOD_CONTENT, "需手持御币发射弹幕（本模组自建实体）；无御币时降级为近战"),
         new Spec("ranged_attack", "TaskBowAttack", "IRangedAttackTask", "BOW", Group.RANGED, PortStatus.DIRECT, "弓；EntityAIArrowAttack 等价（26.1 类名 TaskBowAttack）"),
-        new Spec("trident_attack", "TaskTridentAttack", "IRangedAttackTask", "TRIDENT", Group.RANGED, PortStatus.NEEDS_MC_ITEM, "三叉戟是 1.13 内容；需自制投掷物")
+        new Spec("trident_attack", "TaskTridentAttack", "IRangedAttackTask", "TRIDENT", Group.RANGED, PortStatus.NEEDS_MC_ITEM, "1.12.2 无三叉戟：任务可切换，手持其它武器时降级为近战")
     );
 
     public static final Map<String, Spec> BY_ID = Map.copyOf(

@@ -70,7 +70,8 @@ public final class MaidTaskExecutors {
         // 空闲是「设计上不干活」，与「没实现」区分开，所以也注册
         FACTORY.put("idle", IdleTaskExecutor::new);
         // v42：棋盘任务。方块（gomoku / cchess / wchess）本轮已移植，
-        // 女仆会自己走到棋盘旁坐下并结算好感度；对局 AI 仍未移植。
+        // 女仆会自己走到棋盘旁坐下；build211 起落座后与主人对局，应手由棋盘方块实体计算
+        // （见 BoardGamesTaskExecutor 与 block/TileEntity*Chess）。
         FACTORY.put("board_games", BoardGamesTaskExecutor::new);
     }
 

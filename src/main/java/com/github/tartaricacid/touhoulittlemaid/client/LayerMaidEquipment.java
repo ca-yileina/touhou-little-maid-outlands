@@ -641,6 +641,8 @@ public final class LayerMaidEquipment extends GeoLayerRenderer<EntityMaid> {
                 rl("textures/item/backpack_big_3d.png"),
         };
         private static final java.util.Map<Integer, GeoModel> CACHE = new java.util.HashMap<>();
+        /** r45：加载失败只告警一次的记录；此前每帧重试并各打一行 WARN。 */
+        private static final java.util.Set<Integer> LOAD_WARNED = new java.util.HashSet<>();
 
         private static final MaidGeoBatch RENDERER = new MaidGeoBatch();
 
@@ -659,8 +661,10 @@ public final class LayerMaidEquipment extends GeoLayerRenderer<EntityMaid> {
                 return loaded;
             } catch (Throwable t) {
                 // 模型缺失只记一次，退回不渲染背包，绝不让渲染层崩客户端
-                TouhouLittleMaid.LOGGER.warn("[TLM/gecko] 背包模型 {} 加载失败: {}",
-                        GEO[level], t.toString());
+                if (LOAD_WARNED.add(level)) {
+                    TouhouLittleMaid.LOGGER.warn("[TLM/gecko] 背包模型 {} 加载失败: {}",
+                            GEO[level], t.toString());
+                }
                 return null;
             }
         }
