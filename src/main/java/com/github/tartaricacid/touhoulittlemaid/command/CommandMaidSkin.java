@@ -2,6 +2,7 @@ package com.github.tartaricacid.touhoulittlemaid.command;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.playbook.MaidGlobalConfigSpec;
 import com.github.tartaricacid.touhoulittlemaid.skin.SkinPackInfo;
 import com.github.tartaricacid.touhoulittlemaid.sound.MaidSoundCatalog;
 import net.minecraft.command.CommandBase;
@@ -10,8 +11,10 @@ import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.TextComponentString;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -51,6 +54,71 @@ public final class CommandMaidSkin extends CommandBase {
 
     @Override
     public boolean checkPermission(MinecraftServer server, ICommandSender sender) { return true; }
+
+    /**
+     * r45：Tab 补全。候选逻辑在 {@link TlmCompletionTable}（纯查表，JUnit 直测），
+     * 这里只负责把运行期数据接进去、再按已输入的前缀过滤。
+     */
+    @Override
+    public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender,
+                                          String[] args, BlockPos pos) {
+        List<String> candidates = TlmCompletionTable.candidates(args, sources(sender));
+        return candidates.isEmpty() ? Collections.emptyList()
+                : getListOfStringsMatchingLastWord(args, candidates);
+    }
+
+    private static TlmCompletionTable.Sources sources(ICommandSender sender) {
+        return new TlmCompletionTable.Sources() {
+            @Override public List<String> itemPaths() {
+                List<String> out = new java.util.ArrayList<>();
+                for (net.minecraft.item.Item item : modItems()) out.add(path(item));
+                return out;
+            }
+
+            @Override public List<String> modelIds() {
+                return TouhouLittleMaid.SKINS == null ? List.of()
+                        : List.copyOf(TouhouLittleMaid.SKINS.registry().modelIds());
+            }
+
+            @Override public List<String> soundPacks() { return SOUND_PACKS; }
+
+            @Override public List<String> soundEvents() { return SOUND_EVENTS; }
+
+            @Override public List<String> configKeys() {
+                return MaidGlobalConfigSpec.ENTRIES.stream()
+                        .map(MaidGlobalConfigSpec.Entry::key).toList();
+            }
+
+            @Override public List<String> configValues(String key) {
+                MaidGlobalConfigSpec.Entry e = MaidGlobalConfigSpec.byKey(key);
+                // 只有布尔项有固定候选；数值与列表由玩家自己填，范围见 /tlm config get
+                return e != null && e.kind() == MaidGlobalConfigSpec.Kind.BOOL
+                        ? TlmCompletionTable.BOOLEANS : List.of();
+            }
+
+            @Override public List<String> entityIds() {
+                return new java.util.ArrayList<>(CommandMaidAttack.registeredEntityIds());
+            }
+
+            @Override public List<String> configuredEntityIds() {
+                return sender instanceof EntityPlayerMP player
+                        ? CommandMaidAttack.configuredIds(player) : List.of();
+            }
+        };
+    }
+
+    /**
+     * r45：会改动世界或给自己发东西的子命令只允许 OP（权限等级 2，与
+     * {@code /tlm config set} 同级）。{@code /tlm} 根命令对所有人开放，所以必须
+     * 在这些子命令自己的入口上单独把关。
+     *
+     * @return {@code true} 表示有权限，可以继续
+     */
+    static boolean requireOp(ICommandSender sender, String what) {
+        if (sender.canUseCommand(2, "tlm")) return true;
+        msg(sender, "[TLM] " + what + " 需要 OP 权限（权限等级 2）");
+        return false;
+    }
 
     @Override
     public void execute(MinecraftServer server, ICommandSender sender, String[] args)
@@ -258,8 +326,11 @@ public final class CommandMaidSkin extends CommandBase {
      * </pre>
      * 片段匹配同时忽略下划线（{@code model switcher} 也能命中 {@code model_switcher}），
      * 命中多个时只列候选、不发放，避免发错。
+     *
+     * <p>r45：发物品等于创造模式给予，改为仅 OP 可用（权限等级 2）。
      */
     private static void handleGive(ICommandSender sender, String[] args) {
+        if (!requireOp(sender, "/tlm give")) return;
         if (!(sender instanceof EntityPlayerMP player)) {
             msg(sender, "[TLM] 该命令只能由玩家执行");
             return;

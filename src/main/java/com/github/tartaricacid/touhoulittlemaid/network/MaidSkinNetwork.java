@@ -56,6 +56,9 @@ public final class MaidSkinNetwork {
                 MaidBaubleOpenPacket.Handler.class, MaidBaubleOpenPacket.class, 10, Side.SERVER);
         // build212 C→S：选择已放置坐垫的款式，服务端复核实体与建造权限。
         CHANNEL.registerMessage(ChairModelPacket.Handler.class, ChairModelPacket.class, 11, Side.SERVER);
+        // r45 C→S：任务页的攻击目标配置（对齐 26.1 SetAttackListPackage）
+        CHANNEL.registerMessage(
+                MaidAttackConfigPacket.Handler.class, MaidAttackConfigPacket.class, 12, Side.SERVER);
     }
 
     /** 发给实体周围 {@code range} 格内的所有玩家（对齐上游 {@code sendToNearby}). */

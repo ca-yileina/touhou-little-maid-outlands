@@ -108,6 +108,9 @@ public final class EntityMaid extends EntityTameable
             EntityDataManager.createKey(EntityMaid.class, DataSerializers.VARINT);
     private static final DataParameter<Integer> RESTRICT_RADIUS =
             EntityDataManager.createKey(EntityMaid.class, DataSerializers.VARINT);
+    /** r45：攻击目标配置的同步槽（{@code AttackGroupsCodec} 字符串），供任务配置页读取。 */
+    private static final DataParameter<String> ATTACK_GROUPS =
+            EntityDataManager.createKey(EntityMaid.class, DataSerializers.STRING);
     private static final DataParameter<Boolean> WORKING =
             EntityDataManager.createKey(EntityMaid.class, DataSerializers.BOOLEAN);
     /** Brain 决策出的当前活动，服务端写、客户端读 → 驱动模型姿态。 */
@@ -378,11 +381,21 @@ public final class EntityMaid extends EntityTameable
         }
         // 只清扫描时间戳、不拉黑当前目标（与「放弃不可达目标」语义不同）。
         this.lastTargetScanTick = this.ticksExisted - TARGET_SCAN_INTERVAL;
+        // r45：同步给客户端的任务配置页（字符串槽由 EntityDataManager 自动下发）
+        this.dataManager.set(ATTACK_GROUPS,
+                com.github.tartaricacid.touhoulittlemaid.playbook.AttackGroupsCodec.encode(attackGroups));
     }
 
     /** 当前显式配置的条目快照（只读），供命令/GUI 展示。 */
     public java.util.Map<String, com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26>
             attackGroups() { return java.util.Map.copyOf(attackGroups); }
+
+    /** r45：同步到客户端的配置表（任务配置页用）；服务端上与 {@link #attackGroups()} 一致。 */
+    public java.util.Map<String, com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26>
+            syncedAttackGroups() {
+        return com.github.tartaricacid.touhoulittlemaid.playbook.AttackGroupsCodec.decode(
+                this.dataManager.get(ATTACK_GROUPS));
+    }
 
     public EntityMaid(World worldIn) {
         super(worldIn);
@@ -1320,6 +1333,7 @@ public final class EntityMaid extends EntityTameable
         this.dataManager.register(HUNGER, MAX_HUNGER);
         this.dataManager.register(EXPERIENCE, 0);
         this.dataManager.register(RESTRICT_RADIUS, TaskData26.DEFAULT_RESTRICT_RADIUS);
+        this.dataManager.register(ATTACK_GROUPS, "");
         this.dataManager.register(WORKING, false);
         this.dataManager.register(ACTIVITY, MaidActivity.IDLE.name());
         this.dataManager.register(PANICKING, false);
@@ -1521,6 +1535,9 @@ public final class EntityMaid extends EntityTameable
                 if (type != null) this.attackGroups.put(key, type);
             }
         }
+        // r45：读档后把配置表写进同步槽，客户端的任务配置页才看得到已有配置
+        this.dataManager.set(ATTACK_GROUPS,
+                com.github.tartaricacid.touhoulittlemaid.playbook.AttackGroupsCodec.encode(attackGroups));
         // v32 子配置：有则读、无则默认，读档后立刻把开门开关接回寻路
         if (compound.hasKey(NBT_CONFIG)) {
             var cfg = compound.getCompoundTag(NBT_CONFIG);

@@ -59,7 +59,10 @@ public final class CommandMaidAltar {
         String sub = args.length > 1 ? args[1].toLowerCase(java.util.Locale.ROOT) : "info";
         switch (sub) {
             case "info" -> info(sender);
-            case "test" -> runSelfTest(server, sender);
+            // r45：自检会在世界里搭拆祭坛结构，仅 OP 可用（服务端启动钩子直接调 runSelfTest，不经此处）
+            case "test" -> {
+                if (CommandMaidSkin.requireOp(sender, "/tlm altar test")) runSelfTest(server, sender);
+            }
             default -> msg(sender, "/tlm altar <info|test>");
         }
     }
@@ -70,6 +73,10 @@ public final class CommandMaidAltar {
             return;
         }
         String op = args.length > 1 ? args[1].toLowerCase(java.util.Locale.ROOT) : "get";
+        // r45：改写自己的 P 点等于凭空领资源，set / add 仅 OP 可用；查询保持所有人可用
+        if (("set".equals(op) || "add".equals(op)) && !CommandMaidSkin.requireOp(sender, "/tlm power " + op)) {
+            return;
+        }
         switch (op) {
             case "get" -> msg(sender, String.format("[TLM] P 点 = %.2f / %.2f",
                     MaidPower.get(player), MaidPower.MAX));

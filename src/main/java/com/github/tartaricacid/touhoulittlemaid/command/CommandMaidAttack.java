@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.command;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.playbook.AttackGroupsCodec;
 import com.github.tartaricacid.touhoulittlemaid.playbook.MonsterType26;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.Entity;
@@ -106,6 +107,36 @@ public final class CommandMaidAttack {
 
     private static String maidName(EntityMaid maid) {
         return maid.hasCustomName() ? "「" + maid.getCustomNameTag() + "」" : "女仆";
+    }
+
+    /** r45：Tab 补全用——目标女仆当前已配置的实体 id（没有女仆返回空表）。 */
+    public static List<String> configuredIds(EntityPlayer player) {
+        EntityMaid maid = player == null ? null : pickMaid(player);
+        return maid == null ? List.of() : new java.util.ArrayList<>(maid.attackGroups().keySet());
+    }
+
+    /**
+     * r45：把玩家输入的实体 id 对到 {@code EntityList} 的真实键上（图形界面与数据包共用）。
+     * 接受 {@code zombie}、{@code Zombie}、{@code minecraft:zombie}；查不到返回 {@code null}。
+     * 配置表的键始终用 {@code EntityList#getEntityString} 的原样写法，与索敌查表一致。
+     */
+    public static String resolveEntityId(String raw) {
+        String id = AttackGroupsCodec.normalizeEntityId(raw);
+        if (id == null) return null;
+        java.util.Set<String> names = registeredEntityIds();
+        if (names.contains(id)) return id;
+        // 玩家常省略原版命名空间：zombie → minecraft:zombie
+        if (id.indexOf(':') < 0 && names.contains("minecraft:" + id)) return "minecraft:" + id;
+        return null;
+    }
+
+    /** {@code EntityList} 里全部实体 id 的字符串形式（与 {@code getEntityString} 同写法）。 */
+    public static java.util.Set<String> registeredEntityIds() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (net.minecraft.util.ResourceLocation rl : net.minecraft.entity.EntityList.getEntityNameList()) {
+            out.add(rl.toString());
+        }
+        return out;
     }
 
     /** 优先视线前方的女仆，否则 8 格内玩家拥有的最近女仆。 */
