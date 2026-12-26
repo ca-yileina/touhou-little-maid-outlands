@@ -1,0 +1,48 @@
+Touhou Little Maid 2.0.0-outlands · r46（2026-12-26）
+Minecraft 1.12.2 / Outlands 回移植版
+
+== 安装 ==
+1. 需要 Forge 1.12.2（Outlands 分支）+ JDK 25 运行端。
+2. 把 mods/ 内两个 jar 放进游戏 mods 目录：
+   - touhou_little_maid-2.0.0-outlands.jar（本模组，SHA-256 6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea）
+   - SauriaLib-3.2.0-outlands-test.jar（硬前置，modid geckolib3，缺则主模组不加载）
+3. 存档前先备份。新玩家请先读「上手指南.txt」；装了 Patchouli 后手册可直接看祭坛 3D 预览与全部 45 条配方。
+
+== 回滚点（完整保留，未覆盖） ==
+- 首选回退 r45：03-安装包/TLM-2.0.0-outlands-2026-12-26-r45/（jar dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09）。
+- r44（0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37）、r43（220f7efd64cdfa319694ed2f88df526958c054ac4badd36e47f812ca396acba5）、r42/r41/r40/r39 均原样保留。
+
+== r46 做了什么：手册与祭坛体验闭环 ==
+1. 交互预览：恢复 Patchouli `multiblock` 页（可旋转 3D 预览 + 眼睛世界投影），
+   反射注册 `touhou_little_maid:altar`（匹配器与真实建造共用原木/红羊毛判定）；
+   中英手册补 8×6×8 逐层坐标、四朝向点击点、6 柱顶与核心/产物坐标；`book.json` version 2→3。
+2. 配方查询：中英 `overview/altar_recipes.json` 列出全部 45 条配方（带锚点跳转到材料页）；
+   游戏内 `/tlm altar recipes [页码]` 与 `/tlm altar recipe <id|关键词>` 查询 1.12.2 材料与 P 点。
+3. 建造与合成：38 格任意一格右击御币即可激活祭坛；6 件放齐后补足 P 点直接再右键柱顶重试；
+   材料不匹配与 P 点不足（需要/当前）均给出明确提示；`/tlm power set|add` 非法数字报错。
+4. 章节跳转：女仆主界面「任务手册」按钮按当前任务打开对应手册章节（失败回退落地页）。
+
+== 验证结果 ==
+== 验证结果（r46：离线；真机基线沿用 r45） ==
+- JDK 25 离线 `jar test` BUILD SUCCESSFUL，class major 69；JUnit **251/251**（43 类，r46 新增 3 项）；
+  `verify_all` **189 PASS / 7 FAIL / 2 SKIP**（198 脚本；7 项全为缺 PIL/numpy 的环境项，与 r39–r45 相同），无代码 FAIL。
+- 专项门禁：`verify_manual_port` **56/0**（原 44/0，新增 [G] 链接/图片/双语/45 配方覆盖/闭环）、
+  `verify_altar_completeness` **22/0**（原 16/0，上游目录解析兼容 git 与归档两棵树）、
+  `verify_altar_manual_closed_loop` **15/0**（新增）、`verify_r45_usability` **65/0**、`verify_r43_model_engine` **44/0**。
+- 真机基线：r45 硬件 FLAT 全新世界 AI 自检 **86/86** + `[TLM/model-check] PASS` + 6 张界面截图；
+  r46 未改 AI 行为契约（16 Goal / 5 非移动 / 纯 canUse / moveTo 5 处 / 自检 86 题）或模型引擎默认值，
+  但 **r46 本身未启动客户端**，3D 手册预览/眼睛投影/章节跳转/配方查询命令的实际游戏内表现未做真机验收。
+
+
+== 已知边界（如实说明） ==
+- r46 仅离线构建与静态门禁验证；未运行真机客户端，Patchouli 3D 预览、眼睛世界投影、
+  章节跳转与 `/tlm altar recipes|recipe` 的游戏内交互需进游戏确认。
+- 本地 Patchouli 1.0-23.6 的 `PageMultiblock` / `SerializedMultiblock` / `IPatchouliAPI`
+  方法签名与内联 mapping 语法已由 javap 核对；独立 JVM 反射探针因本机映射 jar 与
+  Outlands 运行时 ABI 不一致未能执行，反射注册代码由静态门禁与字节码核对覆盖。
+- r45 真机边界仍适用：DEFAULT 地形本轮未验证；攻击面板鼠标点击交互在无头 SDL3 下未验收；
+  FFD / Wizardry / 联机 / 第三方皮肤包未联测。
+- 已知交互缺口：剪刀移除背包未实现（操作提示不提示）；名牌、拴绳走原版处理。
+- 手工配方索引使用内建 `spotlight` 页（零 Patchouli 编译依赖），未移植上游自定义
+  `altar_recipe` 页面类型与 JEI/EMI 配方浏览器；45 条配方均可在手册索引与命令中查到。
+
