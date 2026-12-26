@@ -214,6 +214,12 @@ public final class ClientProxy extends CommonProxy {
         // 首次进入世界时缺少 Patchouli 的聊天提示（对齐 26.1 PlayerLoggedInNotice）
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(
                 new com.github.tartaricacid.touhoulittlemaid.client.event.PlayerLoggedInNotice());
+        // r45：手持御币时左上角显示 P 点（上游 ShowPowerOverlay 同条件同位置），
+        // 以及准星指着女仆、手持可交互物品时的操作提示（上游 MaidTipsOverlay）。
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(
+                new com.github.tartaricacid.touhoulittlemaid.client.hud.GoheiPowerHud());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(
+                new com.github.tartaricacid.touhoulittlemaid.client.hud.MaidTipsHud());
 
         // 皮肤包系统客户端接线：把下载/本地 ZIP 里的 PNG 绑定成 DynamicTexture，
         // 并按服务端配置下发 URL 列表自动下载（对齐 26.1 ClientPackDownloadManager）。
