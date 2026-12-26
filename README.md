@@ -25,7 +25,7 @@
 ## 安装
 
 1. 准备一个包含 Outlands 的 Minecraft 1.12.2 实例。
-2. 构建模组，或从 Actions 的 Artifacts / Release 下载构建好的 jar。
+2. 构建模组，或从 Actions 的 Artifacts / GitHub Release（[`v2.0.0-outlands-r46`](https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r46)）下载构建好的 jar；Release 同时附带主 jar、`SauriaLib-3.2.0-outlands-test.jar`、`INSTALL.txt`、`GUIDE.txt` 与 `SHA256.txt`。
 3. 将以下两个文件放入实例的 `mods/` 目录：
 
 ```
@@ -126,7 +126,7 @@ python3 tools/verify_r39_fixes.py
 
 - 每次 push、PR 或手动触发都会运行静态校验与 `./gradlew clean build`。
 - 构建完成后上传主 jar、开发 jar 与源码 jar 到 Actions Artifacts。
-- 推送 `v*` 或 `build*` 标签时，会自动创建 Release 并附带 jar 与校验和。
+- 推送 `v*` 或 `build*` 标签时，会自动创建 Release，附带主/开发/源码 jar、硬前置 SauriaLib、安装说明/上手指南与校验和。
 
 更多说明见 [`自动构建说明.md`](自动构建说明.md)。
 
@@ -154,7 +154,7 @@ python3 tools/verify_r39_fixes.py
 
 ## 开发文档
 
-当前 r45 交付速查、验证结果与历史版本摘要。
+当前 r46 交付速查、验证结果与历史版本摘要。
 - [`AGENTS.md`](AGENTS.md)：接手与改代码前必须遵守的硬约束。
 - [`HANDOVER.md`](HANDOVER.md)：开发交接总览，包含构建、依赖与各阶段改动记录。
 - [`SOURCE-GUIDE.md`](SOURCE-GUIDE.md)：代码架构、AI 设计与行为契约说明。

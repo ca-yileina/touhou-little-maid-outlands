@@ -1,28 +1,7 @@
-源码包说明（r39 / 2026-12-22）
+源码包说明（r46 / 2026-12-26）
 ================================
-
-当前源码快照为 02-源码包/TLM-2.0.0-outlands-2026-12-22-r39-src.zip，
-对应安装包 03-安装包/TLM-2.0.0-outlands-2026-12-22-r39/。
-压缩包约 26 MB，顶层为 工程/ + r39说明.txt（与 r35、r31 快照布局一致）。
-
-【完整保留的内容】
-- 全部 Java 源码（src/main/java，含 r39 战斗修复与 verify_r39_fixes 门禁）
-- 全部模型 JSON（Bedrock / GeckoLib）、贴图 PNG、语言文件、方块状态、音效配置
-- 语音包：主语音包与 littlemaid_peco（332 个 ogg，约 8 MB）均保留，未做精简
-- 全部构建配置：build.gradle / gradle.properties / gradlew / settings.gradle / gradle/
-- libs/SauriaLib-3.2.0-outlands-test.jar（编译期必需前置）
-- tools/ 下的校验与生成脚本（不含 __pycache__）
-- 全部文档：README / CHANGELOG / SOURCE-GUIDE / HANDOVER / 各报告
-
-【未包含的内容（可再生或体积原因）】
-- 工程/build、工程/.gradle、工程/run、tools/__pycache__
-- 参考-上游26.1.2/、参考-上游26.1.2-完整jar/、upstream-26.1.2-reference 软链
-  （完整上游对照树仅保存在 02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/ 中）
-
-【校验与构建】
-- r39 主 jar SHA-256：
-  3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9
-- 源码 zip SHA-256 见同名 .zip.sha256；源码根 SHA256SUMS.txt 共 2484 条目。
-- JDK 25 离线构建需 TLM_PINNED_LIBS 与 TLM_UNIMINED_MAVEN，
-  并使用 --init-script tools/offline-gradle-init.gradle。
-- 详细变更与验证见 r39说明.txt、工程/CHANGELOG.md、工程/AI-HANDOFF.md。
+当前源码快照 02-源码包/TLM-2.0.0-outlands-2026-12-26-r46-src.zip，对应安装包 03-安装包/TLM-2.0.0-outlands-2026-12-26-r46/。顶层 工程/ + r46说明.txt + 上手指南.txt。
+- r46：手册与祭坛体验闭环（Patchouli 3D 预览与反射注册、45 条配方索引、命令查询、38 格容错建造与反馈、章节跳转）；r45 为更好用四组 + 模型引擎收编。
+- 主 jar SHA-256：6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea；源码根 SHA256SUMS.txt 覆盖全部工程文件与根文档。
+- 验证：JUnit 251/251（43 类）、verify_all 189/7/2（198 脚本）、verify_manual_port 56/0、verify_altar_manual_closed_loop 15/0；r46 离线验证，未跑真机。
+- 详细见 r46说明.txt、上手指南.txt、工程/CHANGELOG.md、工程/AI-HANDOFF.md。

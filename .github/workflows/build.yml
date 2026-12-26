@@ -101,6 +101,22 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      # 重新发布同一 tag 时清掉旧版本遗留的非预期附件（例如早期中文名解析出的 default.txt）。
+      - name: Clean stale Release assets
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            for name in $(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); do
+              case "$name" in
+                touhou_little_maid-2.0.0-outlands.jar|touhou_little_maid-2.0.0-outlands-sources.jar|touhou_little_maid-2.0.0-outlands-dev.jar|SauriaLib-3.2.0-outlands-test.jar|INSTALL.txt|GUIDE.txt|SHA256.txt) ;;
+                *) gh release delete-asset "$tag" "$name" -y --repo "$GITHUB_REPOSITORY" ;;
+              esac
+            done
+          fi
+
       # 打 tag（v* / build*）时把成品 jar 直接挂到 Release，别人可下载安装。
       - name: Publish Release
         if: startsWith(github.ref, 'refs/tags/')
@@ -110,3 +126,11 @@ jobs:
           generate_release_notes: true
           overwrite_files: true
           fail_on_unmatched_files: false
+
+      - name: Set Release notes
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file 安装说明.txt

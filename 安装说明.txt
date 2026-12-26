@@ -3,10 +3,10 @@ Minecraft 1.12.2 / Outlands 回移植版
 
 == 安装 ==
 1. 需要 Forge 1.12.2（Outlands 分支）+ JDK 25 运行端。
-2. 把 mods/ 内两个 jar 放进游戏 mods 目录：
+2. 从安装包 mods/ 或 GitHub Release（https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r46）取以下两个 jar，放进游戏 mods 目录：
    - touhou_little_maid-2.0.0-outlands.jar（本模组，SHA-256 6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea）
-   - SauriaLib-3.2.0-outlands-test.jar（硬前置，modid geckolib3，缺则主模组不加载）
-3. 存档前先备份。新玩家请先读「上手指南.txt」；装了 Patchouli 后手册可直接看祭坛 3D 预览与全部 45 条配方。
+   - SauriaLib-3.2.0-outlands-test.jar（硬前置，SHA-256 d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989，modid geckolib3，缺则主模组不加载）
+3. 存档前先备份。新玩家请先读上手指南（Release 附件 GUIDE.txt / 安装包 上手指南.txt）；装了 Patchouli 后手册可直接看祭坛 3D 预览与全部 45 条配方。Release 附件 INSTALL.txt 即本说明。
 
 == 回滚点（完整保留，未覆盖） ==
 - 首选回退 r45：03-安装包/TLM-2.0.0-outlands-2026-12-26-r45/（jar dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09）。
@@ -22,7 +22,6 @@ Minecraft 1.12.2 / Outlands 回移植版
    材料不匹配与 P 点不足（需要/当前）均给出明确提示；`/tlm power set|add` 非法数字报错。
 4. 章节跳转：女仆主界面「任务手册」按钮按当前任务打开对应手册章节（失败回退落地页）。
 
-== 验证结果 ==
 == 验证结果（r46：离线；真机基线沿用 r45） ==
 - JDK 25 离线 `jar test` BUILD SUCCESSFUL，class major 69；JUnit **251/251**（43 类，r46 新增 3 项）；
   `verify_all` **189 PASS / 7 FAIL / 2 SKIP**（198 脚本；7 项全为缺 PIL/numpy 的环境项，与 r39–r45 相同），无代码 FAIL。
@@ -32,7 +31,6 @@ Minecraft 1.12.2 / Outlands 回移植版
 - 真机基线：r45 硬件 FLAT 全新世界 AI 自检 **86/86** + `[TLM/model-check] PASS` + 6 张界面截图；
   r46 未改 AI 行为契约（16 Goal / 5 非移动 / 纯 canUse / moveTo 5 处 / 自检 86 题）或模型引擎默认值，
   但 **r46 本身未启动客户端**，3D 手册预览/眼睛投影/章节跳转/配方查询命令的实际游戏内表现未做真机验收。
-
 
 == 已知边界（如实说明） ==
 - r46 仅离线构建与静态门禁验证；未运行真机客户端，Patchouli 3D 预览、眼睛世界投影、
@@ -45,4 +43,3 @@ Minecraft 1.12.2 / Outlands 回移植版
 - 已知交互缺口：剪刀移除背包未实现（操作提示不提示）；名牌、拴绳走原版处理。
 - 手工配方索引使用内建 `spotlight` 页（零 Patchouli 编译依赖），未移植上游自定义
   `altar_recipe` 页面类型与 JEI/EMI 配方浏览器；45 条配方均可在手册索引与命令中查到。
-

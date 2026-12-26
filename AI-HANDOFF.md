@@ -169,9 +169,10 @@
 
 ## 1. 当前交付物与仓库
 
-> 当前交付为 **r46（2026-12-26）**，回退首选 r45（更好用版）、r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。r46 已提交并推送到 GitHub main，且已发布 Release（含主 jar 与硬前置 SauriaLib）。
+> 当前交付为 **r46（2026-12-26）**，回退首选 r45（更好用版）、r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。r46 已提交并推送到 GitHub main（tag `v2.0.0-outlands-r46`），且已发布 Release（含主 jar、硬前置 SauriaLib、`INSTALL.txt`/`GUIDE.txt` 与 `SHA256.txt`）。
 
 - **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，r46 已推送；HEAD 以 git log 为准）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
+- **GitHub Release**：`https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r46`（主 jar `6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`、SauriaLib `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`、`INSTALL.txt`、`GUIDE.txt`、`SHA256.txt`）。
 - **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`（class major 69）。
 - **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
 - **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-26-r46-src.zip`（顶层 `工程/` + `r46说明.txt` + `上手指南.txt`；清单条目见 `SHA256SUMS.txt`）。
