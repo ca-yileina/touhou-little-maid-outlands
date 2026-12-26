@@ -153,7 +153,7 @@
 
 > 当前交付为 **r45（2026-12-26）**，回退首选 r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。Git 工作树已本地提交并快进合并到 `main`，未 push。
 
-- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，`main` 本地快进到 `ae43b95`，未 push）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
+- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，main 已本地快进合并（未 push，HEAD 以 git log 为准），未 push）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
 - **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`（class major 69）。
 - **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
 - **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-26-r45-src.zip`（顶层 `工程/` + `r45说明.txt`；清单条目见 `SHA256SUMS.txt`）。
