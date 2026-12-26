@@ -1,7 +1,7 @@
 # Touhou Little Maid · 1.12.2 / Outlands 架构与开发说明
 
 导出时间：2026-12-22（初版 2026-11-09；主体架构与设计约束沿用，版本细节以 `CHANGELOG.md` / `AI-HANDOFF.md` 为准）
-当前基线：**r39（2026-12-22）**，仓库 `https://github.com/ca-yileina/touhou-little-maid-outlands`。
+当前基线：**r45（2026-12-26）**，仓库 `https://github.com/ca-yileina/touhou-little-maid-outlands`。
 
 本仓库为 r39 回移植工程；上游 26.1.2 参考源码不随仓库分发（归档工作区中保留有 `参考-上游26.1.2/`）。版本时间线与测试数字以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
 

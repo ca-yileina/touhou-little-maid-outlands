@@ -3,8 +3,8 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `2.0.0-outlands` |
-| 当前交付 | **r39（2026-12-22）**，主 jar `3e61627569c400c031db759c1d05246fe85eb0cc674b9d567b76f66a897a8fd9`（class major 69） |
-| 当前验证 | JUnit 160/160；verify_all 182 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP；真机 AI 自检 55/55 |
+| 当前交付 | **r45（2026-12-26）**，主 jar `dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09` |
+| 当前验证 | JUnit **248/248**（42 类）；verify_all **188 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP**；真机 FLAT 自检 **86/86** + `[TLM/model-check] PASS` |
 | 内部构建 | build 265 及更早为历史基线；r10–r38 变更见 `CHANGELOG.md` 与 `AI-HANDOFF.md` |
 | 目标端 | Minecraft 1.12.2 + Outlands Loader（Cleanroom 系 / LWJGL3 / Foundation） |
 | 上游基准 | Touhou Little Maid **26.1.2**（NeoForge / 1.21 风格 API） |
@@ -175,7 +175,7 @@ Bedrock 允许 cube 上写 `pivot / rotation / inflate`，**不要剥离**：早
 | 3 | `FollowGoal` | `MaidFollowOwnerTask` |
 | 5 | `CombatGoal` | `MaidMeleeAttack` / `MaidAttackStrafingTask` |
 | 5 | `HealGoal` | `MaidHealSelfTask` |
-| 5 | `RestGoal`（REST + IDLE 娱乐） | `MaidBedTask` / `MaidJoyTask` |
+| 5 | `RestGoal`（REST） / `JoyGoal`（IDLE 娱乐） | `MaidBedTask` / `MaidJoyTask` |
 | 6 | `HomeGoal` | `MaidHomeTask` |
 | 7 | `WorkGoal` | 各 `MaidWorkTask` |
 | 9 | `SnowballGoal` | `MaidStartSnowballAttacking` / `MaidSnowballTargetTask` |

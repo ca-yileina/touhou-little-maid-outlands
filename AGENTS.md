@@ -1,4 +1,4 @@
-> 当前交付为 **r44（2026-12-26）**，主 jar `0308dd14…`（class major 69；JUnit 216/216；verify_all 187/7/2，7 项为缺 PIL/numpy 的环境项；真机 AI 自检 FLAT/DEFAULT 各 86/86 且 [TLM/model-check] PASS）。build 265 及 r10–r43 为历史基线，权威版本号、哈希与测试数以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
+> 当前交付为 **r45（2026-12-26）**，主 jar `dbd3fa44…`（class major 69；JUnit 248/248；verify_all 188/7/2，7 项为缺 PIL/numpy 的环境项；真机 AI 自检 FLAT 86/86 且 [TLM/model-check] PASS，6 张界面截图核对）。build 265 及 r10–r44 为历史基线，权威版本号、哈希与测试数以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
 
 # AGENTS.md — 工程入口
 
@@ -22,3 +22,4 @@ Touhou Little Maid 26.1.2 → Minecraft 1.12.2 / Outlands 回移植工程。
 - 当前 r42 玩法与任务补齐口径：新增纯逻辑 `ai/ReachabilityPolicy`（跨 Goal 短时可达性缓存，4 格位置格失效）与 `ai/MaidFoodPolicy`（数据化诱惑食物与可食用 Ore 标签）；`HomeMealGoal` 支持可食用方块兜底，`SnowballGoal` 消耗真实雪球并可主人手持雪球陪玩；`MaidBrainAi.tickPassenger` 骑乘威胁注视与受惊表情，`FeedOwnerTaskExecutor` 锁目标；保守不滥用传送不变，16 Goal / 5 非移动 Goal / `canUse` 纯读 / `MaidGoals` `moveTo` 5 处 / `MaidMovement` 7 处不变；门禁 `tools/verify_r42_gameplay.py`（24/0）。
 - 当前 r43 模型引擎口径：修 pass3 混合、CLIP_RESOLVER 死链（按 `maid.getModelId()` 命中）、NATIVE_FAILED 漏记、换包缓存；`BedrockClip` 支持 lerp_mode/pre/post/scale/loop/blend_weight；新增零依赖 `MolangEval` 与净新增（默认关 `TLM_MODEL_CONTROLLER=1`）的 `BedrockController` 状态机；position 通道默认仍关（A/B 取证制）；真机以 `[TLM/model-check]` 数值断言 + AI 回归验证，不宣称像素级一致性；GECKO P0 无复现不盲改；门禁 `tools/verify_r43_model_engine.py`（34/0）。
 - 当前 r44 战斗手感口径：删除占位 P 点分段条 HUD（`PowerOverlay` 类与注册，P 点数据/同步/神龛保留）；新增纯逻辑 `ai/CombatFeel`（宽体有效触及/击退分级/贴身反咬切换/爬墙判定/近战贴身让位/冷却微推进）；近战去每 tick clearPath + 错峰重寻路 + 微步；`refreshAttackTarget` 冷却先判 + 反咬 + 非工作反应重扫；`scanVisible` 预筛限数 + 爬墙过滤；`FollowGoal` 贴身让位；视线/装备/苦力怕/拾取性能缓存 + 寻路计数器。16 Goal/5 非移动/canUse 纯读/moveTo 5 处/苦力怕与 r39/r40 红线不变；门禁 `tools/verify_r44_combat_horde.py`（32/0）。
+- 当前 r45 口径：更好用四组（界面提示 / 文案上手 / 命令配置 / 模型引擎开关）；并发会话的 Bedrock 扩展已验证收编，默认开启，应急开关 `BedrockClipExtended`；控制器与位置轨道默认仍关。命令权限：`/tlm give`、`/tlm power set|add`、`/tlm altar test` 需 OP 等级 2；攻击目标图形配置走 `MaidAttackConfigPacket` + `ATTACK_GROUPS` 数据槽。AI 行为契约不变（16 Goal/5 非移动/canUse 纯读/moveTo 5 处/自检 86 题）；门禁 `tools/verify_r45_usability.py`（65/0）。

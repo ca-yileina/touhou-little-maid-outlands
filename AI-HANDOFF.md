@@ -1,14 +1,36 @@
-# AI 交接说明 · 当前 r44（2026-12-26）
+# AI 交接说明 · 当前 r45（2026-12-26）
 
 > 这是当前唯一权威的接手入口。
 >
-> build 265 后按日期和修订号迭代，当前为 r44（2026-12-26），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
+> build 265 后按日期和修订号迭代，当前为 r45（2026-12-26），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
 >
 > 早期 build 253/265 时代的交接文档与历史审查报告已清理；版本历史与测试数字统一以 `CHANGELOG.md` 和 `PROJECT-FACTS.json` 为准。
 
-## 0. 当前交付（r44）速查
+## 0. 当前交付（r45）速查
 
-- **r44（当前）· 战斗手感（群战 + 蜘蛛）+ 删除 P 点占位 HUD**：
+- **r45（当前）· 更好用：界面提示 / 文案上手 / 命令配置 / 模型引擎开关**：
+  主 jar **`dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`**（class major 69），JUnit **248/248**（42 类，新增 16），
+  `verify_all` **188/7/2**（197 脚本，7 为缺 PIL/numpy），`verify_r45_usability` **65/0**、
+  `verify_r43_model_engine` **44/0**、`verify_attack_config_feature` **17/0**；真机硬件 FLAT 全新世界
+  AI 自检 **86/86** + `[TLM/model-check] PASS` + 6 张界面截图核对。
+  1. **界面提示**：新 `client/hud/GoheiPowerHud`（主手御币时左上角 P 点图标 + ×数值，对齐上游 ShowPowerOverlay）
+     与 `MaidTipsHud`（准星命中女仆、手持可交互物品时准星右侧提示，对齐 MaidTipsOverlay）；纯映射 `MaidTipsSpec`
+     只收录本工程真实实现的交互，喷溅药水/非空魂符不提示；中英语言键补齐并核对。
+  2. **文案与上手**：任务悬浮提示改为「名称 / 一句话说明 / 需要什么 / ID」，删三条开发备注；
+     5 条过时任务描述与 7 条 `task.*.need` 改正；首次进入追加 3 行上手提示（32 格内有自己的女仆时不显示）；
+     安装包新增 `上手指南.txt`（只写核对过代码的操作）。
+  3. **命令与配置**：`/tlm give`、`/tlm power set|add`、`/tlm altar test` 需 OP 权限等级 2；
+     `/tlm` 全子树 Tab 补全（纯表 `TlmCompletionTable`）；攻击 / 远程任务的配置页切到攻击目标图形面板
+     （实体 id 添加 / 三档切换 / 删除 / 翻页），经 `MaidAttackConfigPacket` 服务端校验，
+     `EntityMaid.ATTACK_GROUPS` 数据槽同步，纯编解码 `AttackGroupsCodec`。
+  4. **模型引擎收编与开关**：验证后收编并发会话的 Bedrock 扩展（scale / blend_weight / pre-post / 多控制器），
+     默认开启；新增 3 个客户端配置开关 `BedrockAnimController`（默认关）、`BedrockAnimPosition`（默认关）、
+     `BedrockClipExtended`（默认开，应急回退到 r43/r44 语义）；线程同步、缓存失效、15 行配置页按钮不重叠。
+  5. **真机取证**：`AutoShot.checkModelEngine` 增 4 段确定性断言 + 真实数据扫描；`TLM_UI_SHOT=1`
+     拍 6 张界面图。AI 行为契约不变（16 Goal / 5 非移动 / 纯 canUse / moveTo 5 处 / 自检 86 题）。
+  6. **Git**：本地按主题 6 个提交（5158e15 基线、49e0ca2 收编、532a0ee/48dc70d/c547c8c/e955233/25a964c），
+     main 快进合并，**未 push**。并发会话未集成的 4 个「r45 女仆 AI」半成品已原样隔离，不混入本交付。
+- **r44（上一版 / 战斗手感版）· 战斗手感（群战 + 蜘蛛）+ 删除 P 点占位 HUD**：
   主 jar **`0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37`**（class major 69），JUnit **216/216**（37 类，新增 CombatFeelTest 7），`verify_all` **187/7/2**（196 脚本，7 为缺 PIL/numpy），`verify_r44_combat_horde` **32/0**、`verify_r43_model_engine` 34/0、`verify_r40_combat` 30/0；真机硬件 GL 全新世界 AI 回归 **FLAT 86/86、DEFAULT 86/86**，两轮均 `[TLM/model-check] PASS`（自检 78→86）。
   1. 删除 `client/PowerOverlay.java` 与 `ClientProxy` 注册（占位 5 格青色条只要 P>0 就常驻、无开关，与上游不同；上游仅手持御币画左上角小图标）。P 点数据/拾取/神龛消耗/登录同步保留。
   2. 新增零 MC 依赖 `ai/CombatFeel`：宽体怪有效触及（水平中心距−半宽，蜘蛛 1.4m 宽不再误判够不着，苦力怕 3.0/僵尸 2.0 不变）、击退分级（苦力怕 0/蜘蛛 0.14/普通 0.22）、贴身反咬快速切换（4 tick 最小持有）、爬墙悬挂判定、近战贴身让位、冷却微推进；`CombatFeelTest` 7 项离线直测。
@@ -129,13 +151,13 @@
 
 ## 1. 当前交付物与仓库
 
-> 当前交付为 **r44（2026-12-26）**，回退首选 r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。Git 工作树改动尚未 commit/push。
+> 当前交付为 **r45（2026-12-26）**，回退首选 r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。Git 工作树已本地提交并快进合并到 `main`，未 push。
 
-- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，`main`）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`（未 commit/push）。
-- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37`（class major 69）。
+- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，`main` 本地快进到 `25a964c`，未 push）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
+- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`（class major 69）。
 - **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
-- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-26-r44-src.zip`（顶层 `工程/` + `r44说明.txt`；源码根清单 2498 条目）。
-- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-26-r44/`（+同名 `.zip`/`.sha256`）；r43/r42/r41/r40/r39 全部原样保留。
+- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-26-r45-src.zip`（顶层 `工程/` + `r45说明.txt`；清单条目见 `SHA256SUMS.txt`）。
+- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-26-r45/`（+同名 `.zip`/`.sha256`）；r44/r43/r42/r41/r40/r39 全部原样保留。
 - **完整归档源码树**：`02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/`（目录名 r7 为历史原因）。
 - **离线依赖**：`TLM-check.edDUUK/pinned-libs/` 与 `~/.gradle/caches/unimined/maven`，勿删。
 
