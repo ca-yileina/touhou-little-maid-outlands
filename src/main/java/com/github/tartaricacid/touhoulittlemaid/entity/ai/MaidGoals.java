@@ -1344,27 +1344,33 @@ public final class MaidGoals {
         /** 只站在原地丢雪球，不移动，不能参与「有移动意图但没位移」的卡住自救。 */
         @Override public boolean requiresMovement() { return false; }
 
+        /** r47：上次 canUse 结果缓存（按女仆弱引用，静态表避免在 canUse 里写字段）。 */
+        private static final java.util.WeakHashMap<EntityMaid, long[]> CAN_USE_CACHE =
+                new java.util.WeakHashMap<>();
+        private static final java.util.WeakHashMap<EntityMaid, Boolean> CAN_USE_VALUE =
+                new java.util.WeakHashMap<>();
+
         @Override public boolean canUse(EntityMaid maid, MaidPerception p) {
             if (!canFight(maid) || !CombatGoal.working(maid)) return false;
             if (maid.isSitting() || maid.isRiding() || maid.isInBed()) return false;
             if (!holdingAllowed(maid)) return false;
             // r47：canUse 每 tick 被仲裁器调用，16m AABB + 每候选 LOS 很贵；
-            // 用纯读节流：6 tick 内复用上一次 canUse 的结果，不写字段（canUse 纯读契约）。
+            // 用 6 tick 时间片缓存结果（静态弱表，不写本对象字段，保持 canUse 纯读契约）。
             long now = maid.ticksExisted;
-            if (now - lastCanUseTick < 6L) {
-                return lastCanUseResult;
+            long[] stamp = CAN_USE_CACHE.get(maid);
+            if (stamp != null && now - stamp[0] < 6L && now >= stamp[0]) {
+                return Boolean.TRUE.equals(CAN_USE_VALUE.get(maid));
             }
-            return findTarget(maid) != null;
+            boolean hit = findTarget(maid) != null;
+            CAN_USE_CACHE.put(maid, new long[]{now});
+            CAN_USE_VALUE.put(maid, hit);
+            return hit;
         }
-
-        /** r47：上次 canUse 结果缓存（只由 canUse/start/tick 在合法时机写）。 */
-        private long lastCanUseTick = Long.MIN_VALUE;
-        private boolean lastCanUseResult;
 
         /** 供 start/tick 在扫描后刷新 canUse 缓存，避免下个 tick 又扫一遍。 */
         private void rememberCanUse(EntityMaid maid, boolean result) {
-            this.lastCanUseTick = maid.ticksExisted;
-            this.lastCanUseResult = result;
+            CAN_USE_CACHE.put(maid, new long[]{maid.ticksExisted});
+            CAN_USE_VALUE.put(maid, result);
         }
 
         @Override public boolean canContinue(EntityMaid maid, MaidPerception p) {
