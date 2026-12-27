@@ -115,8 +115,8 @@ def main():
           "CombatPositioning.linearLead(target.posX - target.prevPosX" in executor
           and "DANMAKU_COUNT_INTERVAL" in executor
           and "lastDanmakuEnemyCount" in executor)
-    check("SnowballGoal canUse 6 tick 纯读节流（不写 canUse 字段）",
-          "lastCanUseTick" in goals and "if (now - lastCanUseTick < 6L)" in goals
+    check("SnowballGoal canUse 6 tick 纯读节流（静态弱表，不写 canUse 字段）",
+          "CAN_USE_CACHE" in goals and "if (stamp != null && now - stamp[0] < 6L && now >= stamp[0])" in goals
           and "rememberCanUse(maid" in goals)
     for name in ("RenderMaidBed.java", "RenderBedrockFurniture.java", "RenderJoyDecor.java"):
         src = read(PKG, "client", name)
