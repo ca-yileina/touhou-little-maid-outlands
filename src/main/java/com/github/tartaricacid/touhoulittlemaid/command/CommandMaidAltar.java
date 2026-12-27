@@ -423,21 +423,28 @@ public final class CommandMaidAltar {
         log.add((ok ? "PASS" : "FAIL") + String.format(
                 " 娱乐方块：坐下=%s 好感度 %d→%d（期望 +2）", sitting, before, after));
 
-        // 床走同一套机制，但 type 是 Sleep —— 单独验一次，防止 type 名写错
+        // r48：先离开书架坐垫并清掉书架，再把女仆移到床边；
+        // 此前女仆仍骑着上一个 EntitySit 且 JoySeating 的 20 tick 缓存仍指向书架，
+        // 床测试实际拿到的是旧座位（好感度恒不涨）。
+        maid.dismountRidingEntity();
+        if (maid.getRidingEntity() != null) {
+            maid.getRidingEntity().setDead();
+        }
+        world.setBlockToAir(joyPos);
+        // 床属于睡眠日程（BlockMaidBed 被 JoySeating 排除在普通座位之外），
+        // 必须走 MaidSleeping.trySleep —— 单独验一次，防止 type 名写错。
         BlockPos bedPos = origin.add(6, 0, -2);
         world.setBlockState(bedPos, com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks
                 .byId("pink_maid_bed").getDefaultState(), 3);
+        maid.setPosition(bedPos.getX() + 0.5D, bedPos.getY(), bedPos.getZ() + 0.5D);
+        com.github.tartaricacid.touhoulittlemaid.entity.JoySeating.forgetCache(maid);
         int bedBefore = maid.getFavorability();
-        boolean bedHandled = com.github.tartaricacid.touhoulittlemaid.entity.JoySeating.trySit(maid);
-        int bedAfter = bedBefore;
-        if (maid.getRidingEntity() instanceof com.github.tartaricacid.touhoulittlemaid.entity.EntitySit bedSit) {
-            bedSit.onUpdate();
-            bedSit.onUpdate();
-            bedAfter = maid.getFavorability();
-        }
-        boolean bedOk = bedHandled && bedAfter == bedBefore + 2;
+        boolean bedHandled = com.github.tartaricacid.touhoulittlemaid.entity.MaidSleeping.trySleep(maid);
+        boolean bedSitting = maid.getRidingEntity() instanceof com.github.tartaricacid.touhoulittlemaid.entity.EntitySit;
+        int bedAfter = maid.getFavorability();
+        boolean bedOk = bedHandled && bedSitting && bedAfter == bedBefore + 2;
         log.add((bedOk ? "PASS" : "FAIL") + String.format(
-                " 女仆床：好感度 %d→%d（期望 +2）", bedBefore, bedAfter));
+                " 女仆床：坐下=%s 好感度 %d→%d（期望 +2）", bedSitting, bedBefore, bedAfter));
         ok &= bedOk;
 
         // 方块与物品的注册面

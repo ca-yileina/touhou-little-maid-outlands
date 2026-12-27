@@ -49,6 +49,7 @@
 | `verify_r47_core_fixes.py` | r47 核心修复（AI 战斗 P0 + BEDROCK P0 + P1 渲染） | 25 项 |
 | `verify_manual_port.py` | Patchouli 手册联动与祭坛闭环 | 56 项 |
 | `verify_altar_completeness.py` | 祭坛完整度与配方索引 | 22 项 |
+| `verify_altar_r48.py` | r48 祭坛补完（命令参数 / Patchouli 反射 / 短配方反馈 / 周期校验 / reborn 预校验 / 音效 / 手册一致性） | 51 项 |
 | `verify_r38_fixes.py` | r38 神龛 z-fighting、魂符创造栏 2 种、空手契约与门控接线 | 25 项 |
 | `verify_lang_coverage.py` | 语言覆盖回归门禁：中英键集合对等、无重复键、代码取用的键存在、玩家提示不得硬编码中文 | 全量扫描 |
 
@@ -71,11 +72,11 @@ python3 tools/verify_ai_logic.py
 | `convert_lang_2612.py` / `convert_lang.py` | 上游 `lang/*.json` → 1.12.2 `.lang` |
 | `convert_boxuv_to_perface.py` | 内置 Bedrock 模型的 Box UV 展开为 per-face UV（v102 起读 `mirror`） |
 | `fix_mirror_perface_v102.py` | 修正 v97 把 `mirror` 立方体按 NO_MIRROR 错误固化的 per-face UV（幂等、`--restore` 可还原） |
-| `port_sound_pack.py` | 上游语音包 → 1.12.2 可播放布局（435 个 ogg / 56 个 key） |
+| `port_sound_pack.py` | 上游语音包 → 1.12.2 可播放布局（435 个 ogg / 56 个 key；r48 另加 `block.altar_craft` 2 个 ogg 共 57 个 key） |
 | `port_blocks.py` | `model_switcher` / `maid_beacon` / `scarecrow` 三个普通模型方块 |
 | `sync_upstream_item_assets.py` | 从上游分发 jar 同步物品模型与贴图 |
 | `gen_261_playbook.py` | 上游源码 → `playbook/` 玩法常量表 |
-| `gen_altar_recipes.py` / `gen_altar_structure.py` | 44 个祭坛配方 / 祭坛结构 NBT → Java 常量 |
+| `gen_altar_recipes.py` / `gen_altar_structure.py` | 44 个上游祭坛配方（本地合并 spawn_lightning_bolt 共 45 条）/ 祭坛结构 NBT → Java 常量 |
 | `gen_brain_wiring.py` / `gen_task_brain_injection.py` | 上游 `MaidBrain` / `Task*.java` → Brain 接线证据表 |
 | `gen_animation_scripts.py` | 上游 `maid_model.json` → `maid_models.json` 的 `animations` 脚本列表 |
 | `gen_broom_assets.py` | 扫帚实体模型的三块 Box-UV 区域 → 128×128 贴图（固定种子，`--preview` 出 4× 预览） |

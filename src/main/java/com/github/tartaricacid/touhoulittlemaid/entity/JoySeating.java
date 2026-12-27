@@ -159,6 +159,18 @@ public final class JoySeating {
      * <b>冷却未到期且没有缓存目标时直接返回 null</b>，只有冷却归零才重扫。
      * 缓存失效时把冷却压到 5 tick 再重扫，兼顾「椅子刚空出来要快点发现」。
      */
+    /**
+     * 清空女仆的座位/床目标缓存（r48）。
+     *
+     * <p>正常情况下缓存按 20 tick 自然过期；只有「刚换了位置/刚拆掉一个座位，
+     * 想让下一次 trySit 立刻重扫」的显式场景才需要（例如祭坛自检里先测书架再测床）。
+     */
+    public static void forgetCache(EntityMaid maid) {
+        if (maid == null) return;
+        maid.joyMemory.forget();
+        maid.bedMemory.forget();
+    }
+
     private static BlockPos findTarget(EntityMaid maid) {
         long now = maid.ticksExisted;
         if (!maid.joyMemory.due(now)) {
