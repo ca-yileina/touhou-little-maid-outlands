@@ -1,14 +1,31 @@
-# AI 交接说明 · 当前 r46（2026-12-26）
+# AI 交接说明 · 当前 r47（2026-12-27）
 
 > 这是当前唯一权威的接手入口。
 >
-> build 265 后按日期和修订号迭代，当前为 r46（2026-12-26），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
+> build 265 后按日期和修订号迭代，当前为 r47（2026-12-27），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
 >
 > 早期 build 253/265 时代的交接文档与历史审查报告已清理；版本历史与测试数字统一以 `CHANGELOG.md` 和 `PROJECT-FACTS.json` 为准。
 
-## 0. 当前交付（r46）速查
+## 0. 当前交付（r47）速查
 
-- **r46（当前）· 手册与祭坛体验闭环**：
+- **r47（当前）· 两大核心 P0 修复 + P1 性能/渲染 + 文档门禁清理**：
+  主 jar **`3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75`**（class major 69），JUnit **255/255**（43 类，+3），
+  `verify_all` **190/7/2**（199 脚本，7 为缺 PIL/numpy），`verify_r47_core_fixes` **25/0**、
+  `verify_r43_model_engine` **44/0**、`verify_r45_usability` **65/0**；真机硬件 FLAT 全新世界 **86/86** +
+  `[TLM/model-check] PASS`；DEFAULT 首两轮 85/86、84/86（地形相关偶发），第三轮 86/86 + `[TLM/model-check] PASS`。
+  1. **女仆 AI/战斗 P0**：坐姿在默认 `ALL`/`WORK` 日程遇反应式威胁也能起身；12 tick 普通重扫保护当前护主目标、
+     `ownerAssist` 并入 `CombatMemory.defend` 护主通道（6 参重载）；多苦力怕取消撤离前校验爆炸圈内全部点燃苦力怕可补刀；
+     `FeedOwnerTaskExecutor` 早退释放目标与寻路；`EntityDanmaku` 撞投掷者 `setDead()`；热路径统一 `canSeeCached`。
+  2. **BEDROCK 动画引擎 P0**：`BedrockAnimState` 脚本路径归一到 canonical 状态（修复 `pick` 恒空）；
+     `ClipClock` 按动画切换重置；控制器变量传入普通片段层；`BedrockClip` Molang 字符串关键帧；
+     `MolangEval` 扩展 math 函数/`math.e`/未知函数返 0/头部角度符号对齐 GECKO；`AutoShot` 增 8b 数值断言。
+  3. **P1 性能与渲染**：弹幕提前量 + 64m 计数节流；`SnowballGoal.canUse` 静态弱表 6 tick 缓存；
+     3 个 TESR separate blend alpha 快照恢复；原生装备层接入 SlashBlade；模糊骨骼确定性排序；家具缓存重载失效。
+  4. **文档与门禁**：修正 `AI-HANDOFF`/`交接文档`/`SOURCE-GUIDE`/`AGENTS`/`HANDOVER`/`tools/README`/`verify_all` 过时口径；
+     新增 `verify_r47_core_fixes`；AI 行为契约（16 Goal / 5 非移动 / 纯 canUse / moveTo 计数 / `caseIndex >= 86`）未动。
+
+
+- **r46（上一版 / 手册与祭坛版）· 手册与祭坛体验闭环**：
   主 jar **`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`**（class major 69），JUnit **251/251**（43 类，+3），
   `verify_all` **189/7/2**（198 脚本，7 为缺 PIL/numpy），`verify_manual_port` **56/0**、
   `verify_altar_completeness` **22/0**、`verify_altar_manual_closed_loop` **15/0**；离线验证，未跑真机。
@@ -169,14 +186,14 @@
 
 ## 1. 当前交付物与仓库
 
-> 当前交付为 **r46（2026-12-26）**，回退首选 r45（更好用版）、r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。r46 已提交并推送到 GitHub main（tag `v2.0.0-outlands-r46`），且已发布 Release（含主 jar、硬前置 SauriaLib、`INSTALL.txt`/`GUIDE.txt` 与 `SHA256.txt`）。
+> 当前交付为 **r47（2026-12-27）**（本地 r47 分支提交后快进合并 main，未 push；r46 基线已在 GitHub main / tag v2.0.0-outlands-r46），回退首选 r46（`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`）、r45（更好用版）、r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。r46 已提交并推送到 GitHub main（tag `v2.0.0-outlands-r46`），且已发布 Release（含主 jar、硬前置 SauriaLib、`INSTALL.txt`/`GUIDE.txt` 与 `SHA256.txt`）。
 
 - **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，r46 已推送；HEAD 以 git log 为准）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
 - **GitHub Release**：`https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r46`（主 jar `6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`、SauriaLib `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`、`INSTALL.txt`、`GUIDE.txt`、`SHA256.txt`）。
-- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`（class major 69）。
+- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75`（class major 69）。
 - **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
-- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-26-r46-src.zip`（顶层 `工程/` + `r46说明.txt` + `上手指南.txt`；清单条目见 `SHA256SUMS.txt`）。
-- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-26-r46/`（+同名 `.zip`/`.sha256`）；r45/r44/r43/r42/r41/r40/r39 全部原样保留。
+- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-27-r47-src.zip`（顶层 `工程/` + `r47说明.txt` + `上手指南.txt`；清单条目见 `SHA256SUMS.txt`）。
+- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-27-r47/`（+同名 `.zip`/`.sha256`）；r46/r45/r44/r43/r42/r41/r40/r39 全部原样保留。
 - **完整归档源码树**：`02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/`（目录名 r7 为历史原因）。
 - **离线依赖**：`TLM-check.edDUUK/pinned-libs/` 与 `~/.gradle/caches/unimined/maven`，勿删。
 

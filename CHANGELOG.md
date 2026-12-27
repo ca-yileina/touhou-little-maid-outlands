@@ -1,5 +1,15 @@
 # Changelog
 
+### r47 · 两大核心 P0 修复 + P1 性能/渲染 + 文档门禁清理（2026-12-27）
+
+- **主 jar**：`3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75`（class major 69）。回退首选 r46（`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`）、r45（`dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`）。
+- **用户方向**：「继续大规模完善我们的项目」；覆盖女仆 AI/战斗 P0、BEDROCK 动画引擎 P0、P1 性能/渲染、文档门禁清理；离线 + 一轮硬件真机 FLAT/DEFAULT；本地分支按主题提交后快进合并 `main`，**不 push**。
+- **女仆 AI/战斗 P0**：坐姿在默认 `ALL`/`WORK` 日程遇反应式威胁（自卫/护主/主人协同）也能起身（移除 `prepareCombatActivity` 的 `proactiveAllowed` 一刀切早退）；12 tick 普通重扫保护当前护主目标并把 `ownerAssist` 并入 `CombatMemory.defend` 护主通道（6 参重载，原 5 参 JUnit 契约不变）；多苦力怕取消撤离前校验爆炸圈内全部点燃苦力怕均可补刀（`allBlastThreatsFinishable`）；`FeedOwnerTaskExecutor` 所有早退分支释放目标与寻路（`abort`）；`EntityDanmaku` 撞投掷者 `setDead()`；热路径 `eligibleEvent`/`passengerCanEngage`/`scanVisible`/`nearestThreat` 统一走 `canSeeCached`；`passengerCanEngage` 近战复用 `meleeInStrikeRange`。
+- **BEDROCK 动画引擎 P0**：`BedrockAnimState.canonicalizeScript`/`statesFromScripts` 把 Java 脚本路径归一到 canonical 状态（默认脚本含 `swing.js` → attack），修复 `pick` 恒空导致多 clip 永远播字母序首条；`applyClips` 在控制器开启且无状态命中时不再叠加 fallback clip；新增 `ClipClock` 按动画切换重置播放时钟（一次性动画可重播、循环动画从状态起点开始）；控制器变量 `v.*` 传给普通片段层；`BedrockClip` 支持 Molang 字符串关键帧（含混合数值/表达式关键帧）；`MolangEval` 补 `math.mod/ln/trunc/tan/asin/acos/atan/atan2/lerprotate/min_angle/hermite_blend/hermite`、`math.e`，未知函数返回 0，头部角度符号对齐 GECKO（`head_x_rotation`/`head_y_rotation`/`ysm.head_yaw`/`ysm.head_pitch` 取负）；`AutoShot.checkModelEngine` 新增 8b 段数值断言（脚本 pick、字符串关键帧、扩展 math、头部符号）。
+- **P1 性能与渲染**：`AttackTaskExecutor.fireDanmaku` 加 `CombatPositioning.linearLead` 提前量并把 64m 同类计数按 10 tick 节流（LOS 走缓存）；`SnowballGoal.canUse` 改 6 tick 静态弱表缓存（保持 `requiresMovement=false` 与 `canUse` 无字段写入）；`RenderMaidBed`/`RenderBedrockFurniture`/`RenderJoyDecor` 快照并恢复 separate blend 的 alpha 因子；`NativeEquipmentLayer` 接入 `SlashBladeModelRenderer`（掌心 + 腰间）；`BedrockAnimation` 模糊骨骼解析按名字排序确定；`BedrockFurnitureModel.clearCache` 挂 `IReloadableResourceManager` 重载监听。
+- **文档与门禁**：修正 `AI-HANDOFF.md` §3 过时 r39 段、`交接文档.md` r39 当前基线、`SOURCE-GUIDE.md`、`AGENTS.md`（verify_r43 34→44）、`HANDOVER.md`、`tools/README.md` 与 `verify_all.py` 脚本数描述；新增 `tools/verify_r47_core_fixes.py`（25 项）；同步更新 `verify_bedrock_clip.py`/`verify_bedrock_anim_state.py`/`verify_r43_model_engine.py`/`verify_r45_usability.py`/`verify_r44_combat_horde.py`/`verify_water_creeper.py`/`verify_creeper_kite.py`/`verify_combat_home_skin_r15.py` 的语义锚点。
+- **验证**：JUnit **255/255**（43 类，+3 项 r47 用例）；`verify_all` **190/7/2**（199 脚本；7 项为固定缺 PIL/numpy 环境项）；`verify_r47_core_fixes` 25/0；真机硬件 FLAT 全新世界 86/86 + `[TLM/model-check] PASS`；DEFAULT 详见验证目录说明；AI 行为契约（16 Goal / 5 非移动 / 纯 canUse / moveTo 计数 / `caseIndex >= 86`）与模型引擎默认值未动。
+
 ### r46 · 手册与祭坛体验闭环（2026-12-26）
 
 - **主 jar**：`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`（class major 69）。回退首选 r45（`dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`）、r44（`0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37`）。
