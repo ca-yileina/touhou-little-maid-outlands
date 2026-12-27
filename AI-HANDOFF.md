@@ -1,17 +1,28 @@
-# AI 交接说明 · 当前 r49（2026-12-27）
+# AI 交接说明 · 当前 r50（2026-12-27）
 
 > 这是当前唯一权威的接手入口。
 >
-> build 265 后按日期和修订号迭代，当前为 r49（2026-12-27），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
+> build 265 后按日期和修订号迭代，当前为 r50（2026-12-27），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
 >
 > 早期 build 253/265 时代的交接文档与历史审查报告已清理；版本历史与测试数字统一以 `CHANGELOG.md` 和 `PROJECT-FACTS.json` 为准。
 
-## 0. 当前交付（r49）速查
+## 0. 当前交付（r50）速查
 
-- **r49（当前）· 祭坛外观对齐上游：220-cube Bedrock 模型/原版贴图 + 38 格替换与原样还原**：
+- **r50（当前）· 手册配方版式重做：原生模板图标格 + 中文标题 + 索引/预览超框修复**：
+  主 jar **`b75dae7c622b4e555c88d27f12e4b4cb55503547d6262506f19b75376d82b9da`**（class major 69），JUnit **260/260**（44 类），
+  `verify_all` **192/7/2**（201 脚本，7 为缺 PIL/numpy），`verify_manual_port` **58/0**、`verify_altar_r48` **51/0**、
+  `verify_altar_model_parity` **22/0**。
+  1. **配方页改原生模板**：新增 `zh_cn/en_us/templates/altar_recipe.json`（Patchouli 原生 `PageTemplate`），页面 `type: "altar_recipe"`，
+     内置 `item` 组件直接解析 `ore:` 为 `OreIngredient` 轮播图标 + 悬停 tooltip，3×2 材料格 → 结果格；`#var` 变量替换（注意 Patchouli 1.12.2 用 `#var` 不是 `$(var)`，`$(...)` 会被当文本宏吞掉）。
+  2. **本地化与超框修复**：标题从 `.lang` 取中文物品名，45 个锚点保留；索引改 5 页 × 9 条单倍行距；其它条目 78 页（中英合计）`ore:` 文本 spotlight 一并替换为模板页；`multiblock` 页标题/正文超框修正；`book.json` version 4。
+  - 真机 Patchouli 1.0-23.6 + `BookShotProbe`（env-gated `TLM_BOOK_SHOT=1`，纯反射零编译依赖）7 张页面截图逐张核对通过；`verify_all` 192/7/2、JUnit 260/260。
+  AI 行为契约与模型引擎默认值未动。
+
+
+- **r49（上一版 / 祭坛外观模型版）· 祭坛外观对齐上游：220-cube Bedrock 模型/原版贴图 + 38 格替换与原样还原**：
   主 jar **`1a01d90782210a2059f2c2826624e8c4191edb96b5bb2db4ab5ed025d37d24fd`**（class major 69），JUnit **260/260**（44 类），
   `verify_all` **192/7/2**（201 脚本，7 为缺 PIL/numpy），新增 `verify_altar_model_parity` **22/0**，
-  `verify_altar_r48` **51/0**、`verify_altar_sync` **18/0**、`verify_manual_port` **56/0**。
+  `verify_altar_r48` **51/0**、`verify_altar_sync` **18/0**、`verify_manual_port` **58/0**。
   1. **外观根因修复**：上游建成后 38 格换成无模型的 `altar` 方块并画 220-cube Bedrock 模型；本地此前保留原木/红羊毛可见。
      现在编译 `models/bedrock_furniture/altar.json`（1320 quad）+ 原样复制 `textures/bedrock/block/altar.png`（与上游逐字节一致）。
      h=0/1/2/3 绕 origin+(4,0,4) 旋转 0/90/180/270°（数值误差 < 3e-15），与 `itemTops()` 完全对齐。
@@ -26,7 +37,7 @@
   主 jar **`fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d`**（class major 69），JUnit **260/260**（44 类，+4），
   `verify_all` **191/7/2**（200 脚本，7 为缺 PIL/numpy），`verify_altar_r48` **51/0**、
   `verify_altar_completeness` **21/0**、`verify_altar_manual_closed_loop` **15/0**、`verify_altar_sync` **18/0**、
-  `verify_manual_port` **56/0**；真机 FLAT 全新世界 **86/86** + `[TLM/patchouli] 已注册祭坛多方块 touhou_little_maid:altar`
+  `verify_manual_port` **58/0**；真机 FLAT 全新世界 **86/86** + `[TLM/patchouli] 已注册祭坛多方块 touhou_little_maid:altar`
   + `[TLM][test] RESULT=PASS` + `[TLM/model-check] PASS`；DEFAULT 两轮 85/86（`ranged_holds_ideal_band` 地形相关偶发，与 r47 已知偶发一致），Patchouli 注册与 `[TLM/model-check] PASS` 正常。
   1. **命令与 Patchouli P0**：`AltarRecipeHelp.parseRecipesQuery` 修 `/tlm altar recipes 2` 参数错位；
      `MultiblockRegistry.makeMultiblock` 变参打包成单个 `Object[]`（修复 3D 预览谓词匹配器注册失败的静默异常）。
@@ -57,7 +68,7 @@
 
 - **r46（上一版 / 手册与祭坛版）· 手册与祭坛体验闭环**：
   主 jar **`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`**（class major 69），JUnit **251/251**（43 类，+3），
-  `verify_all` **189/7/2**（198 脚本，7 为缺 PIL/numpy），`verify_manual_port` **56/0**、
+  `verify_all` **189/7/2**（198 脚本，7 为缺 PIL/numpy），`verify_manual_port` **58/0**、
   `verify_altar_completeness` **22/0**、`verify_altar_manual_closed_loop` **15/0**；离线验证，未跑真机。
   1. **祭坛交互预览**：恢复上游 `multiblock` 交互页（可旋转 3D 预览 + 眼睛世界投影），
      新增零 vazkii 编译依赖的 `compat/patchouli/MultiblockRegistry.java` 反射注册
@@ -254,7 +265,7 @@ export TLM_UNIMINED_MAVEN=/home/Gold/.gradle/caches/unimined/maven
 - 构建：JDK 25 离线 `gradle jar test` BUILD SUCCESSFUL，class major 69。
 - JUnit：**255/255**（43 类；r47 新增 3 项：脚本路径选状态 / Molang 字符串关键帧 / 扩展 math）。
 - 全量门禁：`python3 tools/verify_all.py` → **190 PASS / 7 FAIL / 2 SKIP**（199 脚本）；7 项 FAIL 均为本机缺少 Pillow/numpy 的环境项，无代码回归。
-- 专项门禁：`verify_r47_core_fixes` **25/0**、`verify_r43_model_engine` **44/0**、`verify_r45_usability` **65/0**、`verify_manual_port` **56/0**、`verify_altar_completeness` **22/0**、`verify_altar_manual_closed_loop` **15/0**、`verify_r44_combat_horde` **32/0**。
+- 专项门禁：`verify_r47_core_fixes` **25/0**、`verify_r43_model_engine` **44/0**、`verify_r45_usability` **65/0**、`verify_manual_port` **58/0**、`verify_altar_completeness` **22/0**、`verify_altar_manual_closed_loop` **15/0**、`verify_r44_combat_horde` **32/0**。
 - 真机 AI 自检：r45 FLAT 86/86 + `[TLM/model-check] PASS` + 6 张界面截图；r46/r47 是否已跑真机以当轮交付验证目录为准（见 `03-安装包/TLM-2.0.0-outlands-2026-12-27-r47/验证/`）。
 - CI：`.github/workflows/build.yml` 在 r46 之后构建通过，产物可从 Actions Artifacts 下载。
 

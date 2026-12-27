@@ -1,5 +1,21 @@
 # Changelog
 
+### r50 · 手册配方版式重做：原生模板图标格 + 中文标题 + 索引/预览超框修复（2026-12-27）
+
+- **主 jar**：`b75dae7c622b4e555c88d27f12e4b4cb55503547d6262506f19b75376d82b9da`（class major 69）。回退首选 r49（`1a01d90782210a2059f2c2826624e8c4191edb96b5bb2db4ab5ed025d37d24fd`，祭坛模型与还原）、r48（`fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d`，祭坛逻辑补完）。r49 及以前全部发布包与回滚物原样保留。
+- **用户方向**：「手册的配方显示有点问题」；先用真机截图取证复现问题，再重做版式并用真机 Patchouli 截图逐页核对；本地 `r50` 提交并 ff-merge 本地 `main`，**不 push**。
+- **真机取证到的 4 处问题**：① 祭坛配方页全是 `spotlight`（只有一张结果图），把 `ore:plankWood,minecraft:planks` 当纯文本 bullets 印上去，长行换行溢出书页底部（`drown_protect_bauble` 溢出 3 行到书外）；② 标题是英文原始 id（`black_maid_bed` 等）；③ 索引页 15 个链接用 `$(br2)` 双倍行距，链接溢出书页下沿；④ `multiblocks_altar` 页 `multiblock` 的 `name` 与左页标题在书脊重叠、正文溢出书外。全手册另有 24 个条目共 39 页/语言同样用 `ore:` 文本清单。
+- **修复方案（纯原生 Patchouli 1.12.2 能力，零 vazkii 编译依赖）**：
+  - 新增原生模板 `zh_cn/templates/altar_recipe.json` 与 `en_us/templates/altar_recipe.json`（Patchouli `PageTemplate` 原生加载），页面 `type` 为 `altar_recipe`。模板用内置组件 `header` + `item`（`framed: true`、`#item0` 变量）+ `text` 画出 **3×2 带框材料格 → 带框结果格**：`item` 组件原生调用 `ItemStackUtil.loadIngredientFromString`，`ore:` 字符串解析为 `OreIngredient` 自动轮播等价物图标、悬停显示本地化物品名与 tooltip，结果格 `linkedRecipe: true` 接入相关物品登记。
+  - 标题改为从 `zh_cn.lang` / `en_us.lang` 读取的真实本地化物品名（如「黑色女仆床」「溺水保护饰品」），特殊配方给友好标题（召唤女仆 / 复活女仆 / 召唤闪电）；下方仅保留 ≤2 行短说明与 `ID:` 行，不溢出 116×156 页框。
+  - 索引改为 **5 页 × 9 条链接**、单倍换行 `$(br)`，中文可点名称；`overview/altar_recipes` 共 50 页（45 页带原 45 个 `anchor` 不变，锚点跳转照旧）。
+  - 其它 24 个条目（中英共 78 页）的旧 `ore:` 文本 `spotlight` 全部按结果物品/胶片特征匹配替换为同一 `altar_recipe` 模板页；全手册 `text` 字段不再出现 `ore:` 纯文本清单。
+  - `multiblocks_altar` 的 `multiblock` 页 `name` 缩短为「祭坛结构」/`Altar`（不撞左页标题）、`text` 压到两行以内（不溢出底部）；`book.json` version 3→4 触发玩家端手册更新提示。
+- **验证**：离线 JDK 25 `jar test` BUILD SUCCESSFUL（class major 69）、JUnit **260/260**（44 类）；`verify_all` **192/7/2**（201 脚本，7 项均为固定缺 PIL/numpy 环境项）；`verify_manual_port` **58/0**（新增模板组件与无 `ore:` 残留断言）、`verify_altar_r48` **51/0**（改为校验 6 个材料槽字段与本地化标题）、`verify_altar_manual_closed_loop` **15/0**、`verify_altar_model_parity` **22/0**、`verify_lang_coverage` 0 问题。
+  - 真机 Patchouli 1.0-23.6 + `BookShotProbe`（env-gated 纯反射探针 `TLM_BOOK_SHOT=1`，主菜单/世界中文 `zh_cn` 重载）：`isErrored=false`、`templates=1`，实拍 7 页并逐张人工核对（multiblock 预览、索引、黑色女仆床、溺水保护饰品多格鱼、饰品条目内嵌配方、召唤/复活女仆、多方块页内嵌配方），标题全中文、图标格齐整、零文本溢出；修复前同页溢出问题已对比消除。本轮未重跑 AI 86 题（手册纯资源与探针改动）。
+
+# Changelog
+
 ### r49 · 祭坛外观对齐上游：220-cube Bedrock 模型/原版贴图 + 38 格替换与原样还原（2026-12-27）
 
 - **主 jar**：`1a01d90782210a2059f2c2826624e8c4191edb96b5bb2db4ab5ed025d37d24fd`（class major 69）。回退首选 r48（`fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d`，祭坛逻辑补完）、r47（`3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75`，两大核心修复）。r48 安装/源码/交接包与 r31–r47 回滚物全部原样保留。
