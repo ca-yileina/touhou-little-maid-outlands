@@ -229,22 +229,75 @@ public final class BedrockAnimation {
      * 旋转与缩放按片段权重写回；位移仍需开启位置轨道（默认关）才启用。
      * 任何异常/空 clip 一律静默跳过，回落到 r27 行为，绝不让渲染更糟。
      */
+    /**
+     * r47：每个（女仆, 模型, 动画）的播放时钟。
+     *
+     * <p>旧版把绝对 {@code maid.ticksExisted / 20} 当动画时间：非循环动画在出生一瞬间就播完并
+     * 永远停在末帧，循环动画进入状态时相位随机。这里在切到新动画（或控制器层切换）时把起点
+     * 归零，并按秒推进；一次性动画到末帧后保持（可重播），循环动画按片段长度取模。
+     *
+     * <p>状态切换以「(maid 实体, 当前动画名列表, 控制器状态)」签名判断，签名不变则时钟继续走。
+     * 用 WeakHashMap 避免内存泄漏；所有访问同步。
+     */
+    private static final class ClipClock {
+        String signature = "";
+        float startTicks = Float.NaN;
+        float nowTicks = 0f;
+        boolean oneShotDone;
+    }
+    private static final Map<EntityMaid, ClipClock> CLIP_CLOCKS = new java.util.WeakHashMap<>();
+
+    private static synchronized float clipTimeTicks(EntityMaid maid, String animation, float ageTicks,
+                                                    boolean loop) {
+        ClipClock clock = CLIP_CLOCKS.computeIfAbsent(maid, k -> new ClipClock());
+        String sig = animation + (loop ? "|L" : "|O");
+        if (!sig.equals(clock.signature) || Float.isNaN(clock.startTicks)) {
+            clock.signature = sig;
+            clock.startTicks = ageTicks;
+            clock.nowTicks = 0f;
+            clock.oneShotDone = false;
+        }
+        if (clock.startTicks <= ageTicks) {
+            clock.nowTicks = ageTicks - clock.startTicks;
+        }
+        return clock.nowTicks;
+    }
+
+    /** r47：控制器/状态切换时清空该女仆的片段时钟，使对应动画从头播放。 */
+    static void resetClipClock(EntityMaid maid) {
+        if (maid == null) return;
+        synchronized (CLIP_CLOCKS) {
+            CLIP_CLOCKS.remove(maid);
+        }
+    }
+
     private static void applyClips(Ctx c,
                                    com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip clip,
-                                   List<String> scripts, float ageTicks, EntityMaid maid) {
+                                   List<String> scripts, float ageTicks, EntityMaid maid,
+                                   Map<String, Double> controllerVars) {
         if (clip == null || clip.isEmpty()) return;
         try {
-            // r32：状态选动画（walk/idle/attack…）。旧的「只精确同名否则取首条」对
-            // animation.<id>.<state> 命名的外部包既匹配不上、又依赖 HashMap 顺序。
+            // r32：状态选动画（walk/idle/attack…）。r47：scripts 是 Java 脚本路径，
+            // 先经 BedrockAnimState.canonicalizeScript 归一到状态名，再选 animation 片段。
             String name = com.github.tartaricacid.touhoulittlemaid.client.bedrock
                     .BedrockAnimState.pick(scripts, clip.names());
             if (name == null) {
+                // controller 已开启时不再叠加一个与控制器无关的字母序首条 clip，
+                // 否则控制器层和 fallback 层会同时把两支动画加到同一骨骼上。
+                if (controllerEnabled()) return;
                 name = com.github.tartaricacid.touhoulittlemaid.client.bedrock
                         .BedrockAnimState.fallback(clip.names());
             }
             if (name == null) return;
+            var def = clip.clip(name);
+            boolean looping = def != null && def.loop;
+            float timeTicks = clipTimeTicks(maid, name, ageTicks, looping);
+            Map<String, Double> vars = animationVars(c, timeTicks, maid);
+            // r47：把控制器变量（v.*）传给普通片段层，让 blend_weight / 字符串关键帧能读到；
+            // 控制器没开或没有变量时仍是普通 vars。
+            if (controllerVars != null) vars.putAll(controllerVars);
             com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClipPlayer.apply(
-                    clip, name, ageTicks / 20.0F, 1, animationVars(c, ageTicks, maid), c::bone,
+                    clip, name, timeTicks / 20.0F, 1, vars, c::bone,
                     positionEnabled(), OFFSET_TO_PX);
         } catch (Throwable t) {
             warnOnce("clipfail:" + (maid == null ? "?" : maid.getModelId()) + ":" + t.getClass().getName(),
@@ -258,28 +311,32 @@ public final class BedrockAnimation {
      * 在 {@link #applyClips} 的确定性 pick/fallback 之前叠加按 Molang 条件选出的
      * {@code blend_weight} 动画层；任何异常或空控制器一律静默跳过，保持 r42 行为。
      */
-    private static void applyControllers(Ctx c,
+    private static Map<String, Double> applyControllers(Ctx c,
                                          com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip clip,
                                          List<String> scripts, float ageTicks, EntityMaid maid) {
-        if (!controllerEnabled() || clip == null || clip.isEmpty() || maid == null) return;
+        if (!controllerEnabled() || clip == null || clip.isEmpty() || maid == null) return null;
         try {
             var def = CONTROLLER_RESOLVER.apply(maid.getModelId());
-            if (def == null || def.isEmpty()) { lastControllerState = ""; return; }
+            if (def == null || def.isEmpty()) { lastControllerState = ""; return null; }
             var runtime = controllerRuntime(maid, def);
             Map<String, Double> vars = animationVars(c, ageTicks, maid);
             lastControllerState = "";
+            Map<String, Double> outVars = null;
             for (String ctrl : def.controllerNames()) {
                 var step = runtime.step(ctrl, vars);
                 lastControllerState = step.state();
+                outVars = runtime.variables(vars);
                 for (var layer : step.layers()) {
                     com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClipPlayer.apply(
                             clip, layer.animation(), ageTicks / 20.0F, (float) layer.weight(),
                             runtime.variables(vars), c::bone, positionEnabled(), OFFSET_TO_PX);
                 }
             }
+            return outVars;
         } catch (Throwable t) {
             warnOnce("ctrl:" + maid.getModelId() + ":" + t.getClass().getName(),
                     "[TLM/anim] 控制器状态层降级: {}", t.toString());
+            return null;
         }
     }
 
@@ -442,8 +499,8 @@ public final class BedrockAnimation {
         applyHardcoded(c);
         // r28：第三方 BEDROCK 包自带 animation.json 的关键帧求值，旋转叠加到 Java 脚本结果之上。
         // 失败/无 clip 时静默跳过 —— 不会比 r27（DEFAULT_SCRIPTS 回落）更差。
-        applyControllers(c, clip, scripts, c.age, maid);
-        applyClips(c, clip, scripts, c.age, maid);
+        Map<String, Double> controllerVars = applyControllers(c, clip, scripts, c.age, maid);
+        applyClips(c, clip, scripts, c.age, maid, controllerVars);
         // 脚本跑完必须补这一步，否则「只提供一份护甲骨骼」的模型会丢手臂/腿，
         // 详见方法注释。
         ensureSoleArmorPartsVisible(sk);

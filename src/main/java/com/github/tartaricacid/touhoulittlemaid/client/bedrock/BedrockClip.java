@@ -64,12 +64,21 @@ public final class BedrockClip {
         float[] staticRot;   // 无时间轴时的常量旋转
         float[] staticPos;
         float[] staticScale;
+        // r47：关键帧表达式（字符串型关键帧，按帧求值，不能解析期静态求值）
+        Map<Float, String[]> exprRot;
+        Map<Float, String[]> exprPos;
+        Map<Float, String[]> exprScale;
+        boolean hasExpr() {
+            return (exprRot != null && !exprRot.isEmpty())
+                || (exprPos != null && !exprPos.isEmpty())
+                || (exprScale != null && !exprScale.isEmpty());
+        }
     }
 
     /** 一个具名动画。 */
     public static final class Clip {
         public final String name;
-        final boolean loop;
+        public final boolean loop;
         final float length;          // 秒；<=0 视为 1
         final float blendWeight;
         final String blendWeightExpr;
@@ -148,11 +157,45 @@ public final class BedrockClip {
         return new BedrockClip(out);
     }
 
+    /** r47：是否是纯数值字符串（含 NaN/Infinity）—— 这类保持旧的常量语义，不当表达式。 */
+    private static boolean isNumericString(String s) {
+        if (s == null || s.isBlank()) return false;
+        try {
+            Double.parseDouble(s.trim());
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /** channel: 0=rotation, 1=position, 2=scale。 */
     private static void readTrack(JsonObject bone, String field, BoneTrack bt, int channel, Curve defCurve) {
         JsonElement el = bone.get(field);
         if (el == null) return;
+        // r47：Bedrock 1.8+ 允许关键帧值为 Molang 字符串（或含字符串的数组），
+        // 例如 "0.0": "Math.sin(query.anim_time * 3) * 10"。解析期无 vars，保留表达式待采样时求值。
+        if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()
+                && !isNumericString(el.getAsString())) {
+            putExpr(bt, channel, 0f, el.getAsString());
+            return;
+        }
         if (el.isJsonArray() || (channel == 2 && el.isJsonPrimitive())) {
+            // 数组里混有非数值字符串表达式时，按三轴表达式保存；否则按常量向量。
+            if (el.isJsonArray() && containsString(el)) {
+                // 若数组只是纯数值（无表达式），走常量向量
+                boolean hasExpr = false;
+                for (JsonElement e : el.getAsJsonArray()) {
+                    if (e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isString()
+                            && !isNumericString(e.getAsString())) {
+                        hasExpr = true;
+                        break;
+                    }
+                }
+                if (hasExpr) {
+                    putExpr(bt, channel, 0f, stringAxis(el, 0), stringAxis(el, 1), stringAxis(el, 2));
+                    return;
+                }
+            }
             float[] v = channelVector(el, channel);
             if (channel == 0) bt.staticRot = v;
             else if (channel == 1) bt.staticPos = v;
@@ -170,6 +213,30 @@ public final class BedrockClip {
             JsonElement kv = ke.getValue();
             float t = floatOr(k, -1f);
             if (t < 0f) continue;
+            // r47：字符串关键帧（或字符串数组 / pre/post 里的字符串）走表达式通道
+            if (kv != null && kv.isJsonPrimitive() && kv.getAsJsonPrimitive().isString()
+                    && !isNumericString(kv.getAsString())) {
+                putExpr(bt, channel, t, kv.getAsString());
+                keys.add(null);
+                continue;
+            }
+            if (kv != null && kv.isJsonArray() && containsString(kv)) {
+                putExpr(bt, channel, t, stringAxis(kv, 0), stringAxis(kv, 1), stringAxis(kv, 2));
+                keys.add(null);
+                continue;
+            }
+            if (kv != null && kv.isJsonObject()) {
+                JsonObject ko = kv.getAsJsonObject();
+                if (ko.has("pre") || ko.has("post") || ko.has("vector")) {
+                    String preS = exprFromElement(ko.has("pre") ? ko.get("pre") : ko.get("vector"));
+                    String postS = exprFromElement(ko.has("post") ? ko.get("post") : ko.get("vector"));
+                    if (preS != null || postS != null) {
+                        putExpr(bt, channel, t, postS != null ? postS : preS);
+                        keys.add(null);
+                        continue;
+                    }
+                }
+            }
             float[] pre = null;
             float[] post = null;
             // Bedrock 关键帧可带 pre/post 步进值；缺一侧时复用另一侧。
@@ -190,6 +257,7 @@ public final class BedrockClip {
             // 扩展语义关闭时把 post 折叠成 pre：每个关键帧只剩一个值（r43 行为）
             keys.add(extended ? new Key(t, pre, post) : new Key(t, pre, pre));
         }
+        keys.removeIf(java.util.Objects::isNull);
         keys.sort((x, y) -> Float.compare(x.t, y.t));
         if (!keys.isEmpty()) {
             Track tr = new Track(keys, curve);
@@ -197,6 +265,79 @@ public final class BedrockClip {
             else if (channel == 1) bt.pos = tr;
             else bt.scale = tr;
         }
+        // r47：同一条轨道混合了数值关键帧与字符串关键帧时，把数值关键帧也并入表达式表，
+        // 让 sampleExpr 仍然按时间插值（否则只有字符串关键帧会被当成常量）。
+        boolean hasExpr = channel == 0 ? bt.exprRot != null
+                : (channel == 1 ? bt.exprPos != null : bt.exprScale != null);
+        if (hasExpr && !keys.isEmpty()) {
+            for (Key k : keys) {
+                String[] axes = {fmt(k.pre[0]), fmt(k.pre[1]), fmt(k.pre[2])};
+                putExpr(bt, channel, k.t, axes[0] + "\u0001" + axes[1] + "\u0001" + axes[2]);
+            }
+        }
+    }
+
+    private static String fmt(float v) {
+        return Float.isFinite(v) ? Float.toString(v) : "0";
+    }
+
+    private static boolean containsString(JsonElement el) {
+        if (el == null || !el.isJsonArray()) return false;
+        for (JsonElement e : el.getAsJsonArray()) {
+            if (e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isString()) return true;
+        }
+        return false;
+    }
+
+    private static String stringAxis(JsonElement el, int axis) {
+        if (el != null && el.isJsonArray()) {
+            List<JsonElement> a = el.getAsJsonArray().asList();
+            if (a.size() > axis && a.get(axis) != null && a.get(axis).isJsonPrimitive()
+                    && a.get(axis).getAsJsonPrimitive().isString()) {
+                return a.get(axis).getAsString();
+            }
+        }
+        if (el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()) {
+            String s = el.getAsString();
+            // 标量字符串按 X 轴使用（Bedrock 约定），Y/Z 为 0
+            return axis == 0 ? s : "0";
+        }
+        return "0";
+    }
+
+    private static String exprFromElement(JsonElement el) {
+        if (el == null) return null;
+        if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()
+                && !isNumericString(el.getAsString())) return el.getAsString();
+        if (el.isJsonArray() && containsString(el)) {
+            boolean hasExpr = false;
+            for (JsonElement e : el.getAsJsonArray()) {
+                if (e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isString()
+                        && !isNumericString(e.getAsString())) { hasExpr = true; break; }
+            }
+            if (hasExpr) {
+                return stringAxis(el, 0) + "\u0001" + stringAxis(el, 1) + "\u0001" + stringAxis(el, 2);
+            }
+        }
+        return null;
+    }
+
+    private static void putExpr(BoneTrack bt, int channel, float t, String... exprs) {
+        String a = exprs.length > 0 && exprs[0] != null ? exprs[0] : "0";
+        String b = exprs.length > 1 && exprs[1] != null ? exprs[1] : "0";
+        String c = exprs.length > 2 && exprs[2] != null ? exprs[2] : "0";
+        // 字符串数组形式用 \u0001 拼接（三轴独立表达式）；单字符串表示按 X 轴（y/z 0）
+        String[] axes = a.indexOf('\u0001') >= 0 ? a.split("\u0001", -1) : new String[]{a, b, c};
+        if (axes.length < 3) {
+            String[] tmp = new String[]{"0", "0", "0"};
+            System.arraycopy(axes, 0, tmp, 0, axes.length);
+            axes = tmp;
+        }
+        Map<Float, String[]> target;
+        if (channel == 0) target = bt.exprRot = bt.exprRot == null ? new HashMap<>() : bt.exprRot;
+        else if (channel == 1) target = bt.exprPos = bt.exprPos == null ? new HashMap<>() : bt.exprPos;
+        else target = bt.exprScale = bt.exprScale == null ? new HashMap<>() : bt.exprScale;
+        target.put(t, axes);
     }
 
     private static Curve parseCurve(String s, Curve def) {
@@ -230,15 +371,34 @@ public final class BedrockClip {
 
     /** 时间轴采样。返回 Map：boneName → Sample（仅含该动画覆盖到的骨骼）。 */
     public Map<String, Sample> sample(String clipName, float timeSeconds) {
+        return sample(clipName, timeSeconds, Map.of(), timeSeconds);
+    }
+
+    /**
+     * r47：带 vars 的采样。字符串/Molang 关键帧以 {@code exprTime}（秒）求值，
+     * 常量轨道与表达式同时存在时以表达式为准（Bedrock 语义：表达式覆盖静态值）。
+     */
+    public Map<String, Sample> sample(String clipName, float timeSeconds, Map<String, Double> vars, float exprTime) {
         Map<String, Sample> out = new HashMap<>();
         Clip c = clips.get(clipName);
         if (c == null) return out;
         float t = c.loop ? mod(timeSeconds, c.length) : Math.min(Math.max(timeSeconds, 0f), c.length);
+        Map<String, Double> v = new HashMap<>(vars == null ? Map.of() : vars);
+        v.put("query.anim_time", (double) exprTime);
+        v.put("q.anim_time", (double) exprTime);
+        v.put("query.life_time", (double) exprTime);
+        v.put("q.life_time", (double) exprTime);
         for (Map.Entry<String, BoneTrack> e : c.bones.entrySet()) {
             BoneTrack bt = e.getValue();
             float[] rot = sampleTrack(bt.rot, bt.staticRot, t);
             float[] pos = sampleTrack(bt.pos, bt.staticPos, t);
             float[] scale = sampleTrack(bt.scale, bt.staticScale, t);
+            float[] er = sampleExpr(bt.exprRot, v, 0f);
+            float[] ep = sampleExpr(bt.exprPos, v, 0f);
+            float[] es = sampleExpr(bt.exprScale, v, 1f);
+            if (er != null) rot = er;
+            if (ep != null) pos = ep;
+            if (es != null) scale = es;
             if (rot != null || pos != null || scale != null) out.put(e.getKey(), new Sample(rot, pos, scale));
         }
         return out;
@@ -255,6 +415,42 @@ public final class BedrockClip {
             if (s != null) out.put(e.getKey(), s);
         }
         return out;
+    }
+
+    /** r47：按关键帧时间点求出所有已记录字符串关键帧的三轴值（线性取最近段；无则 null）。 */
+    private static float[] sampleExpr(Map<Float, String[]> exprs, Map<String, Double> vars, float def) {
+        if (exprs == null || exprs.isEmpty()) return null;
+        List<Float> times = new ArrayList<>(exprs.keySet());
+        java.util.Collections.sort(times);
+        double time = vars.getOrDefault("query.anim_time", 0.0D);
+        String[] a = exprs.get(times.get(0));
+        String[] b = exprs.get(times.get(times.size() - 1));
+        double t0 = times.get(0), t1 = times.get(times.size() - 1);
+        double u = 0.0D;
+        if (times.size() > 1 && t1 > t0) {
+            for (int i = 0; i + 1 < times.size(); i++) {
+                if (time >= times.get(i) && time <= times.get(i + 1)) {
+                    a = exprs.get(times.get(i));
+                    b = exprs.get(times.get(i + 1));
+                    t0 = times.get(i); t1 = times.get(i + 1);
+                    break;
+                }
+            }
+            u = Math.max(0.0D, Math.min(1.0D, (time - t0) / (t1 - t0)));
+        }
+        float[] out = new float[3];
+        for (int i = 0; i < 3; i++) {
+            float va = evalExpr(a == null ? "0" : a[i], vars, def);
+            float vb = evalExpr(b == null ? "0" : b[i], vars, def);
+            out[i] = (float) (va + (vb - va) * u);
+        }
+        return out;
+    }
+
+    private static float evalExpr(String expr, Map<String, Double> vars, float def) {
+        if (expr == null || expr.isBlank()) return def;
+        double v = MolangEval.eval(expr, vars);
+        return Double.isFinite(v) ? (float) v : def;
     }
 
     /** 某动画覆盖的骨骼集合（供按名字找 Node）。 */

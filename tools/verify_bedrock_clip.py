@@ -58,7 +58,7 @@ BA = (ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid/client/Bedr
 MMC = (ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid/client/MaidModelCatalog.java").read_text(encoding="utf-8")
 CP = (ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid/client/ClientProxy.java").read_text(encoding="utf-8")
 check("BedrockAnimation 有 applyClips 方法", "private static void applyClips" in BA)
-check("apply 末尾调用 applyClips（在 applyHardcoded 之后）", "applyClips(c, clip, scripts, c.age, maid)" in BA)
+check("apply 末尾调用 applyClips（在 applyHardcoded 之后）", "applyClips(c, clip, scripts, c.age, maid, controllerVars)" in BA)
 check("applyClips 委托运行时写回器混合 rotation", "BedrockClipPlayer.apply(" in BA and "sample.rotDeg[0] * DEG * weight" in (ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid/client/bedrock/BedrockClipPlayer.java").read_text(encoding="utf-8"))
 check("applyClips 时间用 age/20 秒", "ageTicks / 20.0F" in BA)
 check("applyClips 异常安全降级", "catch (Throwable t)" in BA)

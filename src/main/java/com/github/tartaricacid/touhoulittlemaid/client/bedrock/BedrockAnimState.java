@@ -59,6 +59,46 @@ public final class BedrockAnimState {
         return s;
     }
 
+    /** 脚本路径里的通用段，不代表任何状态（default.js 曾被 idle 组的 default 误命中）。 */
+    private static final Set<String> PATH_NOISE = Set.of(
+            "touhou", "little", "maid", "animation", "animations", "base", "default", "js", "head",
+            "leg", "arm", "body", "sit", "armor", "wing", "tail");
+
+    /**
+     * r47：把 Java 脚本路径归一到状态 canonical。
+     *
+     * <p>{@code scripts} 里存的是 {@code .../default/arm/swing.js}、{@code .../babysit.js} 这类资源路径，
+     * 旧 {@link #canonicalize} 整串小写后永远匹配不上状态组 → {@code pick} 恒空。
+     * 这里取路径各段做 token 匹配（跳过不代表状态的目录段），找到状态组就返回；找不到返回 {@code null}。
+     */
+    public static String canonicalizeScript(String script) {
+        if (script == null || script.isBlank()) return null;
+        String lower = script.toLowerCase();
+        // 1) 整串本身就是状态名（测试和外部调用兼容）
+        for (Group g : GROUPS) {
+            if (g.tokens.contains(lower) || lower.equals(g.canonical)) return g.canonical;
+        }
+        // 2) 路径末段往往不代表状态（default.js / swing.js），所以逐段做 token 匹配
+        for (String tok : splitTokens(lower)) {
+            if (PATH_NOISE.contains(tok)) continue;
+            for (Group g : GROUPS) {
+                if (g.canonical.equals(tok) || g.tokens.contains(tok)) return g.canonical;
+            }
+        }
+        return null;
+    }
+
+    /** 把脚本列表转成去重后的 canonical 状态（顺序保留、越靠前越优先）。 */
+    public static List<String> statesFromScripts(List<String> scripts) {
+        if (scripts == null || scripts.isEmpty()) return Collections.emptyList();
+        List<String> out = new ArrayList<>();
+        for (String raw : scripts) {
+            String s = canonicalizeScript(raw);
+            if (s != null && !out.contains(s)) out.add(s);
+        }
+        return out;
+    }
+
     /** 一个动画名（按非字母数字切 token）是否命中某 canonical 状态的关键词集。 */
     private static boolean matchesState(String canonical, String animName) {
         if (animName == null || animName.isEmpty()) return false;
@@ -111,7 +151,8 @@ public final class BedrockAnimState {
         if (animNames == null || animNames.isEmpty()) return null;
         if (stateScripts != null) {
             for (String raw : stateScripts) {
-                String canonical = canonicalize(raw);
+                // r47：scripts 既可能是状态名（walk/attack）也可能是 Java 脚本路径
+                String canonical = canonicalizeStateOrScript(raw);
                 if (canonical == null) continue;
                 String best = null;
                 for (String n : animNames) {
@@ -123,6 +164,25 @@ public final class BedrockAnimState {
             }
         }
         return null;
+    }
+
+    private static String canonicalizeStateOrScript(String raw) {
+        String canonical = canonicalize(raw);
+        if (canonical != null && isKnownState(canonical)) return canonical;
+        return canonicalizeScript(raw);
+    }
+
+    /**
+     * r47：运行时 scripts 直接传 { .../default/arm/swing.js ... } 时，先转成 canonical 状态列表。
+     * 无任何状态命中时返回原脚本列表（保留测试与旧调用语义）。
+     */
+    public static List<String> stateInputs(List<String> scripts) {
+        List<String> states = statesFromScripts(scripts);
+        return states.isEmpty() ? (scripts == null ? Collections.emptyList() : scripts) : states;
+    }
+
+    private static boolean isKnownState(String canonical) {
+        return groupFor(canonical) != null;
     }
 
     /** 退化：无状态命中时，返回字典序最小的动画名（确定性，替代旧的 names().iterator().next()）。 */

@@ -18,7 +18,7 @@ public final class BedrockClipPlayer {
         float clipWeight = BedrockClip.isExtended() ? clips.weight(name, vars) : 1f;
         float weight = Math.max(0, Math.min(1, layerWeight)) * clipWeight;
         if (weight <= 0) return;
-        for (var entry : clips.sample(name, seconds).entrySet()) {
+        for (var entry : clips.sample(name, seconds, vars, seconds).entrySet()) {
             AnimBone bone = bones.apply(entry.getKey());
             if (bone == null) continue;
             var sample = entry.getValue();

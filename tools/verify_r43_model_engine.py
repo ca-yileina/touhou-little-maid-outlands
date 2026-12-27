@@ -124,16 +124,16 @@ def main():
     check("Runtime 按女仆弱引用保存状态且 v.* 跨帧保留",
           "WeakHashMap" in anim and "private Map<String, Double> vars = new HashMap<>();" in ctrl)
     check("applyControllers 在 applyClips 之前叠加且异常降级 warnOnce",
-          "applyControllers(c, clip, scripts, c.age, maid);" in anim
+          "Map<String, Double> controllerVars = applyControllers(c, clip, scripts, c.age, maid);" in anim
           and "warnOnce(\"ctrl:" in anim)
     check("未开启控制器时 r42 行为不变（默认 false + 空 clip 直接 return）",
-          'if (!controllerEnabled() || clip == null || clip.isEmpty() || maid == null) return;' in method(anim, "private static void applyControllers("))
+          'if (!controllerEnabled() || clip == null || clip.isEmpty() || maid == null) return null;' in method(anim, "private static Map<String, Double> applyControllers("))
     player = (JAVA / "client/bedrock/BedrockClipPlayer.java").read_text(encoding="utf-8")
     native = (JAVA / "client/bedrock/BedrockNativeModel.java").read_text(encoding="utf-8")
     renderer = (JAVA / "client/bedrock/BedrockNativeRenderer.java").read_text(encoding="utf-8")
     check("普通 clip 与控制器层共用权重/旋转/position/scale 写回器",
           "BedrockClipPlayer.apply(" in method(anim, "private static void applyClips(")
-          and "BedrockClipPlayer.apply(" in method(anim, "private static void applyControllers(")
+          and "BedrockClipPlayer.apply(" in method(anim, "private static Map<String, Double> applyControllers(")
           and "clips.weight(name, vars)" in player and "bone.scaleX(scale(" in player)
     check("动画权重从单位缩放混合，骨骼每帧重置单位缩放",
           "1 + (target - 1) * weight" in player and "bone.resetAnimationScale();" in anim)
@@ -180,8 +180,8 @@ def main():
     check("position 通道仍默认关且保留 TLM_BEDROCK_ANIM_POS 开关（不盲翻默认）",
           "TLM_BEDROCK_ANIM_POS" in anim and "if (sample.pos != null && positionEnabled)" in player)
     check("控制器层的位移也走同一开关并按 layer 权重缩放",
-          "BedrockClipPlayer.apply(" in method(anim, "private static void applyControllers(")
-          and "positionEnabled(), OFFSET_TO_PX" in method(anim, "private static void applyControllers(")
+          "BedrockClipPlayer.apply(" in method(anim, "private static Map<String, Double> applyControllers(")
+          and "positionEnabled(), OFFSET_TO_PX" in method(anim, "private static Map<String, Double> applyControllers(")
           and "positionToPixels * weight" in player)
 
     print("[F] 真机数值断言接线与 JUnit")

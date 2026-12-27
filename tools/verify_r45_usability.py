@@ -326,7 +326,7 @@ def main():
             json.loads(b)
         except ValueError as ex:
             bad.append(str(ex))
-    check(f"模型检查内嵌的 {len(blocks)} 段 JSON 文本块全部可解析", len(blocks) == 4 and not bad, bad)
+    check(f"模型检查内嵌的 {len(blocks)} 段 JSON 文本块全部可解析", len(blocks) == 5 and not bad, bad)
     ui = method(shot, "private void stepUiShots(Minecraft mc)")
     check("界面截图流程：P 点 / 提示 / 攻击面板 / 缩放 A/B 五张，带总兜底与异常隔离",
           all(name in ui for name in ("ui-01-power-hud", "ui-02-tips", "ui-03-attack-panel",

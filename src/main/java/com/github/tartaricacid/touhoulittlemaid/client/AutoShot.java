@@ -1160,6 +1160,32 @@ public final class AutoShot {
                 TouhouLittleMaid.BEDROCK_CLIP_EXTENDED = cfgExtended;
                 BedrockAnimation.syncToggles();
             }
+            // 8b) r47 BEDROCK 引擎 P0 断言：脚本路径→状态 pick、字符串关键帧、扩展 math、头部符号
+            var r47Anims = new java.util.LinkedHashSet<>(java.util.List.of(
+                    "animation.maid.idle", "animation.maid.walk", "animation.maid.attack"));
+            String r47Picked = com.github.tartaricacid.touhoulittlemaid.client.bedrock
+                    .BedrockAnimState.pick(java.util.List.of(
+                            "touhou_little_maid:animation/maid/default/head/default.js",
+                            "touhou_little_maid:animation/maid/default/arm/swing.js"), r47Anims);
+            if (!"animation.maid.attack".equals(r47Picked)) {
+                error += 1; note.append("r47-script-pick;");
+            }
+            var r47ClipJson = com.google.gson.JsonParser.parseString("""
+                    {"animations":{"a":{"animation_length":1,"bones":{"head":{
+                      "rotation":{"0.0":"query.anim_time * 20","1.0":"query.anim_time * 40"}}}}}}
+                    """).getAsJsonObject();
+            var r47Clip = com.github.tartaricacid.touhoulittlemaid.client.bedrock.BedrockClip.parse(r47ClipJson);
+            var r47Mid = r47Clip.sample("a", 0.5F, java.util.Map.of(), 0.5F).get("head");
+            if (r47Mid == null || Math.abs(r47Mid.rotDeg[0] - 15.0F) > 1e-3F) {
+                error += 1; note.append("r47-molang-keyframe;");
+            }
+            if (Math.abs(com.github.tartaricacid.touhoulittlemaid.client.bedrock.MolangEval
+                    .eval("math.mod(7, 5)", java.util.Map.of()) - 2.0D) > 1e-9D
+                    || Math.abs(com.github.tartaricacid.touhoulittlemaid.client.bedrock.MolangEval
+                    .eval("math.unknown_fn(5)", java.util.Map.of())) > 1e-9D
+                    || Math.abs(vars.get("ysm.head_yaw") + 30.0D) > 1e-9D) {
+                error += 1; note.append("r47-molang-ext;");
+            }
             // 9) 真实数据扫描：目录里全部 BEDROCK 条目实际使用的 clip（含运行时皮肤包）
             //    + jar 内自带的 animation.json
             int bedrockDefs = 0, nonEmpty = 0, anims = 0, scaleTracks = 0, bad = 0;

@@ -81,4 +81,25 @@ class BedrockAnimStateTest {
         assertEquals("idle", BedrockAnimState.canonicalize("stand"));
         assertEquals("sit", BedrockAnimState.canonicalize("sitting"));
     }
+
+    @Test void r47ScriptPathsResolveToStatesSoPickIsNotDead() {
+        // 运行时 scripts 是 Java 资源路径；旧版整串 canonicalize 永不命中 → pick 恒空
+        List<String> scripts = List.of(
+                "touhou_little_maid:animation/maid/default/head/default.js",
+                "touhou_little_maid:animation/maid/default/arm/swing.js",
+                "touhou_little_maid:animation/maid/default/leg/default.js");
+        Set<String> anims = names("animation.maid.idle", "animation.maid.walk", "animation.maid.attack");
+        // swing.js → attack 组，且排在 default.js 之前命中
+        assertEquals("animation.maid.attack", BedrockAnimState.pick(scripts, anims));
+        assertEquals("attack", BedrockAnimState.canonicalizeScript(
+                "touhou_little_maid:animation/maid/default/arm/swing.js"));
+        assertEquals("walk", BedrockAnimState.canonicalizeScript(
+                "touhou_little_maid:animation/maid/base/walk/leg.js"));
+        assertNull(BedrockAnimState.canonicalizeScript(
+                "touhou_little_maid:animation/maid/default/head/blink.js"));
+        assertEquals(List.of("attack", "walk"), BedrockAnimState.statesFromScripts(List.of(
+                "touhou_little_maid:animation/maid/default/arm/swing.js",
+                "touhou_little_maid:animation/maid/base/walk/leg.js",
+                "touhou_little_maid:animation/maid/default/arm/swing.js")));
+    }
 }

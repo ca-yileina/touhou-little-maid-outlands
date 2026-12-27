@@ -86,6 +86,24 @@ class BedrockClipFormatTest {
     }
 
     @Test
+    void r47MolangStringKeyframesAreEvaluatedPerFrame() {
+        String json = """
+                {"animations":{"a":{"animation_length":1,"bones":{"head":{
+                  "rotation":{"0.0":"query.test_angle","1.0":"query.test_angle * 2"},
+                  "position":{"0.0":[0,0,0],"1.0":["query.test_y",0,0]}}}}}}""";
+        BedrockClip clip = BedrockClip.parse(JsonParser.parseString(json).getAsJsonObject());
+        var s0 = clip.sample("a", 0.0F, Map.of("query.test_angle", 10.0D, "query.test_y", 4.0D), 0.0F)
+                .get("head");
+        assertNotNull(s0);
+        assertEquals(10.0F, s0.rotDeg[0], 1e-4f);
+        assertEquals(0.0F, s0.pos[0], 1e-4f);
+        var sMid = clip.sample("a", 0.5F, Map.of("query.test_angle", 10.0D, "query.test_y", 4.0D), 0.5F)
+                .get("head");
+        assertEquals(15.0F, sMid.rotDeg[0], 1e-4f);
+        assertEquals(2.0F, sMid.pos[0], 1e-4f);
+    }
+
+    @Test
     void legacyBehaviourContractsRemain() {
         // r30 锚点：catmullrom 与 vector 形态仍然工作；解析失败仍返回空对象
         String json = """

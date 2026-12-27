@@ -77,17 +77,22 @@ public final class MolangEval {
                                                    boolean hasOffhand) {
         Map<String, Double> m = new HashMap<>();
         m.put("math.pi", PI);
+        m.put("math.e", Math.E);
         m.put("query.anim_time", animTimeSeconds);
         m.put("q.anim_time", animTimeSeconds);
-        m.put("query.head_x_rotation", headYawDeg);
-        m.put("query.head_y_rotation", headPitchDeg);
+        // r47：与 GECKO 路径 MaidGeoModel.updateMolangContext 对齐 ——
+        // ysm.head_yaw / head_x_rotation 取头部相对躯干偏航的负值，ysm.head_pitch /
+        // head_y_rotation 取俯仰的负值（上方为正）。旧版直接放正值导致头发/裙摆反相。
+        m.put("query.head_x_rotation", -headYawDeg);
+        m.put("query.head_y_rotation", -headPitchDeg);
         m.put("query.health", health);
         m.put("query.max_health", maxHealth);
         m.put("query.ground_speed", groundSpeed);
         m.put("query.vertical_speed", verticalSpeed);
         m.put("query.is_jumping", verticalSpeed > 0.01D ? 1.0D : 0.0D);
-        m.put("ysm.head_yaw", headYawDeg);
-        m.put("ysm.head_pitch", headPitchDeg);
+        m.put("query.life_time", animTimeSeconds);
+        m.put("ysm.head_yaw", -headYawDeg);
+        m.put("ysm.head_pitch", -headPitchDeg);
         m.put("ysm.has_mainhand", hasMainhand ? 1.0D : 0.0D);
         m.put("ysm.has_offhand", hasOffhand ? 1.0D : 0.0D);
         m.put("ysm.first_person_mod_hide", firstPerson ? 1.0D : 0.0D);
@@ -255,6 +260,7 @@ public final class MolangEval {
             if ("true".equals(name)) return 1.0D;
             if ("false".equals(name)) return 0.0D;
             if ("math.pi".equals(name)) return PI;
+            if ("math.e".equals(name)) return Math.E;
             Double v = vars.get(name);
             return v == null ? 0.0D : v;
         }
@@ -263,23 +269,78 @@ public final class MolangEval {
             switch (name) {
                 case "math.sin": return n > 0 ? Math.sin(Math.toRadians(a[0])) : 0.0D;
                 case "math.cos": return n > 0 ? Math.cos(Math.toRadians(a[0])) : 0.0D;
+                case "math.tan": return n > 0 ? Math.tan(Math.toRadians(a[0])) : 0.0D;
+                case "math.asin": return n > 0 ? Math.asin(clampUnit(a[0])) : 0.0D;
+                case "math.acos": return n > 0 ? Math.acos(clampUnit(a[0])) : 0.0D;
+                case "math.atan": return n > 0 ? Math.atan(a[0]) : 0.0D;
+                case "math.atan2": return n >= 2 ? Math.atan2(a[0], a[1]) : 0.0D;
                 case "math.abs": return n > 0 ? Math.abs(a[0]) : 0.0D;
                 case "math.sqrt": return n > 0 && a[0] >= 0 ? Math.sqrt(a[0]) : 0.0D;
                 case "math.exp": return n > 0 ? Math.exp(Math.max(-20.0D, Math.min(20.0D, a[0]))) : 0.0D;
+                case "math.ln": return n > 0 && a[0] > 0 ? Math.log(a[0]) : 0.0D;
                 case "math.floor": return n > 0 ? Math.floor(a[0]) : 0.0D;
                 case "math.ceil": return n > 0 ? Math.ceil(a[0]) : 0.0D;
                 case "math.round": return n > 0 ? Math.round(a[0]) : 0.0D;
+                case "math.trunc": return n > 0 ? (a[0] < 0 ? Math.ceil(a[0]) : Math.floor(a[0])) : 0.0D;
                 case "math.min": return n >= 2 ? Math.min(a[0], a[1]) : 0.0D;
                 case "math.max": return n >= 2 ? Math.max(a[0], a[1]) : 0.0D;
                 case "math.pow": return n >= 2 ? Math.pow(a[0], a[1]) : 0.0D;
+                case "math.mod": return n >= 2 && Math.abs(a[1]) > 1.0E-12D ? a[0] % a[1] : 0.0D;
                 case "math.clamp":
                     return n >= 3 ? Math.max(a[1], Math.min(a[2], a[0])) : 0.0D;
                 case "math.lerp":
                     return n >= 3 ? a[0] + (a[1] - a[0]) * a[2] : 0.0D;
+                case "math.lerprotate":
+                    return n >= 3 ? lerpDegrees(a[0], a[1], a[2]) : 0.0D;
+                case "math.min_angle": {
+                    if (n < 1) return 0.0D;
+                    double ang = wrapDegrees(a[0]);
+                    return ang >= 180.0D ? ang - 360.0D : (ang < -180.0D ? ang + 360.0D : ang);
+                }
+                case "math.hermite_blend": {
+                    // 上游 HermitBlend: floor(3x^2 - 2x^3)，参数按 ceil 截断
+                    if (n < 1) return 0.0D;
+                    double xb = Math.ceil(a[0]);
+                    return Math.floor(3.0D * xb * xb - 2.0D * xb * xb * xb);
+                }
+                case "math.hermite": {
+                    // 标准 4 点 Hermite 三次插值
+                    if (n < 5) return 0.0D;
+                    double p0 = a[0], p1 = a[1], p2 = a[2], p3 = a[3], x = a[4];
+                    double c = -0.5D * p0 + 1.5D * p1 - 1.5D * p2 + 0.5D * p3;
+                    double b = p0 - 2.5D * p1 + 2.0D * p2 - 0.5D * p3;
+                    double d = -0.5D * p0 + 0.5D * p2;
+                    return ((c * x + b) * x + d) * x + p1;
+                }
+                case "math.die_roll":
+                case "math.die_roll_integer":
+                case "math.random":
+                case "math.random_integer":
+                case "math.randomi":
+                case "math.roll":
+                case "math.rolli":
+                    return 0.0D;
                 default:
-                    // 未知函数按第一个参数透传，保持确定性且不抛。
-                    return n > 0 ? a[0] : 0.0D;
+                    // r47：未知函数不再把第一个参数透传成荒唐数值，按 Molang 缺省返回 0。
+                    return 0.0D;
             }
+        }
+
+        private static double clampUnit(double v) {
+            return Math.max(-1.0D, Math.min(1.0D, v));
+        }
+
+        private static double wrapDegrees(double deg) {
+            double r = deg % 360.0D;
+            return r < -180.0D ? r + 360.0D : (r >= 180.0D ? r - 360.0D : r);
+        }
+
+        private static double lerpDegrees(double a, double b, double t) {
+            a = wrapDegrees(a);
+            b = wrapDegrees(b);
+            double delta = wrapDegrees(b - a);
+            double v = a + delta * t;
+            return wrapDegrees(v);
         }
     }
 }

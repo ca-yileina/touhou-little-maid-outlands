@@ -75,12 +75,32 @@ class MolangEvalTest {
     void standardVarsMatchEngineSemantics() {
         Map<String, Double> vars = MolangEval.standardVars(2.0D, 30.0D, -10.0D, 10.0D, 20.0D, 0.5D, 0.0D, false, true, false);
         assertEquals(2.0D, vars.get("query.anim_time"), 1e-9);
-        assertEquals(30.0D, vars.get("ysm.head_yaw"), 1e-9);
+        // r47：与 GECKO MaidGeoModel.updateMolangContext 对齐，头部偏航/俯仰取负
+        assertEquals(-30.0D, vars.get("ysm.head_yaw"), 1e-9);
+        assertEquals(10.0D, vars.get("ysm.head_pitch"), 1e-9);
+        assertEquals(-30.0D, vars.get("query.head_x_rotation"), 1e-9);
+        assertEquals(10.0D, vars.get("query.head_y_rotation"), 1e-9);
         assertEquals(1.0D, vars.get("ysm.has_mainhand"), 1e-9);
         assertEquals(0.0D, vars.get("query.is_jumping"), 1e-9);
         // 10/20=0.5 不小于 0.2 → 三元走 else
         assertEquals(0.0D, MolangEval.eval("(query.health/query.max_health) < 0.2 ? 1 : 0", vars), 1e-9);
         assertEquals(1.0D, MolangEval.eval("(query.health/query.max_health) < 0.6 ? 1 : 0", vars), 1e-9);
         assertEquals(0.5D, MolangEval.eval("query.health / query.max_health", vars), 1e-9);
+    }
+
+    @Test
+    void r47ExtendedMathFunctionsMatchUpstreamSemantics() {
+        assertEquals(2.0D, MolangEval.eval("math.mod(7, 5)", Map.of()), 1e-9);
+        assertEquals(1.0D, MolangEval.eval("math.ln(math.e)", Map.of()), 1e-9);
+        assertEquals(1.0D, MolangEval.eval("math.trunc(1.9)", Map.of()), 1e-9);
+        assertEquals(-1.0D, MolangEval.eval("math.trunc(-1.9)", Map.of()), 1e-9);
+        assertEquals(Math.atan2(1.0D, 1.0D), MolangEval.eval("math.atan2(1, 1)", Map.of()), 1e-9);
+        assertEquals(0.0D, MolangEval.eval("math.atan(0)", Map.of()), 1e-9);
+        // 上游 MathBinding 的 asin/acos/atan/atan2 用弧度制（Math.asin 等），sin/cos 才是角度制
+        assertEquals(Math.asin(0.5D), MolangEval.eval("math.asin(0.5)", Map.of()), 1e-9);
+        assertEquals(0.0D, MolangEval.eval("math.lerprotate(350, 10, 0.5)", Map.of()), 1e-9);
+        assertEquals(170.0D, MolangEval.eval("math.min_angle(530)", Map.of()), 1e-9);
+        // 未知函数不再透传第一个参数
+        assertEquals(0.0D, MolangEval.eval("math.unknown_fn(5, 6)", Map.of()), 1e-9);
     }
 }
