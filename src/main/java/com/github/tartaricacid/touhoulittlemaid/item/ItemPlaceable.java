@@ -36,6 +36,9 @@ import net.minecraft.world.World;
  */
 public final class ItemPlaceable extends Item {
 
+    /** 1.12.2 创造页签上限（GuiContainerCreative.basicInventory = 45）。 */
+    public static final int CHAIR_PAGE_CAPACITY = 45;
+
     public enum Kind { CHAIR, BROOM }
 
     private final Kind kind;
@@ -128,9 +131,12 @@ public final class ItemPlaceable extends Item {
         if (kind != Kind.CHAIR) {
             super.getSubItems(tab, stacks);
         } else if (isInCreativeTab(tab)) {
-            for (ChairVariant variant : ChairVariant.values()) {
+            // r52：坐垫页签对齐上游单独成页；1.12.2 每页签仅 45 格，
+            // 56 个变体放不下，尾部溢出到扩展页签（见 MaidsCreativeTabExtra）。
+            ChairVariant[] all = ChairVariant.values();
+            for (int i = 0; i < Math.min(CHAIR_PAGE_CAPACITY, all.length); i++) {
                 ItemStack stack = new ItemStack(this);
-                variant.apply(stack);
+                all[i].apply(stack);
                 stacks.add(stack);
             }
         }

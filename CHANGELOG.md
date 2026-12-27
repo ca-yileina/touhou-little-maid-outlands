@@ -1,5 +1,15 @@
 # Changelog
 
+### r52 · 祭坛破坏粒子、单本手册与创造栏分区对齐上游（2026-12-27）
+
+- **主 jar**：`78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1`（class major 69）。回退首选 r51（`aebe1c0508e3c22883b8d4fa7946ab5ca47584a4531b07e4a9bcb22ba7a5c374`，显示名/死亡提示修复）。r51 及以前全部发布包原样保留。
+- **用户方向**：「破坏祭坛的粒子效果是错误方块的，还有创造模式下物品栏分区与上游不一致，并且有两本手册」「快一点可以吗？」。
+- **祭坛破坏粒子**：38 格替身是 `INVISIBLE` 方块，block model 只有 `particles: block/shrine` 占位，挖掘/破坏粒子直接显示成紫色缺失。`BlockMaidAltar` 覆写 `addHitEffects`/`addDestroyEffects`：从核心 TE 的 `originalStateAt` 找回该格原方块（原木/羊毛/混凝土），委托 `orig.getBlock().addHitEffects(...)` / `manager.addBlockDestroyEffects(pos, orig)`，粒子与原方块一致（TE 更新包已含 originals，客户端可用）。
+- **两本手册**：`book.json` 的 `creative_tab=touhou_little_maid` 与主栏 label 相同，Patchouli `ItemModBook.getSubItems` 会自动在本栏再塞一本，叠加 `MaidsCreativeTab` 手动加的那本 = 两本。按 23.6 字节码确认的键名设 `dont_generate_book: true`（`Book.noBook`），保留主栏唯一手动入口（GuideBookGift 登录赠书不变）。
+- **创造栏分区对齐上游**：上游三页签（主体/坐垫/手办）+ 单页可滚动；1.12.2 每页签仅 45 格且 `chair` 56 个坐垫变体混在主页签把后段物品整段挤没。新增 `MaidsCreativeTabChair`（车万女仆丨坐垫，图标 chair），`ItemPlaceable.getSubItems` 坐垫页签限 45 变体、溢出 11 个由扩展页签 `displayAllRelevantItems` 承接；`entity_id_copy`/`owner_conversion_tool` 挪入扩展页签；主栏收敛到 29 物品 + 手册 + 4 附魔书 = 34 ≤ 45。页签名对齐上游：zh「车万女仆丨主体/丨坐垫」，en "Touhou Little Maid: Main/Chair"（手办因玩法未移植仍不进创造栏，维持 r49 决策）。
+- **门禁**：新增 `tools/verify_r52_tab_particle.py`（A 粒子委托 3 项、B 手册去重 3 项、C 分区 4 项、D 页签名 4 项、E 主栏 ≤45，共 **15/0**）。
+- **验证**：离线 JDK 25 `jar test` BUILD SUCCESSFUL、JUnit **260/260**（44 类）、`verify_all` **192/7/2**（7 项缺 PIL/numpy 环境项）；`verify_mod_name_consistency` 11/0、`verify_manual_port` 58/0、`verify_altar_r48` 51/0 全保持。本轮未重跑真机（粒子/创造栏属客户端表现，静态层已覆盖逻辑；AI 契约未动）。
+
 ### r51 · 物品显示名与女仆死亡提示修复（2026-12-27）
 
 - **主 jar**：`aebe1c0508e3c22883b8d4fa7946ab5ca47584a4531b07e4a9bcb22ba7a5c374`（class major 69）。回退首选 r50（`b75dae7c622b4e555c88d27f12e4b4cb55503547d6262506f19b75376d82b9da`，手册配方图标格版式）。r50 及以前全部发布包与回滚物原样保留。

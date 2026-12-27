@@ -1,14 +1,21 @@
-# AI 交接说明 · 当前 r51（2026-12-27）
+# AI 交接说明 · 当前 r52（2026-12-27）
 
 > 这是当前唯一权威的接手入口。
 >
-> build 265 后按日期和修订号迭代，当前为 r51（2026-12-27），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
+> build 265 后按日期和修订号迭代，当前为 r52（2026-12-27），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
 >
 > 早期 build 253/265 时代的交接文档与历史审查报告已清理；版本历史与测试数字统一以 `CHANGELOG.md` 和 `PROJECT-FACTS.json` 为准。
 
-## 0. 当前交付（r51）速查
+## 0. 当前交付（r52）速查
 
-- **r51（当前）· 物品显示名与女仆死亡提示修复**：
+- **r52（当前）· 祭坛破坏粒子 / 单本手册 / 创造栏分区对齐上游**：
+  主 jar **`78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1`**（class major 69），JUnit **260/260**（44 类），`verify_all` **192/7/2**，新增 `verify_r52_tab_particle` **15/0**。
+  1. **破坏粒子**：`BlockMaidAltar` 覆写 `addHitEffects`/`addDestroyEffects`，按核心 TE 保存的原方块（原木/羊毛）生成粒子，不再显示紫色缺失方块。
+  2. **两本手册**：`book.json` 加 `dont_generate_book: true`（Patchouli 23.6 键名对应 `Book.noBook`，字节码确认），消除 Patchouli 在 `creative_tab` 匹配栏的自动第二本；主栏保留唯一手动入口 + 登录赠书不变。
+  3. **创造栏分区**：新增「车万女仆丨坐垫」页签（上游三页签结构；手办因玩法未移植仍不进创造栏）；`chair` 56 变体拆为坐垫页 45 + 扩展页溢出 11；`entity_id_copy`/`owner_conversion_tool` 挪扩展页；主栏 34 ≤ 45。页签名 zh/en 对齐上游（主体/坐垫；Main/Chair）。
+  - 真机本轮未重跑（纯离线；AI 契约、模型引擎默认值未动）。
+
+- **r51（上一版）· 物品显示名与女仆死亡提示修复**：
   主 jar **`aebe1c0508e3c22883b8d4fa7946ab5ca47584a4531b07e4a9bcb22ba7a5c374`**（class major 69），JUnit **260/260**（44 类），
   `verify_all` **192/7/2**（201 脚本，7 为缺 PIL/numpy），`verify_mod_name_consistency` **11/0**（新增 D1 裸键 / D2 .name 存在检查）、
   `verify_r36_display_tombstone` **57/0**。
@@ -16,7 +23,7 @@
   2. **女仆死亡提示**：改为可读文案「%1$s死亡了，墓碑位于 %2$s, %3$s, %4$s（%5$s），可用白狐卷轴定位 %6$s」，自定义名显示「女仆「名字」」，维度本地化，末尾保留旅行地图 `[name:.., dim:..]` 串（第 6 参数）。
   - 真机 AI 86 题与 Patchouli 截图本轮未重跑（lang/manual 文本与死亡提示改动，离线已覆盖解析逻辑）。
 
-- **r50（上一版 / 手册配方图标格版式）· 手册配方版式重做：原生模板图标格 + 中文标题 + 索引/预览超框修复**：
+- **r50（手册配方图标格版式）· 手册配方版式重做：原生模板图标格 + 中文标题 + 索引/预览超框修复**：
   主 jar **`b75dae7c622b4e555c88d27f12e4b4cb55503547d6262506f19b75376d82b9da`**（class major 69），JUnit **260/260**（44 类），
   `verify_all` **192/7/2**（201 脚本，7 为缺 PIL/numpy），`verify_manual_port` **58/0**、`verify_altar_r48` **51/0**、
   `verify_altar_model_parity` **22/0**。
@@ -27,7 +34,7 @@
   AI 行为契约与模型引擎默认值未动。
 
 
-- **r49（上一版 / 祭坛外观模型版）· 祭坛外观对齐上游：220-cube Bedrock 模型/原版贴图 + 38 格替换与原样还原**：
+- **r49（祭坛外观模型版）· 祭坛外观对齐上游：220-cube Bedrock 模型/原版贴图 + 38 格替换与原样还原**：
   主 jar **`1a01d90782210a2059f2c2826624e8c4191edb96b5bb2db4ab5ed025d37d24fd`**（class major 69），JUnit **260/260**（44 类），
   `verify_all` **192/7/2**（201 脚本，7 为缺 PIL/numpy），新增 `verify_altar_model_parity` **22/0**，
   `verify_altar_r48` **51/0**、`verify_altar_sync` **18/0**、`verify_manual_port` **58/0**。

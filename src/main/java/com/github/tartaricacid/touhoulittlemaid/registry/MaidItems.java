@@ -434,7 +434,8 @@ public final class MaidItems {
         }
         // 统一挂到本模组自己的页签，别把 66 个物品塞进「杂项」。
         // 1.12.2 每页签只有 45 格（basicInventory 硬编码 45，无页内滚动），
-        // 66 个全塞一个页签会有 21 个显示不出来，所以饰品走第二个页签。
+        // 66 个全塞一个页签会有 21 个显示不出来，所以饰品走扩展页签；
+        // r52：56 变体的坐垫按上游单独走「坐垫」页签，尾巴 2 件挪进扩展页签。
         item.setCreativeTab(tabFor(name));
         return item;
     }
@@ -450,7 +451,13 @@ public final class MaidItems {
         boolean bauble = id.endsWith("_bauble")
                 || id.equals("ultramarine_orb_elixir")
                 || id.equals("nimble_fabric");
-        return bauble ? MaidsCreativeTabExtra.INSTANCE : MaidsCreativeTab.INSTANCE;
+        // r52：主栏满 45 格（42 件 + 手册 + 4 附魔书 = 47）会静默吞掉尾部
+        // entity_id_copy / owner_conversion_tool（上游单栏可滚动，1.12.2 不行）。
+        boolean tail = id.equals("entity_id_copy") || id.equals("owner_conversion_tool");
+        if ("chair".equals(id)) {
+            return MaidsCreativeTabChair.INSTANCE;
+        }
+        return (bauble || tail) ? MaidsCreativeTabExtra.INSTANCE : MaidsCreativeTab.INSTANCE;
     }
 
     /**

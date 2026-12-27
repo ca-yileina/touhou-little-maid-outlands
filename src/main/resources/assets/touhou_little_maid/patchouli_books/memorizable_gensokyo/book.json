@@ -3,6 +3,7 @@
   "landing_text": "patchouli.touhou_little_maid.book.landing_text",
   "model": "touhou_little_maid:memorizable_gensokyo",
   "creative_tab": "touhou_little_maid",
+  "dont_generate_book": true,
   "show_progress": false,
   "version": 4
 }

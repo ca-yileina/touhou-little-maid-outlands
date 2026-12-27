@@ -27,9 +27,24 @@ public final class MaidsCreativeTabExtra extends CreativeTabs {
     public static final MaidsCreativeTabExtra INSTANCE = new MaidsCreativeTabExtra();
 
     private MaidsCreativeTabExtra() {
-        // 引用 MaidsCreativeTab.INDEX 会先完成主页签的类初始化（把数组扩到 13），
-        // 因此这里拿到的 index 一定是主页签 + 1，不会和它撞号。
-        super(MaidsCreativeTab.INDEX + 1, TouhouLittleMaid.MOD_ID + "_extra");
+        // 引用 MaidsCreativeTabChair.INDEX 会先完成主页签 + 坐垫页签的类初始化
+        // （把数组扩到 14），因此这里拿到的 index 一定是坐垫 + 1，不留 null 空洞。
+        super(MaidsCreativeTabChair.INDEX + 1, TouhouLittleMaid.MOD_ID + "_extra");
+    }
+
+    @Override
+    public void displayAllRelevantItems(net.minecraft.util.NonNullList<ItemStack> items) {
+        super.displayAllRelevantItems(items);
+        // r52：坐垫页签只放前 45 个变体，溢出的尾部（next_update_model / geckolib 系）
+        // 放这里，保证全部模型在创造栏可见（上游单页可滚动，1.12.2 不行）。
+        com.github.tartaricacid.touhoulittlemaid.entity.ChairVariant[] all =
+                com.github.tartaricacid.touhoulittlemaid.entity.ChairVariant.values();
+        for (int i = com.github.tartaricacid.touhoulittlemaid.item.ItemPlaceable.CHAIR_PAGE_CAPACITY;
+             i < all.length; i++) {
+            ItemStack stack = new ItemStack(MaidItems.CHAIR);
+            all[i].apply(stack);
+            items.add(stack);
+        }
     }
 
     @Override

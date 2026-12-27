@@ -740,8 +740,10 @@ item.touhou_little_maid.ultramarine_orb_elixir.name=§6Ultramarine Orb Elixir
 item.touhou_little_maid.white_fox_scroll.name=White Fox Scroll
 item.touhou_little_maid.wireless_io.name=§6Gap
 item.touhou_little_maid.wireless_io.tip=Gap is configurable to send items from chest to maid, or vice versa.
-itemGroup.touhou_little_maid=Touhou Little Maid
-itemGroup.touhou_little_maid_extra=Touhou Little Maid · Blocks & Baubles
+itemGroup.touhou_little_maid=Touhou Little Maid: Main
+itemGroup.touhou_little_maid_chair=Touhou Little Maid: Chair
+itemGroup.touhou_little_maid_extra=Touhou Little Maid: Blocks & Baubles
+#OLD#Touhou Little Maid · Blocks & Baubles
 item_group.touhou_little_maid.chair=Touhou Little Maid: Chair
 item_group.touhou_little_maid.main=Touhou Little Maid: Main
 jei.touhou_little_maid.altar_craft.item_craft.result=Craft an Item

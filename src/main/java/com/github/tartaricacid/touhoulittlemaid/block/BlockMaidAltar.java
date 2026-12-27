@@ -116,6 +116,37 @@ public class BlockMaidAltar extends Block implements ITileEntityProvider {
         return false;
     }
 
+    /** r52：破坏/挖掘粒子必须用还原前保存的原方块（原木/羊毛），否则显示紫黑缺失粒子。 */
+    @Nullable
+    private IBlockState originalStateFor(World world, BlockPos pos) {
+        TileEntityMaidAltar altar = MaidAltarBuilder.findByStructurePos(world, pos);
+        if (altar != null) {
+            return altar.originalStateAt(pos.subtract(altar.getOrigin()));
+        }
+        return null;
+    }
+
+    @Override
+    public boolean addHitEffects(IBlockState state, World world, net.minecraft.util.math.RayTraceResult target,
+                                 net.minecraft.client.particle.ParticleManager manager) {
+        IBlockState orig = world != null ? originalStateFor(world, target.getBlockPos()) : null;
+        if (orig != null) {
+            return orig.getBlock().addHitEffects(orig, world, target, manager);
+        }
+        return super.addHitEffects(state, world, target, manager);
+    }
+
+    @Override
+    public boolean addDestroyEffects(World world, BlockPos pos, net.minecraft.client.particle.ParticleManager manager) {
+        IBlockState orig = originalStateFor(world, pos);
+        if (orig != null) {
+            // 用参数里的 ParticleManager（签名已有，不引客户端类 Minecraft）按原方块生成破坏粒子
+            manager.addBlockDestroyEffects(pos, orig);
+            return true;
+        }
+        return super.addDestroyEffects(world, pos, manager);
+    }
+
     // ------------------------------------------------------------------
     // 交互 / 破坏 / 拆除
     // ------------------------------------------------------------------
