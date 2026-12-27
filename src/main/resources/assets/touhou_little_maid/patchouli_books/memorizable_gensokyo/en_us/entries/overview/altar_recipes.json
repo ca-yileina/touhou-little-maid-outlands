@@ -101,7 +101,7 @@
     },
     {
       "type": "altar_recipe",
-      "header": "Chinese Chess Board",
+      "header": "Xiangqi (Chinese Chess)",
       "powerText": "Power: 0.10",
       "resultItem": "touhou_little_maid:cchess",
       "note": "Place items; hover slots for alternatives.",
@@ -221,7 +221,7 @@
     },
     {
       "type": "altar_recipe",
-      "header": "Gomoku Board",
+      "header": "Gomoku",
       "powerText": "Power: 0.10",
       "resultItem": "touhou_little_maid:gomoku",
       "note": "Place items; hover slots for alternatives.",
@@ -626,7 +626,7 @@
     },
     {
       "type": "altar_recipe",
-      "header": "Chess Board",
+      "header": "Chess",
       "powerText": "Power: 0.10",
       "resultItem": "touhou_little_maid:wchess",
       "note": "Place items; hover slots for alternatives.",

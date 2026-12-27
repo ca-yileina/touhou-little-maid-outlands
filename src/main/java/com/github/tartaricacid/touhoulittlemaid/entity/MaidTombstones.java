@@ -12,6 +12,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.ITextComponent;
 import net.minecraft.util.text.Style;
 import net.minecraft.util.text.TextFormatting;
+import net.minecraft.util.text.TextComponentString;
 import net.minecraft.util.text.TextComponentTranslation;
 import net.minecraft.world.World;
 
@@ -158,13 +159,47 @@ public final class MaidTombstones {
         if (slash >= 0) {
             name = name.substring(slash + 1);
         }
+        String dimId = dimensionId(maid);
+        // r51：可读的死亡提示（女仆名 + 坐标 + 中文维度名），并保留旅行地图可解析的
+        // [name:..., dim:...] 片段；两者都作为参数交给客户端语言表渲染，服务端不固定语言。
         String msg = String.format("[name:\"%s\", x:%d, y:%d, z:%d, dim:%s]",
-                name, p.getX(), p.getY(), p.getZ(), dimensionId(maid));
+                name, p.getX(), p.getY(), p.getZ(), dimId);
+        ITextComponent displayName = maidDisplayName(maid);
+        ITextComponent dimension = dimensionText(maid, dimId);
         ITextComponent line = new TextComponentTranslation(
                 "message.touhou_little_maid.tombstone.death_position",
-                maid.getDisplayName(), msg)
+                displayName, p.getX(), p.getY(), p.getZ(), dimension, msg)
                 .setStyle(new Style().setColor(TextFormatting.GRAY));
         owner.sendMessage(line);
+    }
+
+    /** 死亡提示里的女仆称呼：有自定义名显示「女仆「名字」」，否则用本地化的实体名「女仆」。 */
+    static ITextComponent maidDisplayName(EntityMaid maid) {
+        if (maid.hasCustomName()) {
+            String custom = maid.getCustomNameTag();
+            if (custom != null && !custom.isEmpty()) {
+                return new TextComponentTranslation(
+                        "message.touhou_little_maid.tombstone.death_maid_custom", custom);
+            }
+        }
+        return maid.getDisplayName();
+    }
+
+    /** 维度显示名（主世界/下界/末地；模组维度退回 dimensionId 的 mod:slug 原文）。 */
+    static ITextComponent dimensionText(EntityMaid maid, String dimId) {
+        if ("minecraft:overworld".equals(dimId)) {
+            return new TextComponentTranslation(
+                    "message.touhou_little_maid.tombstone.dimension.overworld");
+        }
+        if ("minecraft:the_nether".equals(dimId)) {
+            return new TextComponentTranslation(
+                    "message.touhou_little_maid.tombstone.dimension.the_nether");
+        }
+        if ("minecraft:the_end".equals(dimId)) {
+            return new TextComponentTranslation(
+                    "message.touhou_little_maid.tombstone.dimension.the_end");
+        }
+        return new TextComponentString(dimId);
     }
 
     /** 1.12.2 维度号 → 上游风格 {@code namespace:name} 维度 ID。 */

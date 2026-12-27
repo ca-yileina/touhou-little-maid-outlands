@@ -112,5 +112,32 @@ for k, v in kv.items():
             inconsistent.append(f"{suffix}: block={v!r} tile={kv[tk]!r}")
 check("C 无方块双键译名冲突", not inconsistent, " | ".join(inconsistent[:5]))
 
+# r51：物品显示名完整性 —— 1.12.2 的 Item#getItemStackDisplayName 会先 I18n.translateToLocal(translationKey)
+# 再拼 ".name"；若存在与 translationKey 同名的裸键（如 item.X=<文字>），第一次翻译就得到文字，
+# 再拼 ".name" 便查不到而显示成 "女仆妖精刷怪蛋.name"。ItemBlock 走 Block#getLocalizedName，
+# 使用 tile.<id>.name，与 item.* 键无关。
+import re as _re
+items_src = (ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid/registry/MaidItems.java").read_text(encoding="utf-8")
+m_ids = _re.search(r"REGISTERED_IDS\s*=\s*List\.of\((.*?)\);", items_src, _re.S)
+ids = _re.findall(r'"([a-z_0-9]+)"', m_ids.group(1)) if m_ids else []
+blocks_src = (ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid/block/MaidBlocks.java").read_text(encoding="utf-8")
+block_ids = set(_re.findall(r'"([a-z_0-9]+)"', blocks_src))
+block_ids |= {f"{color}_maid_bed" for color in ("pink", "white", "black", "yellow", "blue", "green", "purple")}
+bad_bare, bad_name = [], []
+for rid in ids:
+    if rid in block_ids:
+        k = f"tile.touhou_little_maid.{rid}.name"
+        if k not in kv or not kv[k].strip() or kv[k].endswith(".name"):
+            bad_name.append(k + "=" + kv.get(k, "<missing>"))
+        continue
+    bare = f"item.touhou_little_maid.{rid}"
+    k = bare + ".name"
+    if bare in kv:
+        bad_bare.append(bare + "=" + kv[bare])
+    if k not in kv or not kv[k].strip() or kv[k].endswith(".name") or kv[k].startswith(("item.", "tile.")):
+        bad_name.append(k + "=" + kv.get(k, "<missing>"))
+check("D1 非方块物品不得存在裸 item.<id> 键（会拼出 xxx.name）", not bad_bare, " | ".join(bad_bare[:5]))
+check("D2 全部注册物品的 .name 键存在且非原始键", not bad_name, " | ".join(bad_name[:5]))
+
 print(f"\n========== 结果: {PASS} PASS / {FAIL} FAIL ==========")
 raise SystemExit(1 if FAIL else 0)

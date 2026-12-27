@@ -209,12 +209,18 @@ def main():
     check("死亡坐标消息用翻译键 + 灰色样式而非裸调试串",
           "message.touhou_little_maid.tombstone.death_position" in mt2
           and "new TextComponentTranslation(" in mt2 and "TextFormatting.GRAY" in mt2)
+    check("死亡提示含可读女仆称呼与本地化维度名（r51）",
+          "maidDisplayName(maid)" in mt2 and "dimensionText(maid, dimId)" in mt2
+          and "tombstone.death_maid_custom" in mt2)
     for f in ("zh_cn.lang", "en_us.lang"):
         lang = read(RES / "lang" / f)
-        check(f"{f} 含 message.touhou_little_maid.tombstone.death_position（带两个 %s）",
-              "message.touhou_little_maid.tombstone.death_position=" in lang
-              and lang.split("message.touhou_little_maid.tombstone.death_position=")[1]
-              .split("\n")[0].count("%s") == 2)
+        line = lang.split("message.touhou_little_maid.tombstone.death_position=")[1].split("\n")[0] \
+            if "message.touhou_little_maid.tombstone.death_position=" in lang else ""
+        check(f"{f} 含 message.touhou_little_maid.tombstone.death_position（6 个位置参数）",
+              all(f"%{i}$s" in line for i in range(1, 7)))
+        kw = ("墓碑", "白狐卷轴") if f == "zh_cn.lang" else ("tombstone", "White Fox Scroll")
+        check(f"{f} 死亡提示含墓碑与白狐卷轴关键词",
+              all(k in line for k in kw))
 
     print(f"\nRESULT: {PASS} PASS / {FAIL} FAIL")
     return 1 if FAIL else 0

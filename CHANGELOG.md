@@ -1,5 +1,20 @@
 # Changelog
 
+### r51 · 物品显示名与女仆死亡提示修复（2026-12-27）
+
+- **主 jar**：`aebe1c0508e3c22883b8d4fa7946ab5ca47584a4531b07e4a9bcb22ba7a5c374`（class major 69）。回退首选 r50（`b75dae7c622b4e555c88d27f12e4b4cb55503547d6262506f19b75376d82b9da`，手册配方图标格版式）。r50 及以前全部发布包与回滚物原样保留。
+- **用户方向**：「部分物品的显示名称还是有点问题，还有女仆的死亡提示，请迅速完善好」。
+- **物品显示名修复**：
+  - 根因：1.12.2 的 `Item#getItemStackDisplayName` 先 `I18n.translateToLocal(translationKey)` 再拼 `.name`。lang 里同时存在裸键 `item.touhou_little_maid.fairy_spawn_egg=女仆妖精刷怪蛋` 时，第一次翻译就返回文字，再拼 `.name` 查不到键 → 游戏内显示「女仆妖精刷怪蛋.name」。同批清理 7 色女仆床遗留的裸 `item.*` 键（床本身走 `tile.*.name`）。
+  - 补齐 `entity.touhou_little_maid.tombstone.name`、`entity.touhou_little_maid.fishing_hook.name`（1.12.2 实体名键为 `entity.<name>.name`），墓碑/浮漂不再显示原始键。
+  - 英文方块名与上游 `block.*` 对齐：`garage_kit` = Garage Kit、`gomoku` = Gomoku、`cchess` = Xiangqi (Chinese Chess)、`wchess` = Chess；手册英文标题同步。`gen_block_assets.py` 的键盘中文名改为「电子琴」。
+  - 门禁 `verify_mod_name_consistency.py` 从 9 项扩到 11 项：新增「非方块物品不得存在裸 item.<id> 键」「全部注册物品的 .name 键存在且非原始键」（D1/D2）。
+- **女仆死亡提示**：
+  - 旧提示把 `maid.getDisplayName()` 与裸调试串 `[name:"..", x:.., y:.., z:.., dim:..]` 塞进「女仆 %s 的死亡记录：%s」，玩家看到的是「女仆 女仆 的死亡记录：[name:...]」。
+  - 改为可读文案：`%1$s死亡了，墓碑位于 %2$s, %3$s, %4$s（%5$s），可用白狐卷轴定位 %6$s`；女仆称呼有自定义名显示「女仆「名字」」，否则用本地化实体名；维度显示「主世界/下界/末地」（模组维度回退 dimId）；末尾保留旅行地图可解析的 `[name:.., dim:..]` 串（第 6 参数）。中英双语键同步。
+  - 门禁 `verify_r36_display_tombstone.py` 更新为校验 6 个位置参数、女仆称呼/维度本地化辅助方法与中英关键词（57/0）。
+- **验证**：离线 JDK 25 `jar test` BUILD SUCCESSFUL（class major 69）、JUnit **260/260**（44 类）；`verify_all` **192/7/2**（201 脚本，7 项均为固定缺 PIL/numpy 环境项）；`verify_mod_name_consistency` **11/0**、`verify_r36_display_tombstone` **57/0**、`verify_lang_coverage` 0 问题、`verify_altar_r48` 51/0、`verify_manual_port` 58/0。本轮未重跑真机 AI 86 题与 Patchouli 截图（改动为 lang/manual 文本与死亡提示，离线已覆盖显示名解析逻辑）。
+
 ### r50 · 手册配方版式重做：原生模板图标格 + 中文标题 + 索引/预览超框修复（2026-12-27）
 
 - **主 jar**：`b75dae7c622b4e555c88d27f12e4b4cb55503547d6262506f19b75376d82b9da`（class major 69）。回退首选 r49（`1a01d90782210a2059f2c2826624e8c4191edb96b5bb2db4ab5ed025d37d24fd`，祭坛模型与还原）、r48（`fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d`，祭坛逻辑补完）。r49 及以前全部发布包与回滚物原样保留。

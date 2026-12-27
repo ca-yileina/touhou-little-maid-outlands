@@ -53,7 +53,7 @@ BEDS = {
 # 方块名 -> 中文名
 NAMES_ZH = {
     "bookshelf": "书架",
-    "keyboard": "键盘",
+    "keyboard": "电子琴",
     "computer": "电脑",
     "pink_maid_bed": "粉色女仆床",
     "white_maid_bed": "白色女仆床",
