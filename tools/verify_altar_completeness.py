@@ -103,8 +103,8 @@ def main():
     import json
     idx = json.loads((book / "zh_cn/entries/overview/altar_recipes.json").read_text(encoding="utf-8"))
     idx_en = json.loads((book / "en_us/entries/overview/altar_recipes.json").read_text(encoding="utf-8"))
-    anchors = {p.get("anchor") for p in idx["pages"] if p.get("type") == "spotlight"}
-    anchors_en = {p.get("anchor") for p in idx_en["pages"] if p.get("type") == "spotlight"}
+    anchors = {p.get("anchor") for p in idx["pages"] if p.get("type") == "altar_recipe"}
+    anchors_en = {p.get("anchor") for p in idx_en["pages"] if p.get("type") == "altar_recipe"}
     check("手册配方索引双语覆盖全部 45 条", anchors == local_ids and anchors_en == local_ids)
     altar_entry = json.loads((book / "zh_cn/entries/overview/multiblocks_altar.json").read_text(encoding="utf-8"))
     check("祭坛手册有 multiblock 交互预览与眼睛按钮",

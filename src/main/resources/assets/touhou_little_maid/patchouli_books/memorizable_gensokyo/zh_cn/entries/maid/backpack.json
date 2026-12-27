@@ -17,22 +17,46 @@
       "text": "装备了小背包的女仆"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_backpack_big",
-      "title": "祭坛配方",
-      "text": "消耗：0.3 Power$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)minecraft:wool:7"
+      "type": "altar_recipe",
+      "header": "大背包",
+      "powerText": "消耗 0.30 Power",
+      "resultItem": "touhou_little_maid:maid_backpack_big",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: maid_backpack_big",
+      "item0": "minecraft:wool:7",
+      "item1": "minecraft:wool:7",
+      "item2": "minecraft:wool:7",
+      "item3": "minecraft:wool:7",
+      "item4": "ore:gemDiamond,minecraft:diamond",
+      "item5": "minecraft:wool:7"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_backpack_middle",
-      "title": "祭坛配方",
-      "text": "消耗：0.2 Power$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)minecraft:wool:6"
+      "type": "altar_recipe",
+      "header": "中背包",
+      "powerText": "消耗 0.20 Power",
+      "resultItem": "touhou_little_maid:maid_backpack_middle",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: maid_backpack_middle",
+      "item0": "minecraft:wool:6",
+      "item1": "minecraft:wool:6",
+      "item2": "minecraft:wool:6",
+      "item3": "minecraft:wool:6",
+      "item4": "ore:ingotGold,minecraft:gold_ingot",
+      "item5": "minecraft:wool:6"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_backpack_small",
-      "title": "祭坛配方",
-      "text": "消耗：0.1 Power$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:wool:14"
+      "type": "altar_recipe",
+      "header": "小背包",
+      "powerText": "消耗 0.10 Power",
+      "resultItem": "touhou_little_maid:maid_backpack_small",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: maid_backpack_small",
+      "item0": "minecraft:wool:14",
+      "item1": "minecraft:wool:14",
+      "item2": "minecraft:wool:14",
+      "item3": "minecraft:wool:14",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:wool:14"
     }
   ]
 }

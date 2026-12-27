@@ -10,10 +10,18 @@
       "text": "Use the Servant Bell to recall your loaded maids within 32 blocks."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:servant_bell",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:nuggetGold,minecraft:gold_nugget$(br2)$(li)ore:nuggetGold,minecraft:gold_nugget$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick"
+      "type": "altar_recipe",
+      "header": "Servant Bell",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:servant_bell",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: servant_bell",
+      "item0": "ore:ingotGold,minecraft:gold_ingot",
+      "item1": "ore:ingotGold,minecraft:gold_ingot",
+      "item2": "ore:nuggetGold,minecraft:gold_nugget",
+      "item3": "ore:nuggetGold,minecraft:gold_nugget",
+      "item4": "ore:stickWood,minecraft:stick",
+      "item5": "ore:stickWood,minecraft:stick"
     }
   ]
 }

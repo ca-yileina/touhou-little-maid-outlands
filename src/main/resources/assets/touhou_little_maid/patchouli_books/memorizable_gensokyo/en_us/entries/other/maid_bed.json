@@ -17,10 +17,18 @@
       "text": "26.1.2 reference illustration. Maid sleeping in bed."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:pink_maid_bed",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)minecraft:wool:6$(br2)$(li)ore:plankWood,minecraft:planks"
+      "type": "altar_recipe",
+      "header": "Pink Maid Bed",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:pink_maid_bed",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: pink_maid_bed",
+      "item0": "minecraft:wool:6",
+      "item1": "ore:plankWood,minecraft:planks",
+      "item2": "",
+      "item3": "",
+      "item4": "",
+      "item5": ""
     }
   ]
 }

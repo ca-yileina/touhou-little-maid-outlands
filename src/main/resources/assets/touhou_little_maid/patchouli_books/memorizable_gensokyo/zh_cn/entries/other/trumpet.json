@@ -10,10 +10,18 @@
       "text": "按住右键约一秒吹响号角，为 32 格范围内已加载的自家女仆重新设定活动中心。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:trumpet",
-      "title": "祭坛配方",
-      "text": "消耗：0.2 Power$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:noteblock"
+      "type": "altar_recipe",
+      "header": "小号",
+      "powerText": "消耗 0.20 Power",
+      "resultItem": "touhou_little_maid:trumpet",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: trumpet",
+      "item0": "ore:ingotGold,minecraft:gold_ingot",
+      "item1": "ore:ingotGold,minecraft:gold_ingot",
+      "item2": "ore:ingotIron,minecraft:iron_ingot",
+      "item3": "ore:ingotIron,minecraft:iron_ingot",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:noteblock"
     }
   ]
 }

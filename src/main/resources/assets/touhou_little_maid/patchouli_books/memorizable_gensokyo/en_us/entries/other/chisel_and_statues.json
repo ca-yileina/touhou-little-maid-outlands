@@ -14,10 +14,18 @@
       "text": "The player needs to hold a photo of the maid in their offhand, with the mainhand holding the chisel, then right-click the lower left corner of the multi-block structure to engrave the maid in the photo."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:chisel",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:dyeYellow,minecraft:dye:11$(br2)$(li)ore:dyeRed,minecraft:dye:1"
+      "type": "altar_recipe",
+      "header": "Chisel",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:chisel",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: chisel",
+      "item0": "ore:stickWood,minecraft:stick",
+      "item1": "ore:stickWood,minecraft:stick",
+      "item2": "ore:ingotIron,minecraft:iron_ingot",
+      "item3": "ore:ingotIron,minecraft:iron_ingot",
+      "item4": "ore:dyeYellow,minecraft:dye:11",
+      "item5": "ore:dyeRed,minecraft:dye:1"
     }
   ]
 }

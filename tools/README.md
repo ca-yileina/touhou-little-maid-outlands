@@ -2,7 +2,7 @@
 
 **这里的脚本不参与构建**，都是可重复执行的辅助工具：资源生成、上游对照、离线校验、预览渲染。
 需要 Python 3.9+，多数只读仓库内文件，不联网（除标注「需上游源码」的脚本）。
-当前基线为 **r48（2026-12-27）**；`verify_all.py` 为统一入口，全量通过基线 192 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP（201 脚本）。
+当前基线为 **r50（2026-12-27）**；`verify_all.py` 为统一入口，全量通过基线 192 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP（201 脚本）。
 
 > ## 关于脚本里的路径（build141 起已统一）
 >
@@ -47,7 +47,7 @@
 | `verify_r44_combat_horde.py` | r44 群战与蜘蛛手感（CombatFeel/LOS 缓存/寻路计数） | 32 项 |
 | `verify_r45_usability.py` | r45 好用四组（P 点 HUD/提示/命令/模型引擎开关） | 65 项 |
 | `verify_r47_core_fixes.py` | r47 核心修复（AI 战斗 P0 + BEDROCK P0 + P1 渲染） | 25 项 |
-| `verify_manual_port.py` | Patchouli 手册联动与祭坛闭环 | 56 项 |
+| `verify_manual_port.py` | Patchouli 手册联动、原生祭坛模板页与闭环 | 58 项 |
 | `verify_altar_completeness.py` | 祭坛完整度与配方索引 | 22 项 |
 | `verify_altar_r48.py` | r48 祭坛补完（命令参数 / Patchouli 反射 / 短配方反馈 / 周期校验 / reborn 预校验 / 音效 / 手册一致性） | 51 项 |
 | `verify_altar_model_parity.py` | r49 祭坛外观（上游 220-cube 模型与贴图一致性 / 四朝向旋转 / 38 格替换与还原 / TESR 混合与绑定） | 22 项 |

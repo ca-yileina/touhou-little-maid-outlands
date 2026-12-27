@@ -136,8 +136,9 @@ def main():
           and any(i.get("item") == "minecraft:book" for i in recipe.get("ingredients", [])))
 
     print("[E] 手册书页兼容 Patchouli 1.12.2 内建页面")
+    # altar_recipe 是本手册原生模板页（templates/altar_recipe.json，走 Patchouli 原生 PageTemplate）
     builtin = {"text", "crafting", "smelting", "entity", "image", "spotlight",
-               "link", "relations", "quest", "multiblock"}
+               "link", "relations", "quest", "multiblock", "altar_recipe"}
     bad = []
     pages_total = 0
     files = 0
@@ -150,7 +151,7 @@ def main():
                 if p.get("type") not in builtin:
                     bad.append(f"{f.name}:{p.get('type')}")
     check("中英文条目齐全（>=100 文件）", files >= 100, str(files))
-    check("全部书页均为 1.12.2 内建类型（含 multiblock，无 altar_recipe 自定义页）",
+    check("全部书页均为 1.12.2 内建类型或本手册原生 altar_recipe 模板页",
           not bad, str(bad[:5]))
     check("书页数量完整（>=250 页）", pages_total >= 250, str(pages_total))
 
@@ -309,13 +310,25 @@ def main():
     recipe_ids = set(re.findall(r'new Entry\("([^"]+)",', recipes_src))
     idx = entries["zh_cn"]["overview/altar_recipes"]
     idx_en = entries["en_us"]["overview/altar_recipes"]
-    spot = {p.get("anchor"): p for p in idx["pages"] if p.get("type") == "spotlight"}
-    spot_en = {p.get("anchor"): p for p in idx_en["pages"] if p.get("type") == "spotlight"}
+    spot = {p.get("anchor"): p for p in idx["pages"] if p.get("type") == "altar_recipe"}
+    spot_en = {p.get("anchor"): p for p in idx_en["pages"] if p.get("type") == "altar_recipe"}
     check("配方索引覆盖全部 45 条祭坛配方（中英一致）",
           len(recipe_ids) == 45 and set(spot) == recipe_ids and set(spot_en) == recipe_ids,
           f"all={len(recipe_ids)} zh={len(spot)} en={len(spot_en)}")
-    bad_ings = [aid for aid, p in spot.items() if "#c:" in p.get("text", "")]
-    check("配方页材料为 1.12.2 物品/OreDictionary 名", not bad_ings, str(bad_ings[:6]))
+    bad_ings = [aid for aid, p in spot.items() if "#c:" in json.dumps(p)]
+    check("配方页材料为 1.12.2 物品/OreDictionary 名（非 1.13+ #c: 标签）", not bad_ings, str(bad_ings[:6]))
+    ore_text = []
+    for lang in ("zh_cn", "en_us"):
+        for f in (RES / "patchouli_books/memorizable_gensokyo" / lang / "entries").rglob("*.json"):
+            for pg in json.loads(f.read_text(encoding="utf-8")).get("pages", []):
+                if "ore:" in str(pg.get("text", "")):
+                    ore_text.append(f.name)
+    check("全手册 text 字段不再把 ore: 字符串当纯文本清单展示", not ore_text, str(ore_text[:5]))
+    tzh = book_root / "zh_cn/templates/altar_recipe.json"
+    ten = book_root / "en_us/templates/altar_recipe.json"
+    check("原生模板 templates/altar_recipe.json 中英均存在且含 3×2+1 共 7 个带框/结果 item 组件",
+          tzh.is_file() and ten.is_file()
+          and sum(1 for c in json.loads(tzh.read_text(encoding="utf-8"))["components"] if c.get("type") == "item") == 8)
 
     book_meta = json.loads((book_root / "book.json").read_text(encoding="utf-8"))
     check("book.json version >= 3（旧玩家可收到手册更新提示）",

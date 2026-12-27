@@ -10,10 +10,18 @@
       "text": "女仆会在死后掉落胶片，胶片可在祭坛中合成来复活女仆。$(br2)胶片不会被火焰或熔岩烧毁。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_spawn_egg",
-      "title": "复活女仆",
-      "text": "消耗：0.5 Power$(br2)$(li)touhou_little_maid:film$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+      "type": "altar_recipe",
+      "header": "复活女仆",
+      "powerText": "消耗 0.50 Power",
+      "resultItem": "touhou_little_maid:maid_spawn_egg",
+      "note": "用你的女仆胶片复活原女仆。",
+      "idLine": "ID: reborn_maid",
+      "item0": "touhou_little_maid:film",
+      "item1": "ore:gemLapis,minecraft:dye:4",
+      "item2": "ore:ingotGold,minecraft:gold_ingot",
+      "item3": "ore:dustRedstone,minecraft:redstone",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:coal"
     }
   ]
 }

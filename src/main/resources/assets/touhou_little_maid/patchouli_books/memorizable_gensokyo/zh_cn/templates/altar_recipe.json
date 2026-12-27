@@ -1,0 +1,108 @@
+{
+  "components": [
+    {
+      "type": "header",
+      "x": 58,
+      "y": -8,
+      "text": "#header",
+      "centered": true,
+      "scale": 0.85
+    },
+    {
+      "type": "item",
+      "x": 2,
+      "y": 8,
+      "item": "touhou_little_maid:power_point",
+      "framed": false
+    },
+    {
+      "type": "text",
+      "x": 22,
+      "y": 12,
+      "text": "#powerText",
+      "maxWidth": 92,
+      "lineHeight": 9
+    },
+    {
+      "type": "item",
+      "x": 8,
+      "y": 32,
+      "item": "#item0",
+      "framed": true,
+      "linkedRecipe": false
+    },
+    {
+      "type": "item",
+      "x": 34,
+      "y": 32,
+      "item": "#item1",
+      "framed": true,
+      "linkedRecipe": false
+    },
+    {
+      "type": "item",
+      "x": 60,
+      "y": 32,
+      "item": "#item2",
+      "framed": true,
+      "linkedRecipe": false
+    },
+    {
+      "type": "item",
+      "x": 8,
+      "y": 58,
+      "item": "#item3",
+      "framed": true,
+      "linkedRecipe": false
+    },
+    {
+      "type": "item",
+      "x": 34,
+      "y": 58,
+      "item": "#item4",
+      "framed": true,
+      "linkedRecipe": false
+    },
+    {
+      "type": "item",
+      "x": 60,
+      "y": 58,
+      "item": "#item5",
+      "framed": true,
+      "linkedRecipe": false
+    },
+    {
+      "type": "header",
+      "x": 85,
+      "y": 45,
+      "text": "→",
+      "centered": true,
+      "scale": 1.25
+    },
+    {
+      "type": "item",
+      "x": 94,
+      "y": 47,
+      "item": "#resultItem",
+      "framed": true,
+      "linkedRecipe": true
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 88,
+      "text": "#note",
+      "maxWidth": 116,
+      "lineHeight": 9
+    },
+    {
+      "type": "text",
+      "x": 0,
+      "y": 112,
+      "text": "#idLine",
+      "maxWidth": 116,
+      "lineHeight": 9,
+      "colorStr": "555555"
+    }
+  ]
+}

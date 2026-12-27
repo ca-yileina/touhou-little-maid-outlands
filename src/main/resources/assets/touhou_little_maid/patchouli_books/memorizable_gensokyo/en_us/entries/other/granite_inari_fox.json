@@ -10,10 +10,18 @@
       "text": "The Granite Inari Fox prevents natural fairy maid spawns within a spherical radius of 48 blocks."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:scarecrow",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:stone:1$(br2)$(li)minecraft:stone:1$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone"
+      "type": "altar_recipe",
+      "header": "Granite Inari Fox",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:scarecrow",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: scarecrow",
+      "item0": "minecraft:hay_block",
+      "item1": "minecraft:hay_block",
+      "item2": "minecraft:stone:1",
+      "item3": "minecraft:stone:1",
+      "item4": "ore:dustRedstone,minecraft:redstone",
+      "item5": "ore:dustRedstone,minecraft:redstone"
     }
   ]
 }

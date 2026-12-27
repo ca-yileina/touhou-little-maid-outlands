@@ -10,10 +10,18 @@
       "text": "A bauble that can transport items. $(br2)You can right-click a chest with the gap to mark it, then open its GUI to make some settings, and finally place it in the maid's bauble inventory. $(br2)After this, the maid will take out/deposit the specified items \"wirelessly\" from the chest."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:wireless_io",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:enderpearl,minecraft:ender_pearl$(br2)$(li)ore:chestWood,minecraft:chest$(br2)$(li)minecraft:hopper"
+      "type": "altar_recipe",
+      "header": "Gap",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:wireless_io",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: wireless_io",
+      "item0": "ore:enderpearl,minecraft:ender_pearl",
+      "item1": "ore:chestWood,minecraft:chest",
+      "item2": "minecraft:hopper",
+      "item3": "",
+      "item4": "",
+      "item5": ""
     }
   ]
 }

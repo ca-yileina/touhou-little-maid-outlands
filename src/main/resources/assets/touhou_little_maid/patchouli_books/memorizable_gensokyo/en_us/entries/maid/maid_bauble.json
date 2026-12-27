@@ -13,52 +13,116 @@
       "text": "$(li)Protect Bauble: When the maid receives the corresponding damage, the damage event is canceled.$(li)Nimble Fabric: When a maid equipped with this bauble is hit by a projectile, she will teleport like an enderman."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:nimble_fabric",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:enderpearl,minecraft:ender_pearl$(br2)$(li)ore:wool,minecraft:wool"
+      "type": "altar_recipe",
+      "header": "Nimble Fabric",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:nimble_fabric",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: nimble_fabric",
+      "item0": "ore:enderpearl,minecraft:ender_pearl",
+      "item1": "ore:wool,minecraft:wool",
+      "item2": "",
+      "item3": "",
+      "item4": "",
+      "item5": ""
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:ultramarine_orb_elixir",
-      "title": "Altar Recipe",
-      "text": "Power: 0.3 Power$(br2)$(li)ore:gemEmerald,minecraft:emerald$(br2)$(li)ore:enderpearl,minecraft:ender_pearl$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dyeCyan,minecraft:dye:6"
+      "type": "altar_recipe",
+      "header": "Ultramarine Orb Elixir",
+      "powerText": "Power: 0.30",
+      "resultItem": "touhou_little_maid:ultramarine_orb_elixir",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: ultramarine_orb_elixir",
+      "item0": "ore:gemEmerald,minecraft:emerald",
+      "item1": "ore:enderpearl,minecraft:ender_pearl",
+      "item2": "ore:dyeCyan,minecraft:dye:6",
+      "item3": "ore:dyeCyan,minecraft:dye:6",
+      "item4": "ore:dyeCyan,minecraft:dye:6",
+      "item5": "ore:dyeCyan,minecraft:dye:6"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:drown_protect_bauble",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeLime,minecraft:dye:10$(br2)$(li)ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish:0$(br2)$(li)ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish:0$(br2)$(li)ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish:0$(br2)$(li)ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish:0"
+      "type": "altar_recipe",
+      "header": "Drown Protect Bauble",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:drown_protect_bauble",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: drown_protect_bauble",
+      "item0": "ore:cropNetherWart,minecraft:nether_wart",
+      "item1": "ore:dyeLime,minecraft:dye:10",
+      "item2": "ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish,minecraft:cooked_fish",
+      "item3": "ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish,minecraft:cooked_fish",
+      "item4": "ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish,minecraft:cooked_fish",
+      "item5": "ore:listAllfishraw,ore:listAllfishcooked,minecraft:fish,minecraft:cooked_fish"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:explosion_protect_bauble",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeOrange,minecraft:dye:14$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian"
+      "type": "altar_recipe",
+      "header": "Explosion Protect Bauble",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:explosion_protect_bauble",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: explosion_protect_bauble",
+      "item0": "ore:cropNetherWart,minecraft:nether_wart",
+      "item1": "ore:dyeOrange,minecraft:dye:14",
+      "item2": "ore:obsidian,minecraft:obsidian",
+      "item3": "ore:obsidian,minecraft:obsidian",
+      "item4": "ore:obsidian,minecraft:obsidian",
+      "item5": "ore:obsidian,minecraft:obsidian"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:fall_protect_bauble",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeYellow,minecraft:dye:11$(br2)$(li)ore:feather,minecraft:feather$(br2)$(li)ore:feather,minecraft:feather$(br2)$(li)ore:feather,minecraft:feather$(br2)$(li)ore:feather,minecraft:feather"
+      "type": "altar_recipe",
+      "header": "Fall Protect Bauble",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:fall_protect_bauble",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: fall_protect_bauble",
+      "item0": "ore:cropNetherWart,minecraft:nether_wart",
+      "item1": "ore:dyeYellow,minecraft:dye:11",
+      "item2": "ore:feather,minecraft:feather",
+      "item3": "ore:feather,minecraft:feather",
+      "item4": "ore:feather,minecraft:feather",
+      "item5": "ore:feather,minecraft:feather"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:fire_protect_bauble",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder"
+      "type": "altar_recipe",
+      "header": "Fire Protect Bauble",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:fire_protect_bauble",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: fire_protect_bauble",
+      "item0": "ore:cropNetherWart,minecraft:nether_wart",
+      "item1": "ore:dyeRed,minecraft:dye:1",
+      "item2": "minecraft:blaze_powder",
+      "item3": "minecraft:blaze_powder",
+      "item4": "minecraft:blaze_powder",
+      "item5": "minecraft:blaze_powder"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:magic_protect_bauble",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar"
+      "type": "altar_recipe",
+      "header": "Potion Protect Bauble",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:magic_protect_bauble",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: magic_protect_bauble",
+      "item0": "ore:cropNetherWart,minecraft:nether_wart",
+      "item1": "ore:dyeCyan,minecraft:dye:6",
+      "item2": "minecraft:sugar",
+      "item3": "minecraft:sugar",
+      "item4": "minecraft:sugar",
+      "item5": "minecraft:sugar"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:projectile_protect_bauble",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeBlue,minecraft:dye:4$(br2)$(li)minecraft:shield$(br2)$(li)minecraft:shield$(br2)$(li)minecraft:shield$(br2)$(li)minecraft:shield"
+      "type": "altar_recipe",
+      "header": "Projectile Protect Bauble",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:projectile_protect_bauble",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: projectile_protect_bauble",
+      "item0": "ore:cropNetherWart,minecraft:nether_wart",
+      "item1": "ore:dyeBlue,minecraft:dye:4",
+      "item2": "minecraft:shield",
+      "item3": "minecraft:shield",
+      "item4": "minecraft:shield",
+      "item5": "minecraft:shield"
     }
   ]
 }

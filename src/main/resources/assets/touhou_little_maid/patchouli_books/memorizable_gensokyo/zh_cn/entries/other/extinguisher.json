@@ -10,10 +10,18 @@
       "text": "配合女仆灭火模式进行使用的物品，玩家无法使用。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:extinguisher",
-      "title": "祭坛配方",
-      "text": "消耗：0.2 Power$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)ore:dyeOrange,minecraft:dye:14$(br2)$(li)ore:dyeRed,minecraft:dye:1"
+      "type": "altar_recipe",
+      "header": "灭火器",
+      "powerText": "消耗 0.20 Power",
+      "resultItem": "touhou_little_maid:extinguisher",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: extinguisher",
+      "item0": "minecraft:clay_ball",
+      "item1": "minecraft:clay_ball",
+      "item2": "minecraft:clay_ball",
+      "item3": "minecraft:clay_ball",
+      "item4": "ore:dyeOrange,minecraft:dye:14",
+      "item5": "ore:dyeRed,minecraft:dye:1"
     }
   ]
 }

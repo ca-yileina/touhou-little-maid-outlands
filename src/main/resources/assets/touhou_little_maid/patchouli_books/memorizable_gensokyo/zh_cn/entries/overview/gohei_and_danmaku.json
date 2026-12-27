@@ -17,16 +17,32 @@
       "text": "御币还是构建多方块祭坛的重要工具。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:hakurei_gohei",
-      "title": "祭坛配方",
-      "text": "消耗：0.15 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper"
+      "type": "altar_recipe",
+      "header": "博丽的御币",
+      "powerText": "消耗 0.15 Power",
+      "resultItem": "touhou_little_maid:hakurei_gohei",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: hakurei_gohei",
+      "item0": "ore:stickWood,minecraft:stick",
+      "item1": "ore:stickWood,minecraft:stick",
+      "item2": "ore:stickWood,minecraft:stick",
+      "item3": "minecraft:paper",
+      "item4": "minecraft:paper",
+      "item5": "minecraft:paper"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:sanae_gohei",
-      "title": "祭坛配方",
-      "text": "消耗：0.15 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper"
+      "type": "altar_recipe",
+      "header": "风祝的御币",
+      "powerText": "消耗 0.15 Power",
+      "resultItem": "touhou_little_maid:sanae_gohei",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: sanae_gohei",
+      "item0": "ore:stickWood,minecraft:stick",
+      "item1": "ore:stickWood,minecraft:stick",
+      "item2": "ore:stickWood,minecraft:stick",
+      "item3": "ore:stickWood,minecraft:stick",
+      "item4": "minecraft:paper",
+      "item5": "minecraft:paper"
     }
   ]
 }

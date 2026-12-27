@@ -10,10 +10,10 @@
     },
     {
       "type": "multiblock",
-      "name": "Altar Structure (rotatable preview)",
+      "name": "Altar",
       "multiblock_id": "touhou_little_maid:altar",
       "enable_visualize": true,
-      "text": "O = any log (18 blocks), R = red wool / red concrete (20 blocks). $(br2)Click the eye button at bottom right to overlay a ghost preview in the world; it rotates with your facing and follows your crosshair. Right-click a block to anchor it. $(br2)Layer coordinates are on the next page.",
+      "text": "O=logs x18, R=wool x20. $(br)Eye button previews in world.",
       "multiblock": {
         "pattern": [
           [
@@ -112,16 +112,32 @@
       "text": "Placing ingredients and crafting$(li)The 6 pillar tops (y=2 logs: O+(0,2,2), O+(0,2,5), O+(2,2,0), O+(5,2,0), O+(7,2,2), O+(7,2,5)) are the ingredient slots. Hold an ingredient and right-click a pillar top to place 1 item; sneak or use an empty hand to take it back.$(li)When the 2~6 items needed by a recipe are placed and you have enough Power, the altar consumes the Power and spawns the result at O+(3,2,3).$(li)If Power is short, the message shows the required and current values; refill Power and right-click any pillar top again to retry without taking items out.$(li)Once built, the altar is drawn as the upstream 3D altar model (torii and pillars replacing the visible logs/wool; original blocks are recorded in core data). Breaking any of the 38 blocks or an explosion collapses it: all 38 blocks are restored and the 6 stored items drop."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_spawn_egg",
-      "title": "Summon Maid",
-      "text": "Power: 0.5 Power$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+      "type": "altar_recipe",
+      "header": "Summon Maid",
+      "powerText": "Power: 0.50",
+      "resultItem": "touhou_little_maid:maid_spawn_egg",
+      "note": "Summons a new maid for you.",
+      "idLine": "ID: spawn_box",
+      "item0": "ore:gemDiamond,minecraft:diamond",
+      "item1": "ore:gemLapis,minecraft:dye:4",
+      "item2": "ore:ingotGold,minecraft:gold_ingot",
+      "item3": "ore:dustRedstone,minecraft:redstone",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:coal"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_spawn_egg",
-      "title": "Revive Maid",
-      "text": "Power: 0.5 Power$(br2)$(li)touhou_little_maid:film$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+      "type": "altar_recipe",
+      "header": "Revive Maid",
+      "powerText": "Power: 0.50",
+      "resultItem": "touhou_little_maid:maid_spawn_egg",
+      "note": "Revives the maid in your film.",
+      "idLine": "ID: reborn_maid",
+      "item0": "touhou_little_maid:film",
+      "item1": "ore:gemLapis,minecraft:dye:4",
+      "item2": "ore:ingotGold,minecraft:gold_ingot",
+      "item3": "ore:dustRedstone,minecraft:redstone",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:coal"
     },
     {
       "type": "text",

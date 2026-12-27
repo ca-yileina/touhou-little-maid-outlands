@@ -10,10 +10,10 @@
     },
     {
       "type": "multiblock",
-      "name": "祭坛结构（可旋转预览）",
+      "name": "祭坛结构",
       "multiblock_id": "touhou_little_maid:altar",
       "enable_visualize": true,
-      "text": "O = 任意原木（18 块），R = 红羊毛/红混凝土（20 块）。$(br2)点右下角「眼睛」按钮可在世界中叠加半透明投影，随玩家朝向旋转、跟随准星；右击方块可固定锚点。$(br2)下页有逐层坐标。",
+      "text": "O=原木×18，R=红羊毛×20。$(br)点眼睛按钮在世界里投影。",
       "multiblock": {
         "pattern": [
           [
@@ -112,16 +112,32 @@
       "text": "放入材料与合成$(li)6 个柱顶（y=2 的原木顶：O+(0,2,2)、O+(0,2,5)、O+(2,2,0)、O+(5,2,0)、O+(7,2,2)、O+(7,2,5)）是放料位。手持材料右键柱顶，每次放入 1 件；潜行或空手右键取出。$(li)放入该配方所需的 2~6 件材料且 P 点足够时自动合成，扣除 P 点后在 O+(3,2,3) 生成产物。$(li)P 点不足会提示所需与当前数值，补足后直接再右键任意柱顶即可重试，不必取下材料。$(li)建成后外观为上游祭坛 3D 模型（鸟居与木柱替换原木/红羊毛显示，原方块已记录在核心数据里）。挖掉 38 格中的任意一块或引爆即散架：全部 38 格还原为原来的原木/红羊毛，6 槽材料吐出。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_spawn_egg",
-      "title": "召唤女仆",
-      "text": "消耗：0.5 Power$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+      "type": "altar_recipe",
+      "header": "召唤女仆",
+      "powerText": "消耗 0.50 Power",
+      "resultItem": "touhou_little_maid:maid_spawn_egg",
+      "note": "在中心召唤属于你的新女仆。",
+      "idLine": "ID: spawn_box",
+      "item0": "ore:gemDiamond,minecraft:diamond",
+      "item1": "ore:gemLapis,minecraft:dye:4",
+      "item2": "ore:ingotGold,minecraft:gold_ingot",
+      "item3": "ore:dustRedstone,minecraft:redstone",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:coal"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_spawn_egg",
-      "title": "复活女仆",
-      "text": "消耗：0.5 Power$(br2)$(li)touhou_little_maid:film$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+      "type": "altar_recipe",
+      "header": "复活女仆",
+      "powerText": "消耗 0.50 Power",
+      "resultItem": "touhou_little_maid:maid_spawn_egg",
+      "note": "用你的女仆胶片复活原女仆。",
+      "idLine": "ID: reborn_maid",
+      "item0": "touhou_little_maid:film",
+      "item1": "ore:gemLapis,minecraft:dye:4",
+      "item2": "ore:ingotGold,minecraft:gold_ingot",
+      "item3": "ore:dustRedstone,minecraft:redstone",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:coal"
     },
     {
       "type": "text",

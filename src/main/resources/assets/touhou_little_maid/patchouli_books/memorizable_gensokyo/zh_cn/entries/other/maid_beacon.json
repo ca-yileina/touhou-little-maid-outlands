@@ -14,10 +14,18 @@
       "text": "储存和自动收集 P 点、通过界面选择增益是 26.1.2 的庭灯功能。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_beacon",
-      "title": "祭坛配方",
-      "text": "消耗：0.2 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:obsidian,minecraft:obsidian"
+      "type": "altar_recipe",
+      "header": "神社庭灯",
+      "powerText": "消耗 0.20 Power",
+      "resultItem": "touhou_little_maid:maid_beacon",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: maid_beacon",
+      "item0": "ore:plankWood,minecraft:planks",
+      "item1": "ore:dyeRed,minecraft:dye:1",
+      "item2": "ore:plankWood,minecraft:planks",
+      "item3": "ore:obsidian,minecraft:obsidian",
+      "item4": "ore:gemDiamond,minecraft:diamond",
+      "item5": "ore:obsidian,minecraft:obsidian"
     }
   ]
 }

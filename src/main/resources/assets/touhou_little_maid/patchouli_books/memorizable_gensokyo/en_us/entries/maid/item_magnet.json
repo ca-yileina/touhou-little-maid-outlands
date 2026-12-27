@@ -10,10 +10,18 @@
       "text": "A bauble that can expand the pickup range. $(br2)After being equipped, the maid's pickup range of items, arrows, experience orb, and power points will be greatly increased."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:item_magnet_bauble",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot"
+      "type": "altar_recipe",
+      "header": "Item Magnet",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:item_magnet_bauble",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: item_magnet_bauble",
+      "item0": "ore:dustRedstone,minecraft:redstone",
+      "item1": "ore:dustRedstone,minecraft:redstone",
+      "item2": "ore:dustRedstone,minecraft:redstone",
+      "item3": "ore:ingotIron,minecraft:iron_ingot",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "ore:ingotIron,minecraft:iron_ingot"
     }
   ]
 }

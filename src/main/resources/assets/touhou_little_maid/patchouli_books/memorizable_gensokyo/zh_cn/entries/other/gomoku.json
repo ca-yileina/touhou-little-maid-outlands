@@ -16,22 +16,46 @@
       ]
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:cchess",
-      "title": "祭坛配方",
-      "text": "消耗：0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+      "type": "altar_recipe",
+      "header": "中国象棋",
+      "powerText": "消耗 0.10 Power",
+      "resultItem": "touhou_little_maid:cchess",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: cchess",
+      "item0": "ore:plankWood,minecraft:planks",
+      "item1": "ore:plankWood,minecraft:planks",
+      "item2": "ore:plankWood,minecraft:planks",
+      "item3": "ore:dyeBlack,minecraft:dye",
+      "item4": "ore:dyeRed,minecraft:dye:1",
+      "item5": "ore:gemDiamond,minecraft:diamond"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:wchess",
-      "title": "祭坛配方",
-      "text": "消耗：0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemEmerald,minecraft:emerald"
+      "type": "altar_recipe",
+      "header": "国际象棋",
+      "powerText": "消耗 0.10 Power",
+      "resultItem": "touhou_little_maid:wchess",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: wchess",
+      "item0": "ore:plankWood,minecraft:planks",
+      "item1": "ore:plankWood,minecraft:planks",
+      "item2": "ore:plankWood,minecraft:planks",
+      "item3": "ore:dyeBlack,minecraft:dye",
+      "item4": "ore:dyeWhite,minecraft:dye:15",
+      "item5": "ore:gemEmerald,minecraft:emerald"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:gomoku",
-      "title": "祭坛配方",
-      "text": "消耗：0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+      "type": "altar_recipe",
+      "header": "五子棋",
+      "powerText": "消耗 0.10 Power",
+      "resultItem": "touhou_little_maid:gomoku",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: gomoku",
+      "item0": "ore:plankWood,minecraft:planks",
+      "item1": "ore:plankWood,minecraft:planks",
+      "item2": "ore:plankWood,minecraft:planks",
+      "item3": "ore:dyeBlack,minecraft:dye",
+      "item4": "ore:dyeWhite,minecraft:dye:15",
+      "item5": "ore:gemDiamond,minecraft:diamond"
     }
   ]
 }

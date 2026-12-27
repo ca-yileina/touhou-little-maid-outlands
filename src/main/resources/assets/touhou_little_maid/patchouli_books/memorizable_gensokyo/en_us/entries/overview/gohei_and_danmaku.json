@@ -17,16 +17,32 @@
       "text": "The gohei also is an important tool for building a multi-block altar."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:hakurei_gohei",
-      "title": "Altar Recipe",
-      "text": "Power: 0.15 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper"
+      "type": "altar_recipe",
+      "header": "Hakurei's Gohei",
+      "powerText": "Power: 0.15",
+      "resultItem": "touhou_little_maid:hakurei_gohei",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: hakurei_gohei",
+      "item0": "ore:stickWood,minecraft:stick",
+      "item1": "ore:stickWood,minecraft:stick",
+      "item2": "ore:stickWood,minecraft:stick",
+      "item3": "minecraft:paper",
+      "item4": "minecraft:paper",
+      "item5": "minecraft:paper"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:sanae_gohei",
-      "title": "Altar Recipe",
-      "text": "Power: 0.15 Power$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper"
+      "type": "altar_recipe",
+      "header": "Sanae's Gohei",
+      "powerText": "Power: 0.15",
+      "resultItem": "touhou_little_maid:sanae_gohei",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: sanae_gohei",
+      "item0": "ore:stickWood,minecraft:stick",
+      "item1": "ore:stickWood,minecraft:stick",
+      "item2": "ore:stickWood,minecraft:stick",
+      "item3": "ore:stickWood,minecraft:stick",
+      "item4": "minecraft:paper",
+      "item5": "minecraft:paper"
     }
   ]
 }

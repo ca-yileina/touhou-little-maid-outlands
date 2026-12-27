@@ -16,16 +16,32 @@
       ]
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:red_fox_scroll",
-      "title": "祭坛配方",
-      "text": "消耗：0.1 Power$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+      "type": "altar_recipe",
+      "header": "红狐狸卷轴",
+      "powerText": "消耗 0.10 Power",
+      "resultItem": "touhou_little_maid:red_fox_scroll",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: red_fox_scroll",
+      "item0": "minecraft:paper",
+      "item1": "minecraft:paper",
+      "item2": "minecraft:paper",
+      "item3": "minecraft:paper",
+      "item4": "ore:dyeRed,minecraft:dye:1",
+      "item5": "ore:gemDiamond,minecraft:diamond"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:white_fox_scroll",
-      "title": "祭坛配方",
-      "text": "消耗：0.1 Power$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)ore:dyeWhite,minecraft:dye:15$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+      "type": "altar_recipe",
+      "header": "白狐狸卷轴",
+      "powerText": "消耗 0.10 Power",
+      "resultItem": "touhou_little_maid:white_fox_scroll",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: white_fox_scroll",
+      "item0": "minecraft:paper",
+      "item1": "minecraft:paper",
+      "item2": "minecraft:paper",
+      "item3": "minecraft:paper",
+      "item4": "ore:dyeWhite,minecraft:dye:15",
+      "item5": "ore:gemDiamond,minecraft:diamond"
     }
   ]
 }

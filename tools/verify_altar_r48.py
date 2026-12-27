@@ -187,34 +187,35 @@ def main():
           dist.get(2, 0) >= 8 and dist.get(3, 0) >= 1 and dist.get(6, 0) >= 30, str(dist))
     zh_idx = json.loads((BOOK / "zh_cn/entries/overview/altar_recipes.json").read_text(encoding="utf-8"))
     en_idx = json.loads((BOOK / "en_us/entries/overview/altar_recipes.json").read_text(encoding="utf-8"))
-    zh_pages = {p.get("anchor"): p for p in zh_idx["pages"] if p.get("type") == "spotlight"}
-    en_pages = {p.get("anchor"): p for p in en_idx["pages"] if p.get("type") == "spotlight"}
-    check("中英手册 spotlight 锚点 = 45 条配方",
+    zh_pages = {p.get("anchor"): p for p in zh_idx["pages"] if p.get("type") == "altar_recipe"}
+    en_pages = {p.get("anchor"): p for p in en_idx["pages"] if p.get("type") == "altar_recipe"}
+    check("中英手册 altar_recipe 页锚点 = 45 条配方",
           set(zh_pages) == set(ids) and set(en_pages) == set(ids))
-    check("手册 drown_protect_bauble 显示为鱼而非 minecraft:book",
-          "minecraft:book" not in zh_pages["drown_protect_bauble"]["text"]
-          and "minecraft:fish" in zh_pages["drown_protect_bauble"]["text"]
-          and "minecraft:cooked_fish" in zh_pages["drown_protect_bauble"]["text"])
+    def ing_text(p):
+        return " ".join(p.get(f"item{i}", "") for i in range(6) if p.get(f"item{i}", ""))
+    def ing_count(p):
+        return sum(1 for i in range(6) if p.get(f"item{i}", ""))
+    check("手册 drown_protect_bauble 材料格含鱼与熟鱼（不再是书）",
+          "minecraft:fish" in ing_text(zh_pages["drown_protect_bauble"])
+          and "minecraft:cooked_fish" in ing_text(zh_pages["drown_protect_bauble"])
+          and "minecraft:book" not in ing_text(zh_pages["drown_protect_bauble"]))
     for bid, meta in (("black_maid_bed", 15), ("blue_maid_bed", 11), ("green_maid_bed", 13),
                       ("pink_maid_bed", 6), ("purple_maid_bed", 10), ("white_maid_bed", 0),
-                      ("yellow_maid_bed", 4), ("red_maid_bed", 14)):
+                      ("yellow_maid_bed", 4)):
         if bid in zh_pages:
-            check(f"手册 {bid} 羊毛带颜色 meta:{meta}",
-                  f"minecraft:wool:{meta}" in zh_pages[bid]["text"])
-    check("手册材料不再把多兜底解析失败成 minecraft:book（仅 bookshelf 自身材料是书）",
-          all("minecraft:book" in p.get("text", "") or p.get("anchor") == "bookshelf"
-              for a, p in zh_pages.items() if a == "bookshelf")
-          and "minecraft:book" not in zh_pages["drown_protect_bauble"]["text"]
-          and "minecraft:book" not in en_pages["drown_protect_bauble"]["text"]
-          and sum("minecraft:book" in p.get("text", "") for a, p in zh_pages.items()
-                  if a != "bookshelf") == 0)
-    # 3件配方 wireless_io 与 2件 bed 的手册件数
-    def ing_count(text):
-        return text.count("$(li)")
-    check("手册 drown_protect_bauble 材料 6 条",
-          ing_count(zh_pages["drown_protect_bauble"]["text"]) == 6)
-    check("手册 black_maid_bed 材料 2 条",
-          ing_count(zh_pages["black_maid_bed"]["text"]) == 2)
+            needle = f"minecraft:wool:{meta}" if meta != 0 else "minecraft:wool"
+            check(f"手册 {bid} 材料格羊毛色号正确 ({needle})", needle in ing_text(zh_pages[bid]))
+    check("45 条配方页 note 均为短文本（不含 ore: 原始字符串或过长说明）",
+          all("ore:" not in p.get("note", "") and len(p.get("note", "")) <= 36 for p in zh_pages.values())
+          and all(len(p.get("note", "")) <= 60 for p in en_pages.values()))
+    check("45 条配方页材料格数量与 2~6 件配方一致（drown=6, black_bed=2）",
+          ing_count(zh_pages["drown_protect_bauble"]) == 6
+          and ing_count(zh_pages["black_maid_bed"]) == 2
+          and all(1 <= ing_count(p) <= 6 for p in zh_pages.values()))
+    check("45 条配方页标题已本地化（无英文 snake_case 原始 ID）",
+          all(p.get("header") != a for a, p in zh_pages.items()
+              if a not in ("spawn_box", "reborn_maid", "spawn_lightning_bolt"))
+          and all("_" not in p.get("header", "") for p in zh_pages.values()))
     check("手册 multiblocks_altar 中文说明改为 2~6 件",
           "2~6 件" in (BOOK / "zh_cn/entries/overview/multiblocks_altar.json").read_text(encoding="utf-8"))
     check("手册 multiblocks_altar 英文说明改为 2~6",

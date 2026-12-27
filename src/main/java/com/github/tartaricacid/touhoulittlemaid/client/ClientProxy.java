@@ -270,6 +270,7 @@ public final class ClientProxy extends CommonProxy {
         MaidV94Probe.installIfRequested();
         // r49 祭坛外观与还原取证探针：仅 TLM_ALTAR_PROBE=1 生效，自动 shutdown
         AltarRenderProbe.installIfRequested();
+        BookShotProbe.installIfRequested();
     }
 
     /**

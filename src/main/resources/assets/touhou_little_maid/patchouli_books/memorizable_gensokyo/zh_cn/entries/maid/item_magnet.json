@@ -10,10 +10,18 @@
       "text": "能够拓展拾取范围的饰品$(br2)装备上此饰品后，女仆拾取物品、箭、经验球、P点的范围将大大增加"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:item_magnet_bauble",
-      "title": "祭坛配方",
-      "text": "消耗：0.2 Power$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot"
+      "type": "altar_recipe",
+      "header": "物品磁铁",
+      "powerText": "消耗 0.20 Power",
+      "resultItem": "touhou_little_maid:item_magnet_bauble",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: item_magnet_bauble",
+      "item0": "ore:dustRedstone,minecraft:redstone",
+      "item1": "ore:dustRedstone,minecraft:redstone",
+      "item2": "ore:dustRedstone,minecraft:redstone",
+      "item3": "ore:ingotIron,minecraft:iron_ingot",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "ore:ingotIron,minecraft:iron_ingot"
     }
   ]
 }

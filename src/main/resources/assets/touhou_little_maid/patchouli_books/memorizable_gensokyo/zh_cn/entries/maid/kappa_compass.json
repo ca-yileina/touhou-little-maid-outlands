@@ -14,10 +14,18 @@
       "text": "手持罗盘右击方块标记坐标，再右击女仆写入。启用 Home 模式后，女仆会在该地点附近活动。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:kappa_compass",
-      "title": "祭坛配方",
-      "text": "消耗：0.1 Power$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone"
+      "type": "altar_recipe",
+      "header": "河童的罗盘",
+      "powerText": "消耗 0.10 Power",
+      "resultItem": "touhou_little_maid:kappa_compass",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: kappa_compass",
+      "item0": "ore:obsidian,minecraft:obsidian",
+      "item1": "ore:obsidian,minecraft:obsidian",
+      "item2": "ore:obsidian,minecraft:obsidian",
+      "item3": "ore:dyeCyan,minecraft:dye:6",
+      "item4": "ore:dustRedstone,minecraft:redstone",
+      "item5": "ore:dustRedstone,minecraft:redstone"
     }
   ]
 }

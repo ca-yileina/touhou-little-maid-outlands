@@ -106,13 +106,15 @@ def main():
           and 'apiClass.getField("instance")' in reg)
     meta = json.loads((BOOK / "book.json").read_text(encoding="utf-8"))
     check("book.json version >= 3", meta.get("version", 0) >= 3)
-    check("孤儿模板 altar_recipe.json 已移除",
-          not (BOOK / "zh_cn/templates/altar_recipe.json").exists()
-          and not (BOOK / "en_us/templates/altar_recipe.json").exists())
+    check("原生模板 templates/altar_recipe.json 双语存在且组件类型合法",
+          (BOOK / "zh_cn/templates/altar_recipe.json").is_file()
+          and (BOOK / "en_us/templates/altar_recipe.json").is_file()
+          and all(c.get("type") in {"header", "item", "text"} for c in
+                  json.loads((BOOK / "zh_cn/templates/altar_recipe.json").read_text(encoding="utf-8"))["components"]))
     for lang in ("zh_cn", "en_us"):
         d = json.loads((BOOK / lang / "entries/overview/altar_recipes.json").read_text(encoding="utf-8"))
-        anchors = [p.get("anchor") for p in d["pages"] if p.get("type") == "spotlight"]
-        check(f"{lang} 配方索引 45 条且无重复锚点",
+        anchors = [p.get("anchor") for p in d["pages"] if p.get("type") == "altar_recipe"]
+        check(f"{lang} 配方索引 45 条 altar_recipe 模板页且无重复锚点",
               len(anchors) == 45 and len(set(anchors)) == 45)
     guide = (ROOT / "上手指南.txt").read_text(encoding="utf-8")
     check("上手指南含祭坛搭建与配方查询命令",

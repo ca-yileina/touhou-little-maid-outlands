@@ -17,22 +17,46 @@
       "text": "Maid with a small backpack."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_backpack_big",
-      "title": "Altar Recipe",
-      "text": "Power: 0.3 Power$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)minecraft:wool:7"
+      "type": "altar_recipe",
+      "header": "Big Backpack",
+      "powerText": "Power: 0.30",
+      "resultItem": "touhou_little_maid:maid_backpack_big",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: maid_backpack_big",
+      "item0": "minecraft:wool:7",
+      "item1": "minecraft:wool:7",
+      "item2": "minecraft:wool:7",
+      "item3": "minecraft:wool:7",
+      "item4": "ore:gemDiamond,minecraft:diamond",
+      "item5": "minecraft:wool:7"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_backpack_middle",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)minecraft:wool:6"
+      "type": "altar_recipe",
+      "header": "Middle Backpack",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:maid_backpack_middle",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: maid_backpack_middle",
+      "item0": "minecraft:wool:6",
+      "item1": "minecraft:wool:6",
+      "item2": "minecraft:wool:6",
+      "item3": "minecraft:wool:6",
+      "item4": "ore:ingotGold,minecraft:gold_ingot",
+      "item5": "minecraft:wool:6"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_backpack_small",
-      "title": "Altar Recipe",
-      "text": "Power: 0.1 Power$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)minecraft:wool:14$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:wool:14"
+      "type": "altar_recipe",
+      "header": "Small Backpack",
+      "powerText": "Power: 0.10",
+      "resultItem": "touhou_little_maid:maid_backpack_small",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: maid_backpack_small",
+      "item0": "minecraft:wool:14",
+      "item1": "minecraft:wool:14",
+      "item2": "minecraft:wool:14",
+      "item3": "minecraft:wool:14",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:wool:14"
     }
   ]
 }

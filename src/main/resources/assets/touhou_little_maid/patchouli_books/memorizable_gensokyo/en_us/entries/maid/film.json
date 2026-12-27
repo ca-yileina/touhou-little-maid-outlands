@@ -10,10 +10,18 @@
       "text": "The maid will drop a film after death, and the film can be used in an altar to resurrect the maid.$(br2)Film cannot be destroyed by fire or lava."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_spawn_egg",
-      "title": "Revive Maid",
-      "text": "Power: 0.5 Power$(br2)$(li)touhou_little_maid:film$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+      "type": "altar_recipe",
+      "header": "Revive Maid",
+      "powerText": "Power: 0.50",
+      "resultItem": "touhou_little_maid:maid_spawn_egg",
+      "note": "Revives the maid in your film.",
+      "idLine": "ID: reborn_maid",
+      "item0": "touhou_little_maid:film",
+      "item1": "ore:gemLapis,minecraft:dye:4",
+      "item2": "ore:ingotGold,minecraft:gold_ingot",
+      "item3": "ore:dustRedstone,minecraft:redstone",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:coal"
     }
   ]
 }

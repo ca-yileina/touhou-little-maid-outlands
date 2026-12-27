@@ -10,10 +10,18 @@
       "text": "The picnic basket stores food. Place it, then use it to open and stock it. Nearby idle maids in Home mode can stop by to eat."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:picnic_basket",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:chestWood,minecraft:chest$(br2)$(li)minecraft:reeds$(br2)$(li)minecraft:reeds$(br2)$(li)minecraft:reeds$(br2)$(li)minecraft:reeds$(br2)$(li)ore:carpet,minecraft:carpet"
+      "type": "altar_recipe",
+      "header": "Picnic Basket",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:picnic_basket",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: picnic_basket",
+      "item0": "ore:chestWood,minecraft:chest",
+      "item1": "minecraft:reeds",
+      "item2": "minecraft:reeds",
+      "item3": "minecraft:reeds",
+      "item4": "minecraft:reeds",
+      "item5": "ore:carpet,minecraft:carpet"
     }
   ]
 }

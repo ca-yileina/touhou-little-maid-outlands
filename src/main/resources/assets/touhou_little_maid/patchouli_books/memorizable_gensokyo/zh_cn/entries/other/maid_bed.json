@@ -17,10 +17,18 @@
       "text": "26.1.2 界面对照。 睡在床上的女仆。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:pink_maid_bed",
-      "title": "祭坛配方",
-      "text": "消耗：0.2 Power$(br2)$(li)minecraft:wool:6$(br2)$(li)ore:plankWood,minecraft:planks"
+      "type": "altar_recipe",
+      "header": "粉色女仆床",
+      "powerText": "消耗 0.20 Power",
+      "resultItem": "touhou_little_maid:pink_maid_bed",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: pink_maid_bed",
+      "item0": "minecraft:wool:6",
+      "item1": "ore:plankWood,minecraft:planks",
+      "item2": "",
+      "item3": "",
+      "item4": "",
+      "item5": ""
     }
   ]
 }

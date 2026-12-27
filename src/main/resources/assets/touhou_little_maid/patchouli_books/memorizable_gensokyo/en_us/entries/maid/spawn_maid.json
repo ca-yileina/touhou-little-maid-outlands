@@ -13,10 +13,18 @@
       "text": "By default a new player also receives a Smart Slab. Use it on the ground to summon a maid. In creative mode you can use a maid spawn egg. $(br2)Right-click your maid with an empty hand to open her menu."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_spawn_egg",
-      "title": "Summon Maid",
-      "text": "Power: 0.5 Power$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+      "type": "altar_recipe",
+      "header": "Summon Maid",
+      "powerText": "Power: 0.50",
+      "resultItem": "touhou_little_maid:maid_spawn_egg",
+      "note": "Summons a new maid for you.",
+      "idLine": "ID: spawn_box",
+      "item0": "ore:gemDiamond,minecraft:diamond",
+      "item1": "ore:gemLapis,minecraft:dye:4",
+      "item2": "ore:ingotGold,minecraft:gold_ingot",
+      "item3": "ore:dustRedstone,minecraft:redstone",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:coal"
     }
   ]
 }

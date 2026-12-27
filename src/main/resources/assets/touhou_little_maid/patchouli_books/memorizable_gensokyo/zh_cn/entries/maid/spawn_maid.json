@@ -13,10 +13,18 @@
       "text": "默认首次进入世界时还会收到初始魂符。手持魂符右击地面即可召唤。创造模式也可使用女仆生成蛋。$(br2)空手右击女仆可打开主界面。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_spawn_egg",
-      "title": "召唤女仆",
-      "text": "消耗：0.5 Power$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:gemLapis,minecraft:dye:4$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)minecraft:coal:0"
+      "type": "altar_recipe",
+      "header": "召唤女仆",
+      "powerText": "消耗 0.50 Power",
+      "resultItem": "touhou_little_maid:maid_spawn_egg",
+      "note": "在中心召唤属于你的新女仆。",
+      "idLine": "ID: spawn_box",
+      "item0": "ore:gemDiamond,minecraft:diamond",
+      "item1": "ore:gemLapis,minecraft:dye:4",
+      "item2": "ore:ingotGold,minecraft:gold_ingot",
+      "item3": "ore:dustRedstone,minecraft:redstone",
+      "item4": "ore:ingotIron,minecraft:iron_ingot",
+      "item5": "minecraft:coal"
     }
   ]
 }

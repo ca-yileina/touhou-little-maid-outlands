@@ -10,22 +10,46 @@
       "text": "女仆能够在空闲日程玩耍，这能够增加她的好感度。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:computer",
-      "title": "祭坛配方",
-      "text": "消耗：0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)minecraft:noteblock$(br2)$(li)minecraft:lever$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+      "type": "altar_recipe",
+      "header": "电脑",
+      "powerText": "消耗 0.10 Power",
+      "resultItem": "touhou_little_maid:computer",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: computer",
+      "item0": "ore:plankWood,minecraft:planks",
+      "item1": "ore:plankWood,minecraft:planks",
+      "item2": "ore:plankWood,minecraft:planks",
+      "item3": "minecraft:noteblock",
+      "item4": "minecraft:lever",
+      "item5": "ore:gemDiamond,minecraft:diamond"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:keyboard",
-      "title": "祭坛配方",
-      "text": "消耗：0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)minecraft:noteblock$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+      "type": "altar_recipe",
+      "header": "电子琴",
+      "powerText": "消耗 0.10 Power",
+      "resultItem": "touhou_little_maid:keyboard",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: keyboard",
+      "item0": "ore:plankWood,minecraft:planks",
+      "item1": "ore:plankWood,minecraft:planks",
+      "item2": "ore:plankWood,minecraft:planks",
+      "item3": "ore:plankWood,minecraft:planks",
+      "item4": "minecraft:noteblock",
+      "item5": "ore:gemDiamond,minecraft:diamond"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:bookshelf",
-      "title": "祭坛配方",
-      "text": "消耗：0.1 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)minecraft:book$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+      "type": "altar_recipe",
+      "header": "书架",
+      "powerText": "消耗 0.10 Power",
+      "resultItem": "touhou_little_maid:bookshelf",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: bookshelf",
+      "item0": "ore:plankWood,minecraft:planks",
+      "item1": "ore:plankWood,minecraft:planks",
+      "item2": "ore:plankWood,minecraft:planks",
+      "item3": "ore:plankWood,minecraft:planks",
+      "item4": "minecraft:book",
+      "item5": "ore:gemDiamond,minecraft:diamond"
     }
   ]
 }

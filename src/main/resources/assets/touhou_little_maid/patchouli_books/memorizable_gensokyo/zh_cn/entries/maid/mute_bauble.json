@@ -10,10 +10,18 @@
       "text": "装备上此饰品后，女仆会变得十分安静。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:mute_bauble",
-      "title": "祭坛配方",
-      "text": "消耗：0.2 Power$(br2)$(li)ore:wool,minecraft:wool$(br2)$(li)minecraft:clay_ball"
+      "type": "altar_recipe",
+      "header": "禁言饰品",
+      "powerText": "消耗 0.20 Power",
+      "resultItem": "touhou_little_maid:mute_bauble",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: mute_bauble",
+      "item0": "ore:wool,minecraft:wool",
+      "item1": "minecraft:clay_ball",
+      "item2": "",
+      "item3": "",
+      "item4": "",
+      "item5": ""
     }
   ]
 }

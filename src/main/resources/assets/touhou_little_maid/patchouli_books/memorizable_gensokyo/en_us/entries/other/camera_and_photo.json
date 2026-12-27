@@ -10,10 +10,18 @@
       "text": "Carry a maid across dimensions or at a distance is a hassle. The camera was created to make that easier. $(br2)Just take a photo of your maid with the camera and turn her into a photo, then hold the photo and right click on a block to release her again."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:camera",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)minecraft:quartz_block$(br2)$(li)minecraft:quartz_block$(br2)$(li)minecraft:quartz_block$(br2)$(li)minecraft:quartz_block$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian"
+      "type": "altar_recipe",
+      "header": "Aya's Camera",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:camera",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: camera",
+      "item0": "minecraft:quartz_block",
+      "item1": "minecraft:quartz_block",
+      "item2": "minecraft:quartz_block",
+      "item3": "minecraft:quartz_block",
+      "item4": "ore:obsidian,minecraft:obsidian",
+      "item5": "ore:obsidian,minecraft:obsidian"
     }
   ]
 }

@@ -14,10 +14,18 @@
       "text": "Storing and collecting power points and choosing effects in a menu are features of the 26.1.2 lamp."
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:maid_beacon",
-      "title": "Altar Recipe",
-      "text": "Power: 0.2 Power$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:obsidian,minecraft:obsidian"
+      "type": "altar_recipe",
+      "header": "Shrine Lamp",
+      "powerText": "Power: 0.20",
+      "resultItem": "touhou_little_maid:maid_beacon",
+      "note": "Place items; hover slots for alternatives.",
+      "idLine": "ID: maid_beacon",
+      "item0": "ore:plankWood,minecraft:planks",
+      "item1": "ore:dyeRed,minecraft:dye:1",
+      "item2": "ore:plankWood,minecraft:planks",
+      "item3": "ore:obsidian,minecraft:obsidian",
+      "item4": "ore:gemDiamond,minecraft:diamond",
+      "item5": "ore:obsidian,minecraft:obsidian"
     }
   ]
 }

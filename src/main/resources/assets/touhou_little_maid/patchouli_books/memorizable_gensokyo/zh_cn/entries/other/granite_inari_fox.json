@@ -10,10 +10,18 @@
       "text": "花岗岩稻荷狐会阻止 48 格球形范围内的妖精女仆自然生成。"
     },
     {
-      "type": "spotlight",
-      "item": "touhou_little_maid:scarecrow",
-      "title": "祭坛配方",
-      "text": "消耗：0.2 Power$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:hay_block$(br2)$(li)minecraft:stone:1$(br2)$(li)minecraft:stone:1$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone"
+      "type": "altar_recipe",
+      "header": "麻石狐像",
+      "powerText": "消耗 0.20 Power",
+      "resultItem": "touhou_little_maid:scarecrow",
+      "note": "柱顶放料合成；悬停格子看替代物。",
+      "idLine": "ID: scarecrow",
+      "item0": "minecraft:hay_block",
+      "item1": "minecraft:hay_block",
+      "item2": "minecraft:stone:1",
+      "item3": "minecraft:stone:1",
+      "item4": "ore:dustRedstone,minecraft:redstone",
+      "item5": "ore:dustRedstone,minecraft:redstone"
     }
   ]
 }
