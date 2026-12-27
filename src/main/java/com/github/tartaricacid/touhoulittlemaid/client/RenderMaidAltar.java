@@ -17,13 +17,14 @@ import net.minecraft.util.math.BlockPos;
  * {@link TileEntityMaidAltar} 的类注释里：结构本身是玩家搭的原木与羊毛，
  * 不需要再叠一层模型。
  *
- * <p>漂浮参数对齐上游：高度 1.25 格、上下 ±0.1 的浮动、绕 Y 轴匀速旋转。
+ * <p>漂浮参数对齐上游 AltarRenderer：高度 1.25 格、上下 ±0.1 的浮动、
+ * 绕 Y 轴按 {@code time/10} 度旋转。
  * 相位用方块坐标做偏移，相邻格子的物品不会同步摆动。
  */
 public class RenderMaidAltar extends TileEntitySpecialRenderer<TileEntityMaidAltar> {
 
-    private static final double FLOAT_HEIGHT = 1.15D;
-    private static final double FLOAT_AMPLITUDE = 0.08D;
+    private static final double FLOAT_HEIGHT = 1.25D;
+    private static final double FLOAT_AMPLITUDE = 0.10D;
     private static final float SCALE = 0.55F;
 
     @Override
@@ -54,7 +55,8 @@ public class RenderMaidAltar extends TileEntitySpecialRenderer<TileEntityMaidAlt
                     + Math.sin((time + top.toLong() % 3600L) / 900.0D * Math.PI) * FLOAT_AMPLITUDE;
             double dz = (top.getZ() - core.getZ()) + 0.5D;
 
-            float rotation = ((time + Math.abs(top.toLong()) % 3600L) % 7200L) / 7200.0F * 360.0F;
+            // 对齐上游 AltarRenderer：rotation = (time % 3600) / 10 度
+            float rotation = ((time + Math.abs(top.toLong()) % 3600L) % 3600L) / 10.0F;
 
             GlStateManager.pushMatrix();
             GlStateManager.translate(x + dx, y + dy, z + dz);

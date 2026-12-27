@@ -66,6 +66,55 @@ public final class AltarCrafting {
         return false;
     }
 
+    /**
+     * r48：当前已放的材料是否<b>仍有可能</b>凑成某条配方（允许继续补放其它件）。
+     *
+     * <p>用途：配方并不全是 6 件（床/耳塞/布料是 2 件、wireless_io 是 3 件）。
+     * 玩家只放了 1~5 件且某件根本不参与任何配方时，此前要到放满 6 件才会收到
+     * 「不匹配」提示；这里提前判断「现有材料 + 任意补充都不可能匹配」，用于
+     * 给出及时反馈。
+     */
+    public static boolean canStillComplete(ItemStack[] slots) {
+        List<ItemStack> present = new ArrayList<>(slots.length);
+        for (ItemStack stack : slots) {
+            if (stack != null && !stack.isEmpty()) {
+                present.add(stack);
+            }
+        }
+        if (present.isEmpty()) {
+            return true;
+        }
+        for (AltarRecipes.Entry entry : AltarRecipes.ALL) {
+            if (entry.ingredients().size() < present.size()) {
+                continue;
+            }
+            if (fitsAsSubset(entry.ingredients(), present, new boolean[entry.ingredients().size()],
+                    0)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean fitsAsSubset(List<AltarRecipes.Ing> ingredients,
+                                        List<ItemStack> present, boolean[] usedIng, int index) {
+        if (index == present.size()) {
+            return true;
+        }
+        ItemStack stack = present.get(index);
+        for (int i = 0; i < ingredients.size(); i++) {
+            if (usedIng[i] || !accepts(ingredients.get(i), stack)) {
+                continue;
+            }
+            usedIng[i] = true;
+            if (fitsAsSubset(ingredients, present, usedIng, index + 1)) {
+                return true;
+            }
+            usedIng[i] = false;
+        }
+        return false;
+    }
+
     private static boolean accepts(AltarRecipes.Ing ing, ItemStack stack) {
         if (stack.isEmpty()) {
             return false;

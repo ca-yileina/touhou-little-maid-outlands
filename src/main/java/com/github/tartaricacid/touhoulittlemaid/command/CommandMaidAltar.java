@@ -138,7 +138,13 @@ public final class CommandMaidAltar {
     // ------------------------------------------------------------------
 
     private static void recipes(ICommandSender sender, String[] args) {
-        String query = args.length > 2 ? args[2] : "";
+        com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipeHelp.RecipesQuery q =
+                com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipeHelp.parseRecipesQuery(args);
+        if (q.badPage()) {
+            msg(sender, "[TLM] 页码必须是数字（用法：/tlm altar recipes [页码] 或 recipes <关键词> [页码]）");
+            return;
+        }
+        String query = q.search();
         List<AltarRecipes.Entry> found = com.github.tartaricacid.touhoulittlemaid.crafting
                 .AltarRecipeHelp.search(AltarRecipes.ALL, query);
         if (found.isEmpty()) {
@@ -146,15 +152,7 @@ public final class CommandMaidAltar {
             return;
         }
         int pages = com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipeHelp.pageCount(found.size());
-        int page = 1;
-        if (args.length > 3) {
-            try {
-                page = Integer.parseInt(args[3]);
-            } catch (NumberFormatException ignored) {
-                msg(sender, "[TLM] 页码必须是数字");
-                return;
-            }
-        }
+        int page = q.page();
         msg(sender, String.format("[TLM] 祭坛配方 %d 条，第 %d/%d 页（/tlm altar recipe <id> 看材料）",
                 found.size(), Math.max(1, Math.min(pages, page)), pages));
         for (AltarRecipes.Entry entry : com.github.tartaricacid.touhoulittlemaid.crafting
@@ -335,6 +333,12 @@ public final class CommandMaidAltar {
             // 娱乐方块：放一个书架 → 女仆自己坐上去 → 好感度真的涨
             pass &= testJoyBlock(world, origin, player, log);
 
+            // r48：2 件短配方（black_maid_bed = 黑色羊毛 + 任意木板）也能合成
+            pass &= testShortRecipe(world, altar, origin, player, log);
+
+            // r48：空胶片 reborn_maid 必须被拒绝，且材料/P 点不变
+            pass &= testEmptyFilmRejected(world, altar, origin, player, log);
+
             // 拆一根柱子 → 祭坛应当整体散架
             BlockPos pillar = altar.topPositions()[0];
             TileEntityMaidAltar found = MaidAltarBuilder.findByStructurePos(world, pillar);
@@ -347,6 +351,15 @@ public final class CommandMaidAltar {
             boolean gone = world.getBlockState(corePos).getBlock() != MaidBlocks.ALTAR;
             log.add((gone ? "PASS" : "FAIL") + " 拆除后核心方块消失");
             pass &= gone;
+
+            // r48：重建祭坛后，用非玩家方式破坏结构 → 周期校验应自动散架
+            TileEntityMaidAltar rebuilt = buildAltar(world, click, player);
+            if (rebuilt != null) {
+                pass &= testPeriodicValidationTeardown(world, rebuilt.getOrigin(), log);
+            } else {
+                log.add("FAIL 周期校验：重建祭坛失败");
+                pass = false;
+            }
 
         } finally {
             // 无论成败都清干净，避免自检在世界里留垃圾
@@ -548,6 +561,133 @@ public final class CommandMaidAltar {
             }
         }
         return null;
+    }
+
+    /** r48：2 件短配方也能合成，产物落在世界并被回收。 */
+    private static boolean testShortRecipe(World world, TileEntityMaidAltar altar, BlockPos origin,
+                                           EntityPlayer player, List<String> log) {
+        // 清理可能残留的槽
+        for (int i = 0; i < TileEntityMaidAltar.SLOTS; i++) {
+            altar.setItem(i, ItemStack.EMPTY);
+        }
+        float beforePower = MaidPower.get(player);
+        BlockPos[] tops = altar.topPositions();
+        // black_maid_bed = 黑色羊毛(wool:15) + 任意木板(planks:32767)
+        ItemStack[] mats = {
+                new ItemStack(Blocks.WOOL, 1, 15),
+                new ItemStack(Blocks.PLANKS, 1, 32767)
+        };
+        for (int i = 0; i < mats.length; i++) {
+            player.setHeldItem(EnumHand.MAIN_HAND, mats[i].copy());
+            PlayerInteractEvent.RightClickBlock event = new PlayerInteractEvent.RightClickBlock(
+                    player, EnumHand.MAIN_HAND, tops[i], EnumFacing.UP, new Vec3d(0.5D, 1.0D, 0.5D));
+            MinecraftForge.EVENT_BUS.post(event);
+        }
+        EntityItem bed = null;
+        for (Entity entity : world.loadedEntityList) {
+            if (entity instanceof EntityItem item
+                    && item.getItem().getItem() == com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.BLACK_MAID_BED_ITEM
+                    && item.getPosition().distanceSq(origin) < 256.0D) {
+                bed = item;
+                break;
+            }
+        }
+        if (bed != null) bed.setDead();
+        boolean ok = bed != null
+                && altar.itemCount() == 0
+                && Math.abs(MaidPower.get(player) - (beforePower - 0.2F)) < 0.001F;
+        log.add((ok ? "PASS" : "FAIL") + " 2 件短配方（black_maid_bed）合成"
+                + (bed != null ? "" : "，未找到产物 black_maid_bed"));
+        return ok;
+    }
+
+    /** r48：空胶片 reborn_maid 必须被拒绝：不扣 P 点、不清材料、不产新女仆。 */
+    private static boolean testEmptyFilmRejected(World world, TileEntityMaidAltar altar, BlockPos origin,
+                                                 EntityPlayer player, List<String> log) {
+        for (int i = 0; i < TileEntityMaidAltar.SLOTS; i++) {
+            altar.setItem(i, ItemStack.EMPTY);
+        }
+        // 确保 P 点足够
+        MaidPower.set(player, 1.0F);
+        ItemStack[] mats = {
+                new ItemStack(com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.FILM),
+                new ItemStack(Items.DYE, 1, 4),
+                new ItemStack(Items.GOLD_INGOT),
+                new ItemStack(Items.REDSTONE),
+                new ItemStack(Items.IRON_INGOT),
+                new ItemStack(Items.COAL, 1, 0)
+        };
+        BlockPos[] tops = altar.topPositions();
+        int maidsBefore = countMaids(world, origin);
+        for (int i = 0; i < mats.length; i++) {
+            player.setHeldItem(EnumHand.MAIN_HAND, mats[i].copy());
+            PlayerInteractEvent.RightClickBlock event = new PlayerInteractEvent.RightClickBlock(
+                    player, EnumHand.MAIN_HAND, tops[i], EnumFacing.UP, new Vec3d(0.5D, 1.0D, 0.5D));
+            MinecraftForge.EVENT_BUS.post(event);
+        }
+        int maidsAfter = countMaids(world, origin);
+        boolean ok = Math.abs(MaidPower.get(player) - 1.0F) < 0.001F
+                && altar.itemCount() == mats.length
+                && maidsAfter == maidsBefore;
+        log.add((ok ? "PASS" : "FAIL") + String.format(
+                " 空胶片被拒绝：P 点=%.2f 槽位=%d 女仆 %d→%d",
+                MaidPower.get(player), altar.itemCount(), maidsBefore, maidsAfter));
+        return ok;
+    }
+
+    private static int countMaids(World world, BlockPos origin) {
+        int n = 0;
+        for (Entity entity : world.loadedEntityList) {
+            if (entity instanceof com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid
+                    && entity.getPosition().distanceSq(origin) < 1024.0D) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** r48：非玩家破坏结构（直接改方块）后周期校验自动散架并退料。 */
+    private static boolean testPeriodicValidationTeardown(World world, BlockPos origin, List<String> log) {
+        TileEntityMaidAltar current = findAltarAt(world, origin);
+        if (current == null) {
+            log.add("FAIL 周期校验：找不到祭坛核心");
+            return false;
+        }
+        // 放一件材料并破坏一块结构方块（setBlockState 不会触发 BreakEvent）
+        current.setItem(0, new ItemStack(Items.STICK));
+        MaidAltarStructure.Layout layout = MaidAltarStructure.of(current.getHorizontalIndex());
+        BlockPos broken = null;
+        for (MaidAltarStructure.Cell cell : layout.cells()) {
+            BlockPos pos = origin.add(cell.x(), cell.y(), cell.z());
+            if (!world.isAirBlock(pos)) {
+                broken = pos;
+                break;
+            }
+        }
+        if (broken == null) {
+            log.add("FAIL 周期校验：结构没有可破坏方块");
+            return false;
+        }
+        world.setBlockToAir(broken);
+        // 直接调用 TE.update() 20 次触发节流校验（无需等世界 tick）
+        boolean scheduled = false;
+        for (int i = 0; i < 25 && !scheduled; i++) {
+            current.update();
+            scheduled = current.getWorld().getBlockState(current.getPos()).getBlock()
+                    != com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.ALTAR;
+            // 调度到主线程：假玩家/服务端上下文里 addScheduledTask 可能同步执行
+        }
+        boolean gone = world.getBlockState(current.getPos()).getBlock()
+                != com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.ALTAR;
+        log.add((gone ? "PASS" : "FAIL") + " 非玩家破坏结构 → 周期校验自动散架");
+        return gone;
+    }
+
+    private static TileEntityMaidAltar findAltarAt(World world, BlockPos origin) {
+        BlockPos core = origin.add(
+                MaidAltarStructure.CENTRE_DX, MaidAltarStructure.CORE_DY, MaidAltarStructure.CENTRE_DZ);
+        net.minecraft.tileentity.TileEntity te = world.getTileEntity(core);
+        return te instanceof TileEntityMaidAltar altar ? altar : null;
     }
 
     // ------------------------------------------------------------------

@@ -56,14 +56,14 @@
       "item": "touhou_little_maid:cchess",
       "title": "cchess",
       "anchor": "cchess",
-      "text": "Power: 0.10$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeRed,minecraft:dye$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+      "text": "Power: 0.10$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeBlack,minecraft:dye:0$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:gemDiamond,minecraft:diamond"
     },
     {
       "type": "spotlight",
       "item": "touhou_little_maid:chisel",
       "title": "chisel",
       "anchor": "chisel",
-      "text": "Power: 0.20$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:dyeYellow,minecraft:dye:11$(br2)$(li)ore:dyeRed,minecraft:dye"
+      "text": "Power: 0.20$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:stickWood,minecraft:stick$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:ingotIron,minecraft:iron_ingot$(br2)$(li)ore:dyeYellow,minecraft:dye:11$(br2)$(li)ore:dyeRed,minecraft:dye:1"
     },
     {
       "type": "spotlight",
@@ -77,21 +77,21 @@
       "item": "touhou_little_maid:drown_protect_bauble",
       "title": "drown_protect_bauble",
       "anchor": "drown_protect_bauble",
-      "text": "Power: 0.20$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeLime,minecraft:dye$(br2)$(li)minecraft:book$(br2)$(li)minecraft:book$(br2)$(li)minecraft:book$(br2)$(li)minecraft:book"
+      "text": "Power: 0.20$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeLime,minecraft:dye:10$(br2)$(li)ore:listAllfishraw,minecraft:fish（备选 minecraft:cooked_fish）$(br2)$(li)ore:listAllfishraw,minecraft:fish（备选 minecraft:cooked_fish）$(br2)$(li)ore:listAllfishraw,minecraft:fish（备选 minecraft:cooked_fish）$(br2)$(li)ore:listAllfishraw,minecraft:fish（备选 minecraft:cooked_fish）"
     },
     {
       "type": "spotlight",
       "item": "touhou_little_maid:explosion_protect_bauble",
       "title": "explosion_protect_bauble",
       "anchor": "explosion_protect_bauble",
-      "text": "Power: 0.20$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeOrange,minecraft:dye$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian"
+      "text": "Power: 0.20$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeOrange,minecraft:dye:14$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian"
     },
     {
       "type": "spotlight",
       "item": "touhou_little_maid:extinguisher",
       "title": "extinguisher",
       "anchor": "extinguisher",
-      "text": "Power: 0.20$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)ore:dyeOrange,minecraft:dye$(br2)$(li)ore:dyeRed,minecraft:dye"
+      "text": "Power: 0.20$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)minecraft:clay_ball$(br2)$(li)ore:dyeOrange,minecraft:dye:14$(br2)$(li)ore:dyeRed,minecraft:dye:1"
     },
     {
       "type": "spotlight",
@@ -105,7 +105,7 @@
       "item": "touhou_little_maid:fire_protect_bauble",
       "title": "fire_protect_bauble",
       "anchor": "fire_protect_bauble",
-      "text": "Power: 0.20$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeRed,minecraft:dye$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder"
+      "text": "Power: 0.20$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder$(br2)$(li)minecraft:blaze_powder"
     },
     {
       "type": "spotlight",
@@ -119,7 +119,7 @@
       "item": "touhou_little_maid:green_maid_bed",
       "title": "green_maid_bed",
       "anchor": "green_maid_bed",
-      "text": "Power: 0.20$(br2)$(li)minecraft:wool$(br2)$(li)ore:plankWood,minecraft:planks"
+      "text": "Power: 0.20$(br2)$(li)minecraft:wool:13$(br2)$(li)ore:plankWood,minecraft:planks"
     },
     {
       "type": "spotlight",
@@ -140,7 +140,7 @@
       "item": "touhou_little_maid:kappa_compass",
       "title": "kappa_compass",
       "anchor": "kappa_compass",
-      "text": "Power: 0.10$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:dyeCyan,minecraft:dye$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone"
+      "text": "Power: 0.10$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dustRedstone,minecraft:redstone$(br2)$(li)ore:dustRedstone,minecraft:redstone"
     },
     {
       "type": "spotlight",
@@ -154,21 +154,21 @@
       "item": "touhou_little_maid:magic_protect_bauble",
       "title": "magic_protect_bauble",
       "anchor": "magic_protect_bauble",
-      "text": "Power: 0.20$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeCyan,minecraft:dye$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar"
+      "text": "Power: 0.20$(br2)$(li)ore:cropNetherWart,minecraft:nether_wart$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar$(br2)$(li)minecraft:sugar"
     },
     {
       "type": "spotlight",
       "item": "touhou_little_maid:maid_backpack_big",
       "title": "maid_backpack_big",
       "anchor": "maid_backpack_big",
-      "text": "Power: 0.30$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)minecraft:wool"
+      "text": "Power: 0.30$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)minecraft:wool:7$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)minecraft:wool:7"
     },
     {
       "type": "spotlight",
       "item": "touhou_little_maid:maid_backpack_middle",
       "title": "maid_backpack_middle",
       "anchor": "maid_backpack_middle",
-      "text": "Power: 0.20$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)minecraft:wool$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)minecraft:wool"
+      "text": "Power: 0.20$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)minecraft:wool:6$(br2)$(li)ore:ingotGold,minecraft:gold_ingot$(br2)$(li)minecraft:wool:6"
     },
     {
       "type": "spotlight",
@@ -182,7 +182,7 @@
       "item": "touhou_little_maid:maid_beacon",
       "title": "maid_beacon",
       "anchor": "maid_beacon",
-      "text": "Power: 0.20$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeRed,minecraft:dye$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:obsidian,minecraft:obsidian"
+      "text": "Power: 0.20$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:plankWood,minecraft:planks$(br2)$(li)ore:obsidian,minecraft:obsidian$(br2)$(li)ore:gemDiamond,minecraft:diamond$(br2)$(li)ore:obsidian,minecraft:obsidian"
     },
     {
       "type": "spotlight",
@@ -210,7 +210,7 @@
       "item": "touhou_little_maid:pink_maid_bed",
       "title": "pink_maid_bed",
       "anchor": "pink_maid_bed",
-      "text": "Power: 0.20$(br2)$(li)minecraft:wool$(br2)$(li)ore:plankWood,minecraft:planks"
+      "text": "Power: 0.20$(br2)$(li)minecraft:wool:6$(br2)$(li)ore:plankWood,minecraft:planks"
     },
     {
       "type": "spotlight",
@@ -224,7 +224,7 @@
       "item": "touhou_little_maid:purple_maid_bed",
       "title": "purple_maid_bed",
       "anchor": "purple_maid_bed",
-      "text": "Power: 0.20$(br2)$(li)minecraft:wool$(br2)$(li)ore:plankWood,minecraft:planks"
+      "text": "Power: 0.20$(br2)$(li)minecraft:wool:10$(br2)$(li)ore:plankWood,minecraft:planks"
     },
     {
       "type": "spotlight",
@@ -238,7 +238,7 @@
       "item": "touhou_little_maid:red_fox_scroll",
       "title": "red_fox_scroll",
       "anchor": "red_fox_scroll",
-      "text": "Power: 0.10$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)ore:dyeRed,minecraft:dye$(br2)$(li)ore:gemDiamond,minecraft:diamond"
+      "text": "Power: 0.10$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)minecraft:paper$(br2)$(li)ore:dyeRed,minecraft:dye:1$(br2)$(li)ore:gemDiamond,minecraft:diamond"
     },
     {
       "type": "spotlight",
@@ -294,7 +294,7 @@
       "item": "touhou_little_maid:ultramarine_orb_elixir",
       "title": "ultramarine_orb_elixir",
       "anchor": "ultramarine_orb_elixir",
-      "text": "Power: 0.30$(br2)$(li)ore:gemEmerald,minecraft:emerald$(br2)$(li)ore:enderpearl,minecraft:ender_pearl$(br2)$(li)ore:dyeCyan,minecraft:dye$(br2)$(li)ore:dyeCyan,minecraft:dye$(br2)$(li)ore:dyeCyan,minecraft:dye$(br2)$(li)ore:dyeCyan,minecraft:dye"
+      "text": "Power: 0.30$(br2)$(li)ore:gemEmerald,minecraft:emerald$(br2)$(li)ore:enderpearl,minecraft:ender_pearl$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dyeCyan,minecraft:dye:6$(br2)$(li)ore:dyeCyan,minecraft:dye:6"
     },
     {
       "type": "spotlight",
@@ -315,7 +315,7 @@
       "item": "touhou_little_maid:white_maid_bed",
       "title": "white_maid_bed",
       "anchor": "white_maid_bed",
-      "text": "Power: 0.20$(br2)$(li)minecraft:wool$(br2)$(li)ore:plankWood,minecraft:planks"
+      "text": "Power: 0.20$(br2)$(li)minecraft:wool:0$(br2)$(li)ore:plankWood,minecraft:planks"
     },
     {
       "type": "spotlight",
@@ -329,7 +329,7 @@
       "item": "touhou_little_maid:yellow_maid_bed",
       "title": "yellow_maid_bed",
       "anchor": "yellow_maid_bed",
-      "text": "Power: 0.20$(br2)$(li)minecraft:wool$(br2)$(li)ore:plankWood,minecraft:planks"
+      "text": "Power: 0.20$(br2)$(li)minecraft:wool:4$(br2)$(li)ore:plankWood,minecraft:planks"
     }
   ]
 }

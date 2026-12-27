@@ -16,7 +16,63 @@ public final class AltarRecipeHelp {
     /** 每页列出的配方条数。 */
     public static final int PAGE_SIZE = 10;
 
+    /**
+     * {@code /tlm altar recipes} 的参数解析结果（r48）：
+     * <ul>
+     *   <li>{@code /tlm altar recipes} → 全部、第 1 页</li>
+     *   <li>{@code /tlm altar recipes 2} → 数字视为页码</li>
+     *   <li>{@code /tlm altar recipes bed} → 关键词搜索、第 1 页</li>
+     *   <li>{@code /tlm altar recipes bed 2} → 关键词 + 页码</li>
+     *   <li>关键词后的非数字 → {@link #badPage()} = true（命令侧报错）</li>
+     * </ul>
+     */
+    public record RecipesQuery(String search, int page, boolean badPage) {}
+
     private AltarRecipeHelp() {}
+
+    /**
+     * 解析 {@code /tlm altar recipes ...} 的参数（纯函数，JUnit 直测）。
+     *
+     * <p>r46 的 bug：命令把 {@code args[2]} 当查询词、页码却从 {@code args[3]}
+     * 取，但命令协议里 {@code recipes} 后只有一个可选参数，玩家输入
+     * {@code /tlm altar recipes 2} 得到「没有匹配的配方：2」。
+     */
+    public static RecipesQuery parseRecipesQuery(String[] args) {
+        String first = args != null && args.length > 2 && args[2] != null ? args[2].trim() : "";
+        if (first.isEmpty()) {
+            return new RecipesQuery("", 1, false);
+        }
+        Integer asPage = parseIntOrNull(first);
+        if (asPage != null) {
+            return new RecipesQuery("", asPage, false);
+        }
+        String second = args != null && args.length > 3 && args[3] != null ? args[3].trim() : "";
+        if (second.isEmpty()) {
+            return new RecipesQuery(first, 1, false);
+        }
+        Integer page = parseIntOrNull(second);
+        if (page == null) {
+            return new RecipesQuery(first, 1, true);
+        }
+        return new RecipesQuery(first, page, false);
+    }
+
+    private static Integer parseIntOrNull(String text) {
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 全部配方里最多的材料件数（目前 6）；反馈文案按实际件数显示用。 */
+    public static int maxIngredients(List<AltarRecipes.Entry> all) {
+        int max = 0;
+        for (AltarRecipes.Entry entry : all) {
+            max = Math.max(max, entry.ingredients().size());
+        }
+        return max;
+    }
 
     /** 按配方 id 或产物 id 做大小写无关的子串匹配；空查询返回全部。 */
     public static boolean matches(AltarRecipes.Entry entry, String query) {

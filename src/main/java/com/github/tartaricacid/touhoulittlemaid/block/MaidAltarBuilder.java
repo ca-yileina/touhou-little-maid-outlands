@@ -263,13 +263,17 @@ public final class MaidAltarBuilder {
         return null;
     }
 
-    /** 由结构原点找核心方块上的 TE，并核对原点确实是它记的那个。 */
+    /**
+     * 由结构原点找核心方块上的 TE，并核对原点确实是它记的那个。
+     *
+     * <p>r48：不再用 {@code isBlockLoaded(core)} 提前 return —— 8×8 结构跨 chunk 时
+     * 玩家站在边缘点击柱顶/拆柱，核心 chunk 可能尚未加载，但 {@code getTileEntity}
+     * 本身会按需加载该 chunk（与 {@link #findByTop} 上方注释一致）。提前 return 会让
+     * 边缘交互表现为「右键没反应、拆柱子不散架」。
+     */
     private static TileEntityMaidAltar altarAt(World world, BlockPos origin) {
         BlockPos core = origin.add(
                 MaidAltarStructure.CENTRE_DX, MaidAltarStructure.CORE_DY, MaidAltarStructure.CENTRE_DZ);
-        if (!world.isBlockLoaded(core)) {
-            return null;
-        }
         TileEntity te = world.getTileEntity(core);
         if (!(te instanceof TileEntityMaidAltar altar) || altar.isInvalid()) {
             return null;
@@ -305,8 +309,12 @@ public final class MaidAltarBuilder {
         }
         altar.clearItems();
 
-        world.playSound(null, corePos, net.minecraft.init.SoundEvents.BLOCK_END_PORTAL_SPAWN,
-                SoundCategory.BLOCKS, 1.2F, 1.0F);
+        // 对齐上游 BlockAltar#restoreStorageBlock 的 BEACON_DEACTIVATE
+        net.minecraft.util.SoundEvent deactivate = net.minecraft.util.SoundEvent.REGISTRY.getObject(
+                new net.minecraft.util.ResourceLocation("block.beacon.deactivate"));
+        world.playSound(null, corePos,
+                deactivate != null ? deactivate : net.minecraft.init.SoundEvents.BLOCK_END_PORTAL_SPAWN,
+                SoundCategory.BLOCKS, 1.5F, 1.0F);
         world.setBlockToAir(corePos);
     }
 }

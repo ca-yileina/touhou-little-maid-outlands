@@ -123,19 +123,38 @@ public final class MultiblockRegistry {
         return null;
     }
 
+    /**
+     * 反射调用 {@code IMultiblock makeMultiblock(String[][] pattern, Object... targets)}。
+     *
+     * <p>r48 修正：变参在反射里是<b>单个</b> {@code Object[]} 形参。
+     * 旧代码把 {@code pairs} 摊平成 {@code pairs.length + 1} 个实参直接 {@code invoke}，
+     * 必然抛 {@code IllegalArgumentException}（参数个数不匹配）并被 catch 吞掉，
+     * 于是 3D 预览的谓词匹配器（任意原木/红混凝土）永远注册不上，只剩内联
+     * {@code minecraft:log} 模板。这里把参数打包成 {@code new Object[]{TEMPLATE, pairs}}。
+     */
+    static Object[] makeMultiblockArgs(Object[][] template, Object... pairs) {
+        return new Object[]{template, pairs};
+    }
+
     private static Object makeMultiblock(Object api, Object... pairs) {
         try {
             for (Method m : api.getClass().getMethods()) {
                 if (!m.getName().equals("makeMultiblock") || m.getParameterCount() != 2) continue;
                 if (!m.getParameterTypes()[0].isInstance(TEMPLATE)) continue;
                 if (!m.getParameterTypes()[1].isArray()) continue;
-                Object[] args = new Object[pairs.length + 1];
-                args[0] = TEMPLATE;
-                System.arraycopy(pairs, 0, args, 1, pairs.length);
-                return m.invoke(api, args);
+                // 1.12.2 Patchouli 的签名是 makeMultiblock(String[][], Object...)
+                Object result = m.invoke(api, makeMultiblockArgs(TEMPLATE, pairs));
+                if (result != null) {
+                    return result;
+                }
+                // 兜底：极少数版本把变参展开成多个参数（不接受 Object[] 包装）时再摊平试一次
+                Object[] flat = new Object[pairs.length + 1];
+                flat[0] = TEMPLATE;
+                System.arraycopy(pairs, 0, flat, 1, pairs.length);
+                return m.invoke(api, flat);
             }
         } catch (Throwable t) {
-            TouhouLittleMaid.LOGGER.debug("[TLM/patchouli] makeMultiblock 不可用: {}", t.toString());
+            TouhouLittleMaid.LOGGER.warn("[TLM/patchouli] makeMultiblock 调用失败: {}", t.toString());
         }
         return null;
     }

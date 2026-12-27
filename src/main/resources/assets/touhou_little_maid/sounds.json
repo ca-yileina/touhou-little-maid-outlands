@@ -1634,5 +1634,13 @@
         "name": "touhou_little_maid:touhou_little_maid/maid/environment/night2"
       }
     ]
+  },
+  "block.altar_craft": {
+    "category": "voice",
+    "subtitle": "subtitle.touhou_little_maid.block.altar_craft",
+    "sounds": [
+      "touhou_little_maid:block/altar_craft_1",
+      "touhou_little_maid:block/altar_craft_2"
+    ]
   }
 }

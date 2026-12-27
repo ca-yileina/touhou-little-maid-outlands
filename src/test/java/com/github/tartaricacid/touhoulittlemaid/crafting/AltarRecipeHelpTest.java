@@ -45,6 +45,35 @@ class AltarRecipeHelpTest {
     }
 
     @Test
+    void r48RecipesCommandArgumentsParsePageOrKeyword() {
+        // /tlm altar recipes → 全部第 1 页
+        AltarRecipeHelp.RecipesQuery q0 = AltarRecipeHelp.parseRecipesQuery(new String[]{"altar", "recipes"});
+        assertEquals("", q0.search());
+        assertEquals(1, q0.page());
+        assertFalse(q0.badPage());
+        // /tlm altar recipes 2 → 页码（r46 这里被当成查询词）
+        AltarRecipeHelp.RecipesQuery q1 = AltarRecipeHelp.parseRecipesQuery(new String[]{"altar", "recipes", "2"});
+        assertEquals("", q1.search());
+        assertEquals(2, q1.page());
+        assertFalse(q1.badPage());
+        // /tlm altar recipes bed → 关键词
+        AltarRecipeHelp.RecipesQuery q2 = AltarRecipeHelp.parseRecipesQuery(new String[]{"altar", "recipes", "bed"});
+        assertEquals("bed", q2.search());
+        assertEquals(1, q2.page());
+        assertFalse(q2.badPage());
+        // /tlm altar recipes bed 2 → 关键词 + 页码
+        AltarRecipeHelp.RecipesQuery q3 = AltarRecipeHelp.parseRecipesQuery(new String[]{"altar", "recipes", "bed", "2"});
+        assertEquals("bed", q3.search());
+        assertEquals(2, q3.page());
+        assertFalse(q3.badPage());
+        // 关键词后的非数字 → 报错标记
+        AltarRecipeHelp.RecipesQuery q4 = AltarRecipeHelp.parseRecipesQuery(new String[]{"altar", "recipes", "bed", "x"});
+        assertTrue(q4.badPage());
+        // 负数页码原样返回，交给 page() 钳到第一页，不崩
+        assertEquals(-3, AltarRecipeHelp.parseRecipesQuery(new String[]{"altar", "recipes", "-3"}).page());
+    }
+
+    @Test
     void summaryDetailAndFormattingStrip() {
         AltarRecipes.Entry e = entry("spawn_box", "maid_spawn_egg", 0.5F);
         assertEquals("[spawn_box] 召唤女仆 (P: 0.50)",

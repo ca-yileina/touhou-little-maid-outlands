@@ -5,6 +5,7 @@ import com.github.tartaricacid.touhoulittlemaid.advancements.MaidAchievements;
 import com.github.tartaricacid.touhoulittlemaid.block.MaidAltarBuilder;
 import com.github.tartaricacid.touhoulittlemaid.block.TileEntityMaidAltar;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarCrafting;
+import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipeHelp;
 import com.github.tartaricacid.touhoulittlemaid.crafting.AltarRecipes;
 import com.github.tartaricacid.touhoulittlemaid.data.MaidPower;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
@@ -41,9 +42,6 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
  * </ol>
  */
 public final class MaidAltarEvents {
-
-    /** 一次合成之后给玩家的粒子数量。 */
-    private static final int CRAFT_PARTICLES = 20;
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
@@ -108,18 +106,18 @@ public final class MaidAltarEvents {
             // 背包满就丢在脚边，别让物品凭空消失
             player.dropItem(stack, false);
         }
-        world.playSound(null, altar.getPos(), net.minecraft.init.SoundEvents.ENTITY_ITEM_PICKUP,
+        // r48：对齐上游 BlockAltar#takeOutItem 的 ITEM_FRAME_REMOVE_ITEM（此前误用拾取音）
+        world.playSound(null, altar.getPos(), net.minecraft.init.SoundEvents.ENTITY_ITEMFRAME_REMOVE_ITEM,
                 SoundCategory.PLAYERS, 1.0F, 1.0F);
     }
 
     private static void putInItem(World world, TileEntityMaidAltar altar, int slot,
                                   EntityPlayer player, ItemStack held) {
         if (!altar.getItem(slot).isEmpty()) {
-            // 6 件已放齐、只因 P 点不足而卡住时，补足 P 后直接再右键柱顶即可重试，
-            // 不必把最后一件取下来再放回去（上游那套绕法很容易让人以为祭坛坏了）。
-            if (altar.itemCount() == TileEntityMaidAltar.SLOTS) {
-                tryCraft(world, altar, player);
-            }
+            // 任何已占用槽位再次右键都尝试合成（含不足 6 件的床/耳塞/布料与 3 件无线 IO；
+            // 上游也是 takeOutItem 之后再 altarCraft）。此前只在 6 槽全满时才重试，短配方
+            // 放错一件就毫无反馈。
+            tryCraft(world, altar, player);
             return;
         }
         // 每种材料只收 1 个（上游 copyWithCount(1) + shrink(1)）
@@ -139,7 +137,7 @@ public final class MaidAltarEvents {
     // 合成
     // ------------------------------------------------------------------
 
-    private static void tryCraft(World world, TileEntityMaidAltar altar, EntityPlayer player) {
+    private static boolean tryCraft(World world, TileEntityMaidAltar altar, EntityPlayer player) {
         ItemStack[] slots = new ItemStack[TileEntityMaidAltar.SLOTS];
         for (int i = 0; i < slots.length; i++) {
             slots[i] = altar.getItem(i);
@@ -147,12 +145,34 @@ public final class MaidAltarEvents {
 
         AltarRecipes.Entry recipe = AltarCrafting.match(slots);
         if (recipe == null) {
-            // 6 件放齐仍不匹配时给一行明确反馈，避免玩家对着满槽柱子反复右键却毫无反应
-            if (altar.itemCount() == TileEntityMaidAltar.SLOTS) {
+            // r48：不再要求「满 6 件」才提示。只要现有材料已经不可能再凑成任何
+            // 配方（或 6 槽已满），就立刻反馈实际件数，避免短配方/错料静默卡住。
+            if (altar.itemCount() == TileEntityMaidAltar.SLOTS
+                    || !AltarCrafting.canStillComplete(slots)) {
                 player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation(
-                        "message.touhou_little_maid.altar.recipe_mismatch"), true);
+                        "message.touhou_little_maid.altar.recipe_mismatch",
+                        String.valueOf(altar.itemCount()),
+                        String.valueOf(AltarRecipeHelp.maxIngredients(AltarRecipes.ALL))), true);
             }
-            return;
+            return false;
+        }
+
+        // r48：特殊产物先做只读预校验，再扣 P 点/清材料。
+        // 此前空胶片或他人胶片会先被吞掉 5 件材料与 P 点，再静默降级成「新女仆」。
+        if ("touhou_little_maid:maid".equals(recipe.entity())
+                && "reborn_maid".equals(recipe.id())) {
+            ItemStack film = findStoredFilm(slots);
+            if (film == null || !com.github.tartaricacid.touhoulittlemaid.item.MaidStore.hasMaid(film)) {
+                player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation(
+                        "tooltips.touhou_little_maid.film.no_data.desc"), true);
+                return false;
+            }
+            java.util.UUID owner = com.github.tartaricacid.touhoulittlemaid.item.MaidStore.storedOwner(film);
+            if (owner != null && !owner.equals(player.getUniqueID())) {
+                player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation(
+                        "tooltips.touhou_little_maid.smart_slab.not_your_maid"), true);
+                return false;
+            }
         }
 
         if (!MaidPower.consume(player, recipe.power())) {
@@ -162,7 +182,7 @@ public final class MaidAltarEvents {
                     "message.touhou_little_maid.altar.not_enough_power",
                     String.format("%.2f", recipe.power()),
                     String.format("%.2f", MaidPower.get(player))), true);
-            return;
+            return false;
         }
 
         BlockPos resultPos = altar.resultPos();
@@ -172,20 +192,63 @@ public final class MaidAltarEvents {
         ItemStack[] consumed = slots.clone();
         altar.clearItems();
 
-        spawnResult(world, resultPos, recipe, consumed, player);
+        if (!spawnResult(world, resultPos, recipe, consumed, player)) {
+            // 极端情况（例如胶片 NBT 在预校验后损坏读不出来）：把材料退回原地并退还 P 点，
+            // 不让玩家凭空损失。
+            dropConsumed(world, resultPos, consumed);
+            MaidPower.add(player, recipe.power());
+            return false;
+        }
         spawnCraftParticles(world, resultPos);
-        MaidAchievements.trigger(player, MaidAchievements.BUILD_ALTAR);
-        world.playSound(null, resultPos, net.minecraft.init.SoundEvents.BLOCK_PORTAL_TRIGGER,
+        // 建造成就已在 MaidAltarBuilder.buildAt 触发；这里不再重复触发 BUILD_ALTAR
+        if ("touhou_little_maid:maid".equals(recipe.entity())
+                && "reborn_maid".equals(recipe.id())) {
+            MaidAchievements.trigger(player, MaidAchievements.REBORN_MAID);
+        }
+        world.playSound(null, resultPos, altarCraftSound(),
                 SoundCategory.PLAYERS, 1.0F, 1.0F);
+        return true;
     }
 
-    private static void spawnResult(World world, BlockPos pos, AltarRecipes.Entry recipe,
-                                    ItemStack[] consumed, EntityPlayer player) {
+    private static ItemStack findStoredFilm(ItemStack[] slots) {
+        for (ItemStack stack : slots) {
+            if (!stack.isEmpty() && com.github.tartaricacid.touhoulittlemaid.item.MaidStore.hasMaid(stack)) {
+                return stack;
+            }
+        }
+        return null;
+    }
+
+    private static void dropConsumed(World world, BlockPos pos, ItemStack[] consumed) {
+        for (ItemStack stack : consumed) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            EntityItem item = new EntityItem(world,
+                    pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D, stack.copy());
+            item.setDefaultPickupDelay();
+            world.spawnEntity(item);
+        }
+    }
+
+    /** r48：取上游专用 {@code block.altar_craft} 播放音（sounds.json + 2 个 ogg）；取不到时原版兜底。 */
+    private static net.minecraft.util.SoundEvent altarCraftSound() {
+        net.minecraft.util.SoundEvent sound = net.minecraftforge.fml.common.registry.ForgeRegistries
+                .SOUND_EVENTS.getValue(new net.minecraft.util.ResourceLocation(
+                        TouhouLittleMaid.MOD_ID, "block.altar_craft"));
+        if (sound == null) {
+            sound = com.github.tartaricacid.touhoulittlemaid.registry.MaidRegistries.ALTAR_CRAFT;
+        }
+        return sound != null ? sound : net.minecraft.init.SoundEvents.BLOCK_PORTAL_TRIGGER;
+    }
+
+    /** @return 是否真正生成了产物 */
+    private static boolean spawnResult(World world, BlockPos pos, AltarRecipes.Entry recipe,
+                                       ItemStack[] consumed, EntityPlayer player) {
         String entity = recipe.entity();
 
         if ("touhou_little_maid:maid".equals(entity)) {
-            spawnMaid(world, pos, consumed, player);
-            return;
+            return spawnMaid(world, pos, recipe, consumed, player);
         }
         // 上游 spawn_lightning_bolt：产物是实体而非物品
         if ("minecraft:lightning_bolt".equals(entity)) {
@@ -194,7 +257,7 @@ public final class MaidAltarEvents {
                             pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, false);
             world.addWeatherEffect(bolt);
             MaidAchievements.trigger(player, MaidAchievements.LIGHTNING_BOLT);
-            return;
+            return true;
         }
 
         // 默认按物品产出（上游 entity 为 minecraft:item）
@@ -202,12 +265,13 @@ public final class MaidAltarEvents {
         if (result.isEmpty()) {
             TouhouLittleMaid.LOGGER.warn("[TLM/altar] 配方 {} 的产物 {} 解析为空，已跳过",
                     recipe.id(), recipe.resultId());
-            return;
+            return true;
         }
         EntityItem item = new EntityItem(world,
                 pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, result);
         item.setDefaultPickupDelay();
         world.spawnEntity(item);
+        return true;
     }
 
     private static ItemStack resultStack(AltarRecipes.Entry recipe) {
@@ -217,50 +281,51 @@ public final class MaidAltarEvents {
     }
 
     /**
-     * {@code reborn_maid}：从胶片里复活女仆。
+     * {@code reborn_maid} 与 {@code spawn_box}。
      *
-     * <p>上游把女仆数据存在 {@code ItemFilm} 的 {@code MaidInfo} 组件里。v33 之前
-     * 本项目的 {@code film} 没接相机、NBT 里不会有数据，只能退化成「新女仆」。
-     * 现在 {@code EntityMaid#onDeath} 会掉含完整数据的胶片、相机拍照也写同一键，
-     * 因此改用统一的 {@link com.github.tartaricacid.touhoulittlemaid.item.MaidStore}
-     * 读取（新键 {@code MaidInfo} + 兼容老石板 {@code StoredMaid}），
-     * 由 {@code MaidStore.spawn} 完成 owner 校验、清死、血量兜底、岗位中心与粒子音效。
-     *
-     * <p>保留降级：若胶片没有数据（例如创造模式直接拿的空胶片），仍召唤一只
-     * 归属施法者的新女仆，不会生成属性全 0 的残次品。
+     * <p>{@code reborn_maid}：只允许用<b>有女仆数据</b>的胶片复活（调用前已在
+     * {@link #tryCraft} 预校验 owner 与数据），走 {@code MaidStore.spawn}。
+     * {@code spawn_box}：上游产出女仆箱，1.12.2 没有该方块，直接召唤一只归属
+     * 施法者的新女仆。
      */
-    private static void spawnMaid(World world, BlockPos pos, ItemStack[] consumed, EntityPlayer player) {
-        // 找一张真正装着女仆数据的胶片 / 照片 / 石板
-        for (ItemStack stack : consumed) {
-            if (stack.isEmpty() || !com.github.tartaricacid.touhoulittlemaid.item.MaidStore.hasMaid(stack)) {
-                continue;
+    private static boolean spawnMaid(World world, BlockPos pos, AltarRecipes.Entry recipe,
+                                     ItemStack[] consumed, EntityPlayer player) {
+        if ("reborn_maid".equals(recipe.id())) {
+            for (ItemStack stack : consumed) {
+                if (stack.isEmpty() || !com.github.tartaricacid.touhoulittlemaid.item.MaidStore.hasMaid(stack)) {
+                    continue;
+                }
+                return com.github.tartaricacid.touhoulittlemaid.item.MaidStore.spawn(world, pos, stack, player);
             }
-            if (com.github.tartaricacid.touhoulittlemaid.item.MaidStore.spawn(world, pos, stack, player)) {
-                return;
-            }
-            // owner 不符 / 数据异常：MaidStore.spawn 已发提示，落到降级路径
+            return false;
         }
 
-        // 降级：无数据的胶片 → 召唤一只归属施法者的新女仆
+        // spawn_box：召唤归属施法者的新女仆
         EntityMaid maid = new EntityMaid(world);
         maid.setTamedBy(player);
         maid.setOwnerId(player.getUniqueID());
         maid.setPosition(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
         maid.setRestrictCenter(pos);
         world.spawnEntity(maid);
+        return true;
     }
 
+    /** 对齐上游 spawnParticleInCentre：5 轮高斯速度的 CLOUD + SMOKE。 */
     private static void spawnCraftParticles(World world, BlockPos pos) {
-        for (int i = 0; i < CRAFT_PARTICLES; i++) {
-            double ox = (world.rand.nextDouble() - 0.5D) * 2.0D;
-            double oy = world.rand.nextDouble() * 1.5D;
-            double oz = (world.rand.nextDouble() - 0.5D) * 2.0D;
+        for (int i = 0; i < 5; i++) {
+            double xSpeed = world.rand.nextGaussian() * 0.02D;
+            double ySpeed = world.rand.nextGaussian() * 0.02D;
+            double zSpeed = world.rand.nextGaussian() * 0.02D;
             world.spawnParticle(EnumParticleTypes.CLOUD,
-                    pos.getX() + 0.5D + ox, pos.getY() + oy, pos.getZ() + 0.5D + oz,
-                    0.0D, 0.02D, 0.0D);
+                    pos.getX() + world.rand.nextFloat() * 2.0D - 1.0D - xSpeed * 10.0D,
+                    pos.getY() + world.rand.nextFloat() - ySpeed * 10.0D,
+                    pos.getZ() + world.rand.nextFloat() * 2.0D - 1.0D - zSpeed * 10.0D,
+                    xSpeed, ySpeed, zSpeed);
             world.spawnParticle(EnumParticleTypes.SMOKE_NORMAL,
-                    pos.getX() + 0.5D + ox, pos.getY() + oy, pos.getZ() + 0.5D + oz,
-                    0.0D, 0.02D, 0.0D);
+                    pos.getX() + world.rand.nextFloat() * 2.0D - 1.0D - xSpeed * 10.0D,
+                    pos.getY() + world.rand.nextFloat() - ySpeed * 10.0D,
+                    pos.getZ() + world.rand.nextFloat() * 2.0D - 1.0D - zSpeed * 10.0D,
+                    xSpeed, ySpeed, zSpeed);
         }
     }
 
@@ -270,6 +335,9 @@ public final class MaidAltarEvents {
 
     @SubscribeEvent
     public void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (event.isCanceled()) {
+            return;
+        }
         World world = event.getWorld();
         if (world.isRemote) {
             return;

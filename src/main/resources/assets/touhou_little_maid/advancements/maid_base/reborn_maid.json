@@ -1,0 +1,27 @@
+{
+  "parent": "touhou_little_maid:maid_base/photo_maid",
+  "criteria": {
+    "maid_event": {
+      "trigger": "touhou_little_maid:maid_event",
+      "conditions": {
+        "event": "reborn_maid"
+      }
+    }
+  },
+  "display": {
+    "title": {
+      "translate": "advancements.touhou_little_maid.maid_base.reborn_maid.title"
+    },
+    "description": {
+      "translate": "advancements.touhou_little_maid.maid_base.reborn_maid.description"
+    },
+    "icon": {
+      "item": "touhou_little_maid:film"
+    }
+  },
+  "requirements": [
+    [
+      "maid_event"
+    ]
+  ]
+}

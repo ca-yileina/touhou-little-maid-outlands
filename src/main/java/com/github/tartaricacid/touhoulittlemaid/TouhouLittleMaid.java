@@ -490,6 +490,13 @@ public final class TouhouLittleMaid {
      */
     @EventHandler
     public void onServerStarted(net.minecraftforge.fml.common.event.FMLServerStartedEvent event) {
+        // r48：启动期检查祭坛配方材料映射是否出现「永远合不出来」的死配方
+        java.util.List<String> deadAltar = com.github.tartaricacid.touhoulittlemaid.crafting
+                .AltarCrafting.deadIngredients();
+        if (!deadAltar.isEmpty()) {
+            LOGGER.warn("[TLM/altar] 发现 {} 个死材料（对应配方永远合不出来）: {}",
+                    deadAltar.size(), deadAltar);
+        }
         if (!"1".equals(System.getenv("TLM_SELFTEST"))) {
             return;
         }

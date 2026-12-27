@@ -33,7 +33,7 @@ import javax.annotation.Nullable;
  * <p>代价：本项目的祭坛不会像上游那样把地形「吃掉」，所以拆除时也不需要还原
  * 原方块 —— 少了一个必然会出 bug 的环节。
  */
-public class TileEntityMaidAltar extends TileEntity {
+public class TileEntityMaidAltar extends TileEntity implements net.minecraft.util.ITickable {
 
     /** 6 个可放置位（对齐上游「六个橡木柱子的顶端」）。 */
     public static final int SLOTS = 6;
@@ -49,6 +49,12 @@ public class TileEntityMaidAltar extends TileEntity {
 
     /** 水平朝向索引，对齐 {@code EnumFacing.getHorizontalIndex()}。 */
     private int horizontalIndex;
+
+    /** r48：服务端周期结构校验的节流计数（每 20 tick 一次）。 */
+    private int validateTimer;
+
+    /** r48：已向主线程调度一次散架任务，避免重复排队。 */
+    private boolean pendingTeardown;
 
     public TileEntityMaidAltar() {
         java.util.Arrays.fill(this.items, ItemStack.EMPTY);
@@ -149,6 +155,48 @@ public class TileEntityMaidAltar extends TileEntity {
     // ------------------------------------------------------------------
 
     /** 6 个可放置位的绝对坐标，顺序与 {@link #items} 一一对应。 */
+    /**
+     * r48：服务端周期校验结构（每 20 tick 一次）。
+     *
+     * <p>此前只在玩家右键柱顶与玩家手动破坏（{@code BlockEvent.BreakEvent}）时
+     * 才 {@code validate}：爆炸、活塞、{@code /setblock}、其它模组工具拆掉结构后，
+     * 隐形核心（{@code hardness=-1}、无 ItemBlock）与 6 槽物品会永久滞留，玩家
+     * 还可能因为找不到柱顶而无法自救。这里在 TE 的 tick 里补一条看门狗。
+     *
+     * <p>散架必须延迟到主线程任务里做：{@code update()} 正在遍历
+     * {@code tickableTileEntities}，当场 {@code setBlockToAir} 会修改该列表。
+     */
+    @Override
+    public void update() {
+        if (this.world == null || this.world.isRemote || this.pendingTeardown) {
+            return;
+        }
+        if (++this.validateTimer < 20) {
+            return;
+        }
+        this.validateTimer = 0;
+        if (MaidAltarBuilder.validate(this.world, this)) {
+            return;
+        }
+        net.minecraft.server.MinecraftServer server = this.world.getMinecraftServer();
+        if (server == null) {
+            return;
+        }
+        this.pendingTeardown = true;
+        server.addScheduledTask(() -> {
+            this.pendingTeardown = false;
+            if (this.isInvalid() || this.world == null || this.world.isRemote) {
+                return;
+            }
+            if (this.world.getTileEntity(this.pos) != this) {
+                return;
+            }
+            if (!MaidAltarBuilder.validate(this.world, this)) {
+                MaidAltarBuilder.teardown(this.world, this, true);
+            }
+        });
+    }
+
     public BlockPos[] topPositions() {
         MaidAltarStructure.Cell[] tops = getLayout().itemTops();
         BlockPos[] out = new BlockPos[tops.length];
@@ -274,6 +322,12 @@ public class TileEntityMaidAltar extends TileEntity {
     @Override
     public void onDataPacket(NetworkManager net, SPacketUpdateTileEntity packet) {
         this.readFromNBT(packet.getNbtCompound());
+    }
+
+    /** r48：默认 64 格距离剔除会让 8×6×8 祭坛上的漂浮物品在远处消失，放宽到 128 格（对齐神龛）。 */
+    @Override
+    public double getMaxRenderDistanceSquared() {
+        return 128.0D * 128.0D;
     }
 
     /**

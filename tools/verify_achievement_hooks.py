@@ -60,7 +60,7 @@ def main():
         "FAVORABILITY_INCREASED", "FAVORABILITY_INCREASED_MAX", "MAID_PICNIC_EAT",
         "MAID_SIT_JOY", "MAID_SLEEP", "ANY_EQUIPMENT", "EAT_ENCHANTED_GOLDEN_APPLE",
         "CLEAR_MAID_EFFECTS", "MAID_100_HEALTHY", "KILL_100", "KILL_SLIME_300", "KILL_WITHER",
-        "KILL_DRAGON", "KILL_MAID_FAIRY", "LIGHTNING_BOLT",
+        "KILL_DRAGON", "KILL_MAID_FAIRY", "LIGHTNING_BOLT", "REBORN_MAID",
         # build211：棋盘三棋种接通对局后，胜负判定会真的触发这三个成就
         "WIN_GOMOKU", "WIN_CCHESS", "WIN_WCHESS",
         # build212：真实钓鱼战利品与坐垫款式选择已接入成就
@@ -76,7 +76,6 @@ def main():
         "CHANGE_MAID_SOUND",         # 本项目无换女仆音色功能
         "PICKUP_GARAGE_KIT",         # garage_kit 是占位方块，玩家拿不到
         "TAMED_MAID_FROM_STRUCTURE",    # 无掠夺者前哨站女仆
-        "REBORN_MAID",               # 祭坛复活由 BUILD_ALTAR 覆盖
     }
     for const in known_untriggered:
         check(f"未埋点符合预期: {const}", const not in triggered,

@@ -43,11 +43,16 @@ ITEMS = {
 }
 MAID_ITEMS = {"FILM": "touhou_little_maid:film"}
 DYE_NAMES = {
-    0: "minecraft:dye:0", 4: "minecraft:dye:4", 11: "minecraft:dye:11",
-    15: "minecraft:dye:15",
+    0: "minecraft:dye:0", 1: "minecraft:dye:1", 2: "minecraft:dye:2", 3: "minecraft:dye:3",
+    4: "minecraft:dye:4", 5: "minecraft:dye:5", 6: "minecraft:dye:6", 7: "minecraft:dye:7",
+    8: "minecraft:dye:8", 9: "minecraft:dye:9", 10: "minecraft:dye:10", 11: "minecraft:dye:11",
+    12: "minecraft:dye:12", 13: "minecraft:dye:13", 14: "minecraft:dye:14", 15: "minecraft:dye:15",
 }
 WOOL_NAMES = {
-    11: "minecraft:wool:11", 14: "minecraft:wool:14", 15: "minecraft:wool:15",
+    0: "minecraft:wool:0", 1: "minecraft:wool:1", 2: "minecraft:wool:2", 3: "minecraft:wool:3",
+    4: "minecraft:wool:4", 5: "minecraft:wool:5", 6: "minecraft:wool:6", 7: "minecraft:wool:7",
+    8: "minecraft:wool:8", 9: "minecraft:wool:9", 10: "minecraft:wool:10", 11: "minecraft:wool:11",
+    12: "minecraft:wool:12", 13: "minecraft:wool:13", 14: "minecraft:wool:14", 15: "minecraft:wool:15",
 }
 
 
@@ -77,11 +82,20 @@ def parse_ingredient(line: str) -> str:
         return display_stack(m_item.group(1)) or m_item.group(2).removeprefix("#")
     m_ore = re.search(
         r'Ing\.ore\("[^"]+",\s*new String\[\]\{([^}]*)\},\s*'
-        r'new ItemStack\[\]\{(new ItemStack\([^)]*\))\}\)', line)
+        r'new ItemStack\[\]\{(.*)\}\)', line)
     if m_ore:
-        id_name = display_stack(m_ore.group(2))
-        ore = m_ore.group(1).strip().strip('"').split(",")[0]
-        return f"ore:{ore},{id_name}" if id_name else f"ore:{ore}"
+        fallbacks = re.findall(r'new ItemStack\([^)]*\)', m_ore.group(2))
+        ids = [display_stack(x) for x in fallbacks]
+        ids = [x for x in ids if x]
+        raw_ores = m_ore.group(1).strip()
+        ore = raw_ores.split(",")[0].strip().strip('"')
+        if not ids:
+            return f"ore:{ore}"
+        # 多兜底（如鱼/熟鱼、多种木板）取第一项为主展示，其余作为备选附在后面
+        primary = ids[0]
+        rest = ",".join(ids[1:])
+        label = f"ore:{ore},{primary}"
+        return f"{label}（备选 {rest}）" if rest else label
     return "minecraft:book"
 
 

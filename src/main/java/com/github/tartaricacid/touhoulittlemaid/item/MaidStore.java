@@ -123,6 +123,28 @@ public final class MaidStore {
                 MaidStoreSpec.TAG_LEGACY_STORED);
     }
 
+    /**
+     * r48：只读校验 —— 取物品里记录的 owner UUID，没有则 {@code null}。
+     *
+     * <p>祭坛 {@code reborn_maid} 在扣 P 点、清材料之前先用它确认「这张胶片是
+     * 你的」，避免他人胶片被吞、还会凭空多出一只不属于任何人的新女仆。
+     */
+    public static UUID storedOwner(ItemStack stack) {
+        NBTTagCompound tag = readStored(stack);
+        if (tag == null) {
+            return null;
+        }
+        String raw = tag.getString("OwnerUUID");
+        if (raw == null || raw.isEmpty()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** tooltip 用的女仆名，没有则空串。带类型守卫 + 命名空间迁移读。 */
     public static String maidName(ItemStack stack) {
         if (!TlmNbt.isStoreItem(stack)) return "";

@@ -16,12 +16,66 @@
       "text": "O = any log (18 blocks), R = red wool / red concrete (20 blocks). $(br2)Click the eye button at bottom right to overlay a ghost preview in the world; it rotates with your facing and follows your crosshair. Right-click a block to anchor it. $(br2)Layer coordinates are on the next page.",
       "multiblock": {
         "pattern": [
-          ["        ", "       R", "       R", "       R", "       R", "       R", "       R", "        "],
-          ["        ", "        ", "       R", "        ", "        ", "       R", "        ", "        "],
-          ["        ", "       R", "       R", "       R", "       R", "       R", "       R", "        "],
-          ["  O  O  ", "        ", "O      R", "        ", "        ", "O      R", "        ", "  O  O  "],
-          ["  O  O  ", "        ", "O      R", "        ", "        ", "O      R", "        ", "  O  O  "],
-          ["  O  O  ", "        ", "O      R", "        ", "       0", "O      R", "        ", "  O  O  "]
+          [
+            "        ",
+            "       R",
+            "       R",
+            "       R",
+            "       R",
+            "       R",
+            "       R",
+            "        "
+          ],
+          [
+            "        ",
+            "        ",
+            "       R",
+            "        ",
+            "        ",
+            "       R",
+            "        ",
+            "        "
+          ],
+          [
+            "        ",
+            "       R",
+            "       R",
+            "       R",
+            "       R",
+            "       R",
+            "       R",
+            "        "
+          ],
+          [
+            "  O  O  ",
+            "        ",
+            "O      R",
+            "        ",
+            "        ",
+            "O      R",
+            "        ",
+            "  O  O  "
+          ],
+          [
+            "  O  O  ",
+            "        ",
+            "O      R",
+            "        ",
+            "        ",
+            "O      R",
+            "        ",
+            "  O  O  "
+          ],
+          [
+            "  O  O  ",
+            "        ",
+            "O      R",
+            "        ",
+            "       0",
+            "O      R",
+            "        ",
+            "  O  O  "
+          ]
         ],
         "mapping": {
           "O": "minecraft:log",
@@ -30,7 +84,11 @@
           "0": "AIR"
         },
         "symmetrical": false,
-        "offset": [0, 0, 0]
+        "offset": [
+          0,
+          0,
+          0
+        ]
       }
     },
     {
@@ -51,7 +109,7 @@
     },
     {
       "type": "text",
-      "text": "Placing ingredients and crafting$(li)The 6 pillar tops (y=2 logs: O+(0,2,2), O+(0,2,5), O+(2,2,0), O+(5,2,0), O+(7,2,2), O+(7,2,5)) are the ingredient slots. Hold an ingredient and right-click a pillar top to place 1 item; sneak or use an empty hand to take it back.$(li)When all 6 items match a recipe and you have enough Power, the altar consumes the Power and spawns the result at O+(3,2,3).$(li)If Power is short, the message shows the required and current values; refill Power and right-click any pillar top again to retry without taking items out.$(li)Breaking any of the 38 blocks collapses the altar and drops its items."
+      "text": "Placing ingredients and crafting$(li)The 6 pillar tops (y=2 logs: O+(0,2,2), O+(0,2,5), O+(2,2,0), O+(5,2,0), O+(7,2,2), O+(7,2,5)) are the ingredient slots. Hold an ingredient and right-click a pillar top to place 1 item; sneak or use an empty hand to take it back.$(li)When the 2~6 items needed by a recipe are placed and you have enough Power, the altar consumes the Power and spawns the result at O+(3,2,3).$(li)If Power is short, the message shows the required and current values; refill Power and right-click any pillar top again to retry without taking items out.$(li)Breaking any of the 38 blocks collapses the altar and drops its items."
     },
     {
       "type": "spotlight",

@@ -36,6 +36,12 @@ public final class MaidRegistries {
     private static final AtomicInteger BLOCK_COUNT = new AtomicInteger();
     private static final AtomicInteger ENTITY_COUNT = new AtomicInteger();
 
+    /** r48：祭坛合成音（对齐上游 InitSounds.ALTAR_CRAFT / sounds.json 的 block.altar_craft）。 */
+    public static final net.minecraft.util.SoundEvent ALTAR_CRAFT =
+            new net.minecraft.util.SoundEvent(new net.minecraft.util.ResourceLocation(
+                    TouhouLittleMaid.MOD_ID, "block.altar_craft"))
+                    .setRegistryName(TouhouLittleMaid.MOD_ID, "block.altar_craft");
+
     private MaidRegistries() {}
 
     public static void bootstrap() {
@@ -89,6 +95,14 @@ public final class MaidRegistries {
 
     /** 运行时回读：真实注册进 {@code EntityEntry} 注册表的实体数量。 */
     public static int registeredEntityCount() { return ENTITY_COUNT.get(); }
+
+    /** r48：自定义音效注册（1.12.2 走 {@code RegistryEvent.Register<SoundEvent>}）。 */
+    @SubscribeEvent
+    public static void onSoundRegister(RegistryEvent.Register<net.minecraft.util.SoundEvent> event) {
+        event.getRegistry().register(ALTAR_CRAFT);
+        TouhouLittleMaid.LOGGER.info("[TLM/registry] registered sound: {}",
+                ALTAR_CRAFT.getRegistryName());
+    }
 
     @SubscribeEvent
     public static void onBlockRegister(RegistryEvent.Register<Block> event) {
