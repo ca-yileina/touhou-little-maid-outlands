@@ -202,14 +202,14 @@ export TLM_UNIMINED_MAVEN=/home/Gold/.gradle/caches/unimined/maven
 
 > CI（`GITHUB_ACTIONS=true`）会跳过 `nexus.jsdu.cn` 与阿里云镜像；本机默认使用国内镜像，设置 `TLM_NO_CN_MIRROR=1` 可关闭。若 Gradle 报离线缓存缺失，先确认 init 脚本生效；不要删除 `TLM-check.edDUUK/pinned-libs`。
 
-## 3. 当前验证状态（r39）
+## 3. 验证状态速查（当前 r47，历史数字见 CHANGELOG / PROJECT-FACTS）
 
 - 构建：JDK 25 离线 `gradle jar test` BUILD SUCCESSFUL，class major 69。
-- JUnit：**160/160**（0 失败 / 0 错误 / 0 跳过）。
-- 全量门禁：`python3 tools/verify_all.py` → **182 PASS / 7 FAIL / 2 SKIP**；7 项 FAIL 均为本机缺少 Pillow/numpy 的环境项，无代码回归。
-- 专项门禁：`verify_r39_fixes` **16/0**、`verify_r38_fixes` **25/0**、`verify_r36_display_tombstone` **54/0**、`verify_bedrock_furniture_models` **48/0**。
-- 真机 AI 自检（FD750 硬件渲染，FLAT 世界，`TLM_AI_SELFTEST=1`）：**55/55 全过**；case 54 `ranged_sword_falls_back_to_melee` 用铁剑近战退路击杀僵尸、case 53 空手不攻击均 PASS。详见 `03-安装包/TLM-2.0.0-outlands-2026-12-22-r39/验证/`。
-- CI：`.github/workflows/build.yml` 在 r39 同步后构建通过，产物可从 Actions Artifacts 下载。
+- JUnit：**255/255**（43 类；r47 新增 3 项：脚本路径选状态 / Molang 字符串关键帧 / 扩展 math）。
+- 全量门禁：`python3 tools/verify_all.py` → **190 PASS / 7 FAIL / 2 SKIP**（199 脚本）；7 项 FAIL 均为本机缺少 Pillow/numpy 的环境项，无代码回归。
+- 专项门禁：`verify_r47_core_fixes` **25/0**、`verify_r43_model_engine` **44/0**、`verify_r45_usability` **65/0**、`verify_manual_port` **56/0**、`verify_altar_completeness` **22/0**、`verify_altar_manual_closed_loop` **15/0**、`verify_r44_combat_horde` **32/0**。
+- 真机 AI 自检：r45 FLAT 86/86 + `[TLM/model-check] PASS` + 6 张界面截图；r46/r47 是否已跑真机以当轮交付验证目录为准（见 `03-安装包/TLM-2.0.0-outlands-2026-12-27-r47/验证/`）。
+- CI：`.github/workflows/build.yml` 在 r46 之后构建通过，产物可从 Actions Artifacts 下载。
 
 ## 4. build 265 时代改动（历史，详见 `CHANGELOG.md`）
 
@@ -261,10 +261,11 @@ export TLM_UNIMINED_MAVEN=/home/Gold/.gradle/caches/unimined/maven
 ## 5. 仍未解决 / 接手后下一步
 
 1. **P0：部分 GECKO 模型只显示一部分（build 254 遗留）** — 已闭合两条静态可证的路径（r15 换肤延迟删除竞态、r16 作者纯色面被丢弃），但仍无真机复现对照。下一步向用户拿具体案例：截图、模型 id / 资源包名、`latest.log` 中 `[TLM/dispatch]` / `[TLM/gecko]` / `[TLM/native]` / `[TLM/uv]` 行与 GPU 驱动信息；拿到之前不要凭猜测改渲染代码（v88/v94/v203 的盲改都把问题弄得更糟）。
-2. **仍待人工/真机确认**：r35–r39 的自动化真机 AI 自检已在 FLAT 世界全过（r39 55/55），但人工走位、家具/神龛/墓碑视觉观感、狭窄地形、多只苦力怕、正式联机与第三方模型包仍待验收；r36–r39 的家具 3D/TESR、墓碑、死亡坐标消息、空手与战斗退路也需要实机逐项目视确认。不要在报告中写成全部已通过。
-3. **功能缺口（与上游对齐但尚未移植）**：AI 非 1:1 复刻（Brain/Sensor 无 1.12.2 对应设施）；水下只做强制上浮，缺 BFS 寻路与水肺判定；野餐垫与餐食系统、可偷吃方块标签体系未移植（仅原版蛋糕）；无 POI 管理器；GUI 近似实现；Bedrock `.animation_controllers.json` Molang 未实现。
-4. **已知有意保留的本地差异**：小号非硬传送、远程无箭矢回落、妖精视线/40tick 放弃、扫帚手感参数、信标简化、剪毛自动吸取、椅子判定等，不要当成 bug 盲改。
-5. 改动流程：仓库已 git 化，先 `git status` 确认干净并跑 `python3 tools/verify_all.py` 记录基线 → 改代码并补专项门禁 → 构建 / JUnit / 全量门禁 → 更新 `CHANGELOG.md` / `AI-HANDOFF.md` / 归档 `PROJECT-FACTS.json` 与 `00-工作区导览.md`，必要时重建源码与安装包并刷新 `SHA256SUMS.txt` → commit 并 push `main`。
+2. **仍待人工/真机确认**：r40–r45 的自动化真机 AI 自检已在 FLAT/DEFAULT 世界全过（r45 FLAT 86/86 + model-check），但人工走位、家具/神龛/墓碑视觉观感、狭窄地形、多只苦力怕、正式联机与第三方模型包仍待验收；r46 手册预览与 r47 改动需按当轮真机结果如实记录。不要在报告中写成全部已通过。
+3. **功能缺口（与上游对齐但尚未移植）**：AI 非 1:1 复刻（Brain/Sensor 无 1.12.2 对应设施）；水下只做强制上浮，缺 BFS 寻路与水肺判定；野餐垫与餐食系统未移植（r42 已补 `MaidFoodPolicy` + `maid_edible` 可偷吃方块判定）；无 POI 管理器；GUI 近似实现；Bedrock `.animation_controllers.json` 状态机已实现但默认关闭（`BedrockAnimController`）。
+4. **r47 核心修复**：女仆 AI/战斗 5 个 P0（坐姿 WORK 护主唤醒、普通重扫保护护主目标、多苦力怕全量校验、喂食锁释放、弹幕自撞消亡）与 BEDROCK 动画引擎 4 个 P0（脚本路径选状态、片段时钟重置、Molang 字符串关键帧、扩展 Molang 函数与头部符号）；P1 性能/渲染（弹幕提前量与节流、雪球扫描节流、TESR alpha 混合、SlashBlade 原生层、确定性骨骼、家具缓存失效）。
+5. **已知有意保留的本地差异**：小号非硬传送、远程无箭矢回落、妖精视线/40tick 放弃、扫帚手感参数、信标简化、剪毛自动吸取、椅子判定等，不要当成 bug 盲改。
+6. 改动流程：仓库已 git 化，先 `git status` 确认干净并跑 `python3 tools/verify_all.py` 记录基线 → 改代码并补专项门禁 → 构建 / JUnit / 全量门禁 → 更新 `CHANGELOG.md` / `AI-HANDOFF.md` / 归档 `PROJECT-FACTS.json` 与 `00-工作区导览.md`，必要时重建源码与安装包并刷新 `SHA256SUMS.txt` → commit 并 push `main`。
 
 ## 6. 常见坑（已踩过）
 

@@ -115,7 +115,7 @@ def main():
     check("nearestThreat 只认 8 格内可见苦力怕",
           "8.0D * 8.0D" in combat
           and "getEntitiesWithinAABB(EntityCreeper.class" in combat
-          and "maid.canEntityBeSeen(creeper)" in combat)
+          and "canSeeCached(maid, creeper)" in combat)
     check("runAwayFrom 使用 0.7 速度与垂直 7 格",
           "PANIC_SPEED = 0.7D" in movement
           and "PANIC_VERTICAL_RANGE = 7" in movement)

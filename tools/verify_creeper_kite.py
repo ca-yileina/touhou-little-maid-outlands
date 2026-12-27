@@ -82,7 +82,7 @@ def main():
     check("B1 扫描半径 8 格", "8.0D * 8.0D" in nearest)
     check("B2 只认存活 + 可见的 EntityCreeper",
           "maid.world.getEntitiesWithinAABB(EntityCreeper.class" in nearest
-          and "creeper.isEntityAlive()" in nearest and "maid.canEntityBeSeen(creeper)" in nearest)
+          and "creeper.isEntityAlive()" in nearest and "canSeeCached(maid, creeper)" in nearest)
     check("B3 取最近的一只", "nearestSq = distanceSq" in nearest)
 
     print("[C] MaidRunAwayTask / SetWalkTargetAwayFrom 对齐")

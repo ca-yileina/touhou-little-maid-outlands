@@ -2,7 +2,7 @@
 
 **这里的脚本不参与构建**，都是可重复执行的辅助工具：资源生成、上游对照、离线校验、预览渲染。
 需要 Python 3.9+，多数只读仓库内文件，不联网（除标注「需上游源码」的脚本）。
-当前基线为 **r39（2026-12-22）**；`verify_all.py` 为统一入口，全量通过基线 182 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP。
+当前基线为 **r47（2026-12-27）**；`verify_all.py` 为统一入口，全量通过基线 190 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP（199 脚本）。
 
 > ## 关于脚本里的路径（build141 起已统一）
 >
@@ -40,6 +40,15 @@
 | `verify_render_v102.py` | 渲染层：GECKO locator 挂点、上游 `UV_ORDER` 三方比对（Python / Java / 上游表）、Box UV 镜像、贴图净化幂等 | 28 项 |
 | `verify_render_v102_baseline.py` | 手持物渲染契约：锁定 v102 BEDROCK 基线（cube 顶点手心挂点 + `-0.0625` + vanilla `-90°X/180°Y`），固化 1.12.2 `LayerHeldItem` 反编译权威链，断言不得混入上游 `-0.525` / vanilla `-0.625` 大偏移 | 17 项 |
 | `verify_r39_fixes.py` | r39 战斗门控：`ensureTaskWeapon` 四层（理想武器/背包换装/主手任意物品走近战/真空手停战）、只读 `canEngage`、空手契约四处门控、case54 | 16 项 |
+| `verify_r40_combat.py` | r40 战斗重做（CombatPolicy/CombatPositioning/WeaponCadence） | 30 项 |
+| `verify_r41_brain.py` | r41 日常非战斗大脑（DailyBrainPolicy） | 38 项 |
+| `verify_r42_gameplay.py` | r42 玩法补齐（ReachabilityPolicy/MaidFoodPolicy/骑乘反应） | 24 项 |
+| `verify_r43_model_engine.py` | r43/r47 模型引擎（MolangEval/BedrockController/BedrockClip） | 44 项 |
+| `verify_r44_combat_horde.py` | r44 群战与蜘蛛手感（CombatFeel/LOS 缓存/寻路计数） | 32 项 |
+| `verify_r45_usability.py` | r45 好用四组（P 点 HUD/提示/命令/模型引擎开关） | 65 项 |
+| `verify_r47_core_fixes.py` | r47 核心修复（AI 战斗 P0 + BEDROCK P0 + P1 渲染） | 25 项 |
+| `verify_manual_port.py` | Patchouli 手册联动与祭坛闭环 | 56 项 |
+| `verify_altar_completeness.py` | 祭坛完整度与配方索引 | 22 项 |
 | `verify_r38_fixes.py` | r38 神龛 z-fighting、魂符创造栏 2 种、空手契约与门控接线 | 25 项 |
 | `verify_lang_coverage.py` | 语言覆盖回归门禁：中英键集合对等、无重复键、代码取用的键存在、玩家提示不得硬编码中文 | 全量扫描 |
 

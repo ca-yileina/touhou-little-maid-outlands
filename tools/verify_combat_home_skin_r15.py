@@ -50,8 +50,8 @@ def main():
           mr is not None and "MELEE_REACH" in mr.group(1) and "attackDistancePlus" in mr.group(1))
 
     # 骑乘近战参与判定 passengerCanEngage 用严格 < （对齐 isWithinMeleeAttackRange）
-    check("passengerCanEngage 近战判定用 `< meleeReach`（不再 <=）",
-          "getDistance(target) < meleeReach(maid)" in combat
+    check("passengerCanEngage 近战复用 meleeInStrikeRange（宽体触及，不再裸 meleeReach）",
+          "meleeInStrikeRange(maid, target)" in combat
           and "getDistance(target) <= meleeReach(maid)" not in combat)
 
     # 好感加成表与上游一致
