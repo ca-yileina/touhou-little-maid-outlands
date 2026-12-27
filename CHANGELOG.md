@@ -1,5 +1,18 @@
 # Changelog
 
+### r48 · 祭坛补完：命令/反射/短配方/周期校验/音效/手册门禁（2026-12-27）
+
+- **主 jar**：`fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d`（class major 69）。回退首选 r47（`3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75`）、r46（`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`）。
+- **用户方向**：「祭坛方面的功能还是非常不完善」；按三路只读审计做一轮定向补完；离线 + 真机 FLAT/DEFAULT（带 Patchouli）；本地分支 `r48` 提交后快进合并 `main`，**不 push**。
+- **命令与 Patchouli 反射 P0**：`AltarRecipeHelp.parseRecipesQuery(args)` 纯函数解析 `/tlm altar recipes [页码] | <关键词> [页码]`，`recipes()` 改用该解析（修复 `/tlm altar recipes 2` 把 `2` 当查询词、页码从 `args[3]` 读取的 bug）；`MultiblockRegistry.makeMultiblock` 把变参打包成单个 `Object[]` 实参（`makeMultiblockArgs`），修复旧代码摊平 `args` 抛 `IllegalArgumentException` 被静默吞掉、3D 预览谓词匹配器永远注册不上的问题，失败改 `warn` 日志。
+- **短配方与反馈**：`AltarCrafting.canStillComplete`（现有材料不可能再匹配任何配方）接入 `tryCraft`；任何已占用柱顶再次右键都会重试合成（不再只在 6 槽全满时）；`recipe_mismatch` 文案双语改为「已放 %s 件 / 配方需 2~%s 件」；手册/上手指南/旧 lang 键同步改为「2~6 件」。
+- **结构校验与破坏容错**：`TileEntityMaidAltar` 实现 `ITickable`，服务端每 20 tick `validate` 一次，失效后经 `server.addScheduledTask` 延迟 `teardown(..., true)`（覆盖爆炸/活塞/`/setblock`/外部修改，避免边遍历边改 TE 列表）；`onBlockBreak` 先判 `event.isCanceled()`；`MaidAltarBuilder.altarAt` 去掉 `isBlockLoaded(core)` 提前返回，跨 chunk 边缘可正常定位；`getMaxRenderDistanceSquared` 放宽到 128²。
+- **`reborn_maid` 数据安全与成就**：合成前只读预校验胶片（无 `MaidInfo` → `film.no_data.desc`；`OwnerUUID` 不符 → `not_your_maid`），失败不扣 P 点、不清材料、不降级成新女仆；`MaidStore.storedOwner` 纯读解析；合成不再重复触发 `BUILD_ALTAR`，成功复活触发 `REBORN_MAID` 并补 `advancements/maid_base/reborn_maid.json`（成就 JSON 44→45，`verify_advancements` 与 `verify_achievement_hooks` 更新）。
+- **音效/粒子/渲染/启动自检**：移植上游 `block.altar_craft`（`sounds.json` + `sounds/block/altar_craft_{1,2}.ogg`，`MaidRegistries.onSoundRegister` 注册 `ALTAR_CRAFT`）；合成播 `altar_craft`、取出改 `ENTITY_ITEMFRAME_REMOVE_ITEM`、拆散改 `block.beacon.deactivate`；合成粒子对齐上游 5 轮高斯 CLOUD+SMOKE；`RenderMaidAltar` 漂浮参数对齐 `1.25 / 0.10 / time-10°`；服务端启动检查 `AltarCrafting.deadIngredients()` 并 warn。
+- **手册与生成器**：`tools/gen_altar_book.py` 修复多兜底 `new ItemStack[]{...}` 解析（`drown_protect_bauble` 4 条鱼不再显示成 `minecraft:book`，附备选）与全套羊毛/染料 16 色 meta 映射，重生成中英 `altar_recipes.json`；旧 `patchouli...multiblocks_altar.*` / `spawn_maid` / Ponder/JEI 残留文案改为当前事实。
+- **门禁/测试/自检**：新增 `tools/verify_altar_r48.py`（51 项：参数解析、反射参数形状、短配方反馈、周期校验、reborn 预校验、音效资源、手册逐条一致性、4 朝向结构）；`AltarRecipeHelpTest` 增参数解析用例、新增 `MaidAltarStructureTest`；`/tlm altar test` 增加「2 件短配方 / 空胶片被拒 / 非玩家破坏周期校验散架」断言，并修复女仆床子用例（改走 `MaidSleeping.trySleep` + `JoySeating.forgetCache`）。
+- **验证**：JUnit **260/260**（44 类，+4 新用例）；`verify_all` 190/7/2（7 项为固定缺 PIL/numpy 环境项）；`verify_altar_r48` 51/0、`verify_altar_completeness` 21/0、`verify_altar_manual_closed_loop` 15/0、`verify_altar_sync` 18/0、`verify_manual_port` 56/0；真机 FLAT 86/86 + `[TLM/patchouli] 已注册祭坛多方块 touhou_little_maid:altar` + `[TLM][test] RESULT=PASS`（含 2 件短配方/空胶片拒绝/周期校验散架）+ `[TLM/model-check] PASS`；DEFAULT 见验证记录。AI 行为契约（16 Goal / 5 非移动 / 纯 canUse / moveTo 计数 / `caseIndex >= 86`）与模型引擎默认值未动。
+
 ### r47 · 两大核心 P0 修复 + P1 性能/渲染 + 文档门禁清理（2026-12-27）
 
 - **主 jar**：`3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75`（class major 69）。回退首选 r46（`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`）、r45（`dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09`）。

@@ -1,14 +1,30 @@
-# AI 交接说明 · 当前 r47（2026-12-27）
+# AI 交接说明 · 当前 r48（2026-12-27）
 
 > 这是当前唯一权威的接手入口。
 >
-> build 265 后按日期和修订号迭代，当前为 r47（2026-12-27），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
+> build 265 后按日期和修订号迭代，当前为 r48（2026-12-27），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
 >
 > 早期 build 253/265 时代的交接文档与历史审查报告已清理；版本历史与测试数字统一以 `CHANGELOG.md` 和 `PROJECT-FACTS.json` 为准。
 
-## 0. 当前交付（r47）速查
+## 0. 当前交付（r48）速查
 
-- **r47（当前）· 两大核心 P0 修复 + P1 性能/渲染 + 文档门禁清理**：
+- **r48（当前）· 祭坛补完：命令/反射/短配方/周期校验/音效/手册门禁**：
+  主 jar **`fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d`**（class major 69），JUnit **260/260**（44 类，+4），
+  `verify_all` **190/7/2**（200 脚本，7 为缺 PIL/numpy），`verify_altar_r48` **51/0**、
+  `verify_altar_completeness` **21/0**、`verify_altar_manual_closed_loop` **15/0**、`verify_altar_sync` **18/0**、
+  `verify_manual_port` **56/0**；真机 FLAT 全新世界 **86/86** + `[TLM/patchouli] 已注册祭坛多方块 touhou_little_maid:altar`
+  + `[TLM][test] RESULT=PASS` + `[TLM/model-check] PASS`；DEFAULT 验证记录见交付说明。
+  1. **命令与 Patchouli P0**：`AltarRecipeHelp.parseRecipesQuery` 修 `/tlm altar recipes 2` 参数错位；
+     `MultiblockRegistry.makeMultiblock` 变参打包成单个 `Object[]`（修复 3D 预览谓词匹配器注册失败的静默异常）。
+  2. **短配方与破坏容错**：`AltarCrafting.canStillComplete`；任意已占柱顶右键重试；实际件数提示；
+     TE 每 20 tick 周期校验 + `addScheduledTask` 延迟散架；`onBlockBreak` 判 `isCanceled`；`altarAt` 去 `isBlockLoaded` 阻断；渲染距离 128²。
+  3. **数据安全与音效**：`reborn_maid` 只读预校验（空/他人胶片不扣 P/不清料/不产新女仆）+ `REBORN_MAID` 成就；
+     `block.altar_craft` 2 个 ogg + 注册 + 合成音/取出音/拆散音对齐；5 轮高斯粒子；悬浮 1.25/0.10/time-10°；启动死配方 warn。
+  4. **手册与门禁**：`gen_altar_book.py` 修多兜底与 16 色 meta；旧 lang 文案清理；新增 `verify_altar_r48` 51 项、
+     `AltarRecipeHelpTest` 参数解析用例、`MaidAltarStructureTest`；`/tlm altar test` 扩 3 项断言并修女仆床子用例。
+  AI 行为契约（16 Goal / 5 非移动 / 纯 canUse / moveTo 计数 / `caseIndex >= 86`）与模型引擎默认值未动。
+
+- **r47（上一版 / 两大核心修复版）· 两大核心 P0 修复 + P1 性能/渲染 + 文档门禁清理**：
   主 jar **`3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75`**（class major 69），JUnit **255/255**（43 类，+3），
   `verify_all` **190/7/2**（199 脚本，7 为缺 PIL/numpy），`verify_r47_core_fixes` **25/0**、
   `verify_r43_model_engine` **44/0**、`verify_r45_usability` **65/0**；真机硬件 FLAT 全新世界 **86/86** +

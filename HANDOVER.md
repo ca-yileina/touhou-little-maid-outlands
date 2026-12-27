@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `2.0.0-outlands` |
-| 当前交付 | **r47（2026-12-27）**，主 jar `3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75` |
+| 当前交付 | **r48（2026-12-27）**，主 jar `fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d` |
 | 当前验证 | JUnit **255/255**（43 类）；verify_all **190 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP**；真机硬件 FLAT 自检 **86/86** + DEFAULT 86/86，均 `[TLM/model-check] PASS` |
 | 内部构建 | build 265 及更早为历史基线；r10–r38 变更见 `CHANGELOG.md` 与 `AI-HANDOFF.md` |
 | 目标端 | Minecraft 1.12.2 + Outlands（Forge/Cleanroom 分支，Foundation 启动层 + LWJGL3） |

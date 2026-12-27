@@ -6,7 +6,7 @@
 
 本移植以上游 **26.1.2（NeoForge）** 为基准，将玩法、模型、动画、AI、GUI、语音与方块等内容按 1.12.2 / Outlands 的 API 重新实现；资源与数值尽量对齐上游，并非在原版 1.12.2 女仆模组上修改。
 
-当前源码对应 **r47（2026-12-27）**，在 r46 基础上修复女仆 AI/战斗与 BEDROCK 动画引擎的 P0 缺陷及 P1 性能/渲染细节；详细变更见 [`CHANGELOG.md`](CHANGELOG.md)。
+当前源码对应 **r48（2026-12-27）**，在 r47 基础上补完祭坛（命令参数、Patchouli 反射、短配方反馈、周期校验、reborn 预校验、音效、手册与门禁）；详细变更见 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 基本信息
 
@@ -154,7 +154,7 @@ python3 tools/verify_r39_fixes.py
 
 ## 开发文档
 
-当前 r47 交付速查、验证结果与历史版本摘要。
+当前 r48 交付速查、验证结果与历史版本摘要。
 - [`AGENTS.md`](AGENTS.md)：接手与改代码前必须遵守的硬约束。
 - [`HANDOVER.md`](HANDOVER.md)：开发交接总览，包含构建、依赖与各阶段改动记录。
 - [`SOURCE-GUIDE.md`](SOURCE-GUIDE.md)：代码架构、AI 设计与行为契约说明。
