@@ -13,7 +13,7 @@
   `verify_all` **191/7/2**（200 脚本，7 为缺 PIL/numpy），`verify_altar_r48` **51/0**、
   `verify_altar_completeness` **21/0**、`verify_altar_manual_closed_loop` **15/0**、`verify_altar_sync` **18/0**、
   `verify_manual_port` **56/0**；真机 FLAT 全新世界 **86/86** + `[TLM/patchouli] 已注册祭坛多方块 touhou_little_maid:altar`
-  + `[TLM][test] RESULT=PASS` + `[TLM/model-check] PASS`；DEFAULT 验证记录见交付说明。
+  + `[TLM][test] RESULT=PASS` + `[TLM/model-check] PASS`；DEFAULT 两轮 85/86（`ranged_holds_ideal_band` 地形相关偶发，与 r47 已知偶发一致），Patchouli 注册与 `[TLM/model-check] PASS` 正常。
   1. **命令与 Patchouli P0**：`AltarRecipeHelp.parseRecipesQuery` 修 `/tlm altar recipes 2` 参数错位；
      `MultiblockRegistry.makeMultiblock` 变参打包成单个 `Object[]`（修复 3D 预览谓词匹配器注册失败的静默异常）。
   2. **短配方与破坏容错**：`AltarCrafting.canStillComplete`；任意已占柱顶右键重试；实际件数提示；
