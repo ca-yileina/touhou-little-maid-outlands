@@ -32,11 +32,19 @@ import net.minecraftforge.oredict.OreDictionary;
  *       依赖 BiomesO' Plenty，本项目不引入该依赖，故不支持）</li>
  * </ul>
  *
- * <p>本项目<b>不吞掉 38 个方块</b>，只放一个核心方块（见
- * {@link TileEntityMaidAltar} 的类注释），所以拆除时不需要「还原原方块」，
- * 也就没有那一步出错的可能。
+ * <p>r49 起与上游一致：建造时把 38 格<b>全部替换为不可见的 {@code BlockMaidAltar} 替身</b>
+ * 并把每格原 {@code IBlockState} 快照保存在核心 TE 的 NBT 中，视觉由核心 TESR 绘制上游
+ * 220-cube Bedrock 祭坛模型；拆坛（手动挖任意一块 / 爆炸 / 非玩家破坏）时把 38 格按快照
+ * 精确还原，不留隐形方块。
  */
 public final class MaidAltarBuilder {
+
+    /** 还原期间的全局重入保护：replace 原方块时回调的 breakBlock 不再触发二次散架。 */
+    private static boolean restoring;
+
+    public static boolean isRestoring() {
+        return restoring;
+    }
 
     private MaidAltarBuilder() {}
 
@@ -97,16 +105,26 @@ public final class MaidAltarBuilder {
     }
 
     /**
-     * 结构是否仍然完整（祭坛建好之后、每次交互前调用）。
+     * 已建好的祭坛是否仍然完整。
      *
-     * <p>注意核心方块本身不在结构表里 —— 它在 (3,4,3) 的空中，所以这里
-     * 只校验 38 个原方块，不会因为核心的存在而误判。
+     * <p>r49 起 38 格已被替换为 {@link BlockMaidAltar} 替身（原方块保存在核心 TE 里），
+     * 所以建成后的完整性判据是「38 格替身 + 核心载体都在位」，而不是原版原木/羊毛的 {@link #matches}。
      */
     public static boolean validate(World world, TileEntityMaidAltar altar) {
-        if (altar.isInvalid()) {
+        if (altar == null || altar.isInvalid() || altar.isTearingDown()) {
             return false;
         }
-        return matches(world, altar.getOrigin(), altar.getLayout());
+        BlockPos origin = altar.getOrigin();
+        for (MaidAltarStructure.Cell cell : altar.getLayout().cells()) {
+            BlockPos pos = origin.add(cell.x(), cell.y(), cell.z());
+            if (world.getBlockState(pos).getBlock() != MaidBlocks.ALTAR) {
+                return false;
+            }
+        }
+        BlockPos corePos = origin.add(
+                MaidAltarStructure.CENTRE_DX, MaidAltarStructure.CORE_DY, MaidAltarStructure.CENTRE_DZ);
+        return world.getBlockState(corePos).getBlock() == MaidBlocks.ALTAR
+                && world.getTileEntity(corePos) == altar;
     }
 
     /**
@@ -171,6 +189,7 @@ public final class MaidAltarBuilder {
             return false;
         }
 
+        // 38 格必须还是玩家搭的原木 / 红羊毛、红混凝土（已被占用或已建成的不是原结构）
         if (!matches(world, origin, layout)) {
             return false;
         }
@@ -180,36 +199,66 @@ public final class MaidAltarBuilder {
         if (!world.isAirBlock(corePos)) {
             TileEntity existing = world.getTileEntity(corePos);
             if (!(existing instanceof TileEntityMaidAltar stale)) {
-                // 真被玩家放的方块占了 —— 不覆盖别人的东西
+                // 核心格被玩家方块占用 —— 不覆盖别人的东西
                 return false;
             }
-            // 残留核心：上一次建好之后结构被拆了，却没有再右键柱顶触发 validate，
-            // 于是这个不可见、hardness=-1（挖不掉）的方块就永久占位。
-            // 不在这里清掉的话，下面的 setBlockState 永远走不到，
-            // 玩家会看到「结构摆对了但御币怎么点都没反应」，且无法自救。
-            // 物品照常吐出来，与结构被拆时的处理一致。
+            // 残留核心：上一轮非玩家拆除留下的核心，先把它散架还原再重新建。
             teardown(world, stale, true);
+            if (!world.isAirBlock(corePos)) {
+                return false;
+            }
         }
 
         if (world.isRemote) {
             return true;
         }
 
-        world.setBlockState(corePos, MaidBlocks.ALTAR.getDefaultState(), 3);
-        TileEntity te = world.getTileEntity(corePos);
-        if (!(te instanceof TileEntityMaidAltar altar)) {
-            // 理论上不可能：setBlockState 之后 TE 一定已创建。
-            // 真出现了就回滚，避免留下一个没有数据的神秘方块。
-            world.setBlockToAir(corePos);
-            return false;
+        // r49：先快照 38 格原方块状态，再把 38 格全部替换为隐形 altar 替身 —— 与上游一致。
+        java.util.Map<BlockPos, net.minecraft.block.state.IBlockState> originals =
+                new java.util.HashMap<>();
+        for (MaidAltarStructure.Cell cell : layout.cells()) {
+            BlockPos rel = new BlockPos(cell.x(), cell.y(), cell.z());
+            originals.put(rel, world.getBlockState(origin.add(rel)));
         }
-        altar.configure(origin, horizontal);
-        altar.markDirty();
 
-        // 对齐上游 ItemGohei.checkAndBuild：build 成功后 BEACON_ACTIVATE 音效 +
-        // MAID_EVENT(BUILD_ALTAR) 成就触发。原用 PORTAL_TRIGGER 属占位符音效。
+        restoring = true;
+        try {
+            world.setBlockState(corePos, BlockMaidAltar.coreState(), 3);
+            TileEntity te = world.getTileEntity(corePos);
+            if (!(te instanceof TileEntityMaidAltar altar)) {
+                world.setBlockToAir(corePos);
+                return false;
+            }
+            altar.configure(origin, horizontal);
+            altar.setOriginalStates(originals);
+            for (MaidAltarStructure.Cell cell : layout.cells()) {
+                BlockPos pos = origin.add(cell.x(), cell.y(), cell.z());
+                if (!pos.equals(corePos)) {
+                    world.setBlockState(pos, BlockMaidAltar.partState(), 3);
+                }
+            }
+            if (!validate(world, altar)) {
+                altar.setTearingDown(true);
+                restoreOriginalBlocks(world, altar, originals);
+                world.setBlockToAir(corePos);
+                return false;
+            }
+        } finally {
+            restoring = false;
+        }
+
+        // 建造成功：信标激活音 + 少量法阵光尘 + BUILD_ALTAR 成就（对齐上游 MAID_EVENT(BUILD_ALTAR)）
         world.playSound(null, click, beaconActivateSound(),
                 SoundCategory.BLOCKS, 1.5F, 1.0F);
+        BlockPos centre = origin.add(MaidAltarStructure.CENTRE_DX, MaidAltarStructure.CENTRE_DY,
+                MaidAltarStructure.CENTRE_DZ);
+        for (int i = 0; i < 32; i++) {
+            double px = origin.getX() + 0.5D + world.rand.nextDouble() * 7.0D;
+            double pz = origin.getZ() + 0.5D + world.rand.nextDouble() * 7.0D;
+            world.spawnParticle(net.minecraft.util.EnumParticleTypes.PORTAL,
+                    px, centre.getY() + world.rand.nextDouble() * 2.0D, pz,
+                    0.0D, 0.05D, 0.0D);
+        }
         if (player != null) {
             player.sendStatusMessage(new net.minecraft.util.text.TextComponentTranslation(
                     "message.touhou_little_maid.altar.built"), true);
@@ -282,39 +331,109 @@ public final class MaidAltarBuilder {
     }
 
     // ------------------------------------------------------------------
-    // 拆除
+    // 拆除 / 还原
     // ------------------------------------------------------------------
 
     /**
-     * 拆掉祭坛：掉落 6 个槽里的物品，然后移除核心方块。
+     * 拆掉祭坛：把 38 格全部还原为各自原来的方块状态，移除核心块，按需吐出 6 槽材料。
      *
-     * @param dropItems 结构被破坏时 true（物品要还给玩家）；
-     *                  合成成功时 false（物品已经被消耗）
+     * <p>对齐上游 {@code restoreStorageBlock}：不会把原木/红羊毛变成掉落物重复刷，
+     * 只有被玩家亲手破坏的那一格由原方块自身的掉落逻辑处理；6 槽放上去的祭品则全部退还。
      */
     public static void teardown(World world, TileEntityMaidAltar altar, boolean dropItems) {
-        if (world.isRemote || altar.isInvalid()) {
+        if (world == null || world.isRemote || altar == null || restoring || altar.isTearingDown()) {
             return;
         }
+        BlockPos origin = altar.getOrigin();
         BlockPos corePos = altar.getPos();
+        BlockPos centre = origin.add(MaidAltarStructure.CENTRE_DX, MaidAltarStructure.CENTRE_DY,
+                MaidAltarStructure.CENTRE_DZ);
 
+        java.util.List<ItemStack> drops = new java.util.ArrayList<>();
         if (dropItems) {
             for (int i = 0; i < TileEntityMaidAltar.SLOTS; i++) {
                 ItemStack stack = altar.getItem(i);
-                if (stack.isEmpty()) continue;
-                EntityItem drop = new EntityItem(world,
-                        corePos.getX() + 0.5D, corePos.getY() + 0.2D, corePos.getZ() + 0.5D, stack);
-                drop.setDefaultPickupDelay();
-                world.spawnEntity(drop);
+                if (stack != null && !stack.isEmpty()) {
+                    drops.add(stack.copy());
+                }
             }
         }
-        altar.clearItems();
+        altar.clearItemsForTeardown();
 
-        // 对齐上游 BlockAltar#restoreStorageBlock 的 BEACON_DEACTIVATE
+        restoring = true;
+        altar.setTearingDown(true);
+        try {
+            restoreOriginalBlocks(world, altar, null);
+            if (world.getBlockState(corePos).getBlock() == MaidBlocks.ALTAR) {
+                world.setBlockToAir(corePos);
+            }
+        } finally {
+            restoring = false;
+        }
+
+        for (ItemStack stack : drops) {
+            EntityItem drop = new EntityItem(world,
+                    centre.getX() + 0.5D, centre.getY() + 0.6D, centre.getZ() + 0.5D, stack);
+            drop.setDefaultPickupDelay();
+            world.spawnEntity(drop);
+        }
+
+        // 对齐上游 BEACON_DEACTIVATE（注册名 block.beacon.deactivate）
         net.minecraft.util.SoundEvent deactivate = net.minecraft.util.SoundEvent.REGISTRY.getObject(
                 new net.minecraft.util.ResourceLocation("block.beacon.deactivate"));
-        world.playSound(null, corePos,
+        world.playSound(null, centre,
                 deactivate != null ? deactivate : net.minecraft.init.SoundEvents.BLOCK_END_PORTAL_SPAWN,
                 SoundCategory.BLOCKS, 1.5F, 1.0F);
-        world.setBlockToAir(corePos);
+        altar.setTearingDown(false);
+    }
+
+    /**
+     * 由 {@link BlockMaidAltar#breakBlock} 回调：非玩家原因（爆炸、活塞、/setblock、模组工具）
+     * 把任意一块替身替换掉时立即散架还原其余 37 格（当前格由外层新方块覆盖）。
+     */
+    public static void onAltarBlockRemoved(World world, BlockPos pos,
+                                           net.minecraft.block.state.IBlockState oldState) {
+        if (world == null || world.isRemote || restoring || oldState.getBlock() != MaidBlocks.ALTAR) {
+            return;
+        }
+        TileEntityMaidAltar altar = null;
+        if (oldState.getValue(BlockMaidAltar.CORE)) {
+            TileEntity te = world.getTileEntity(pos);
+            if (te instanceof TileEntityMaidAltar found && found.getPos().equals(pos)) {
+                altar = found;
+            }
+        }
+        if (altar == null) {
+            altar = findByStructurePos(world, pos);
+        }
+        if (altar != null) {
+            teardown(world, altar, true);
+        }
+    }
+
+    /**
+     * 把 38 格还原为原方块状态。若快照缺失（例如老存档升级前建的祭坛），
+     * 按结构格的 PILLAR / TORII 类型回退到默认原木 / 红羊毛，绝不留下隐形方块。
+     */
+    private static void restoreOriginalBlocks(World world, TileEntityMaidAltar altar,
+                                               java.util.Map<BlockPos, net.minecraft.block.state.IBlockState> fallback) {
+        BlockPos origin = altar.getOrigin();
+        for (MaidAltarStructure.Cell cell : altar.getLayout().cells()) {
+            BlockPos rel = new BlockPos(cell.x(), cell.y(), cell.z());
+            net.minecraft.block.state.IBlockState state =
+                    fallback != null ? fallback.get(rel) : altar.originalStateAt(rel);
+            if (state == null || state.getBlock() == MaidBlocks.ALTAR) {
+                if (cell.kind() == MaidAltarStructure.Kind.PILLAR) {
+                    state = net.minecraft.init.Blocks.LOG.getDefaultState();
+                } else {
+                    state = net.minecraft.init.Blocks.WOOL.getDefaultState()
+                            .withProperty(net.minecraft.block.BlockColored.COLOR, net.minecraft.item.EnumDyeColor.RED);
+                }
+            }
+            BlockPos pos = origin.add(rel);
+            if (world.getBlockState(pos) != state) {
+                world.setBlockState(pos, state, 3);
+            }
+        }
     }
 }

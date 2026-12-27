@@ -177,8 +177,8 @@ public final class ClientProxy extends CommonProxy {
         net.minecraftforge.fml.client.registry.ClientRegistry.bindTileEntitySpecialRenderer(
                 com.github.tartaricacid.touhoulittlemaid.block.TileEntityMaidAltar.class,
                 new RenderMaidAltar());
-        // 核心方块没有 blockstates 资源。不映射会渲染成紫黑方块，
-        // 这里显式告诉模型加载器「这个方块没有任何模型」。
+        // 祭坛 38 格替身的方块模型全部为空（外观由核心 TESR 画上游 Bedrock 模型），
+        // 不映射会渲染成紫黑方块，这里显式告诉模型加载器「没有方块模型」。
         net.minecraftforge.client.model.ModelLoader.setCustomStateMapper(
                 com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.ALTAR,
                 blockIn -> java.util.Map.of());
@@ -268,6 +268,8 @@ public final class ClientProxy extends CommonProxy {
         // v94 短时验收探针：床/神龛/旧模型贴图修复取证 + 运行期净化自测
         // 仅 TLM_V94_PROBE=1 生效，自动 shutdown，正常游戏零开销
         MaidV94Probe.installIfRequested();
+        // r49 祭坛外观与还原取证探针：仅 TLM_ALTAR_PROBE=1 生效，自动 shutdown
+        AltarRenderProbe.installIfRequested();
     }
 
     /**

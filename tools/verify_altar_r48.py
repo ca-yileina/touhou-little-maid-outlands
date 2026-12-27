@@ -157,7 +157,7 @@ def main():
     render = read("client/RenderMaidAltar.java")
     check("漂浮参数对齐上游 1.25 / 0.1 / time-10 度",
           "FLOAT_HEIGHT = 1.25D" in render and "FLOAT_AMPLITUDE = 0.10D" in render
-          and "/ 10.0F" in render)
+          and "time / 10.0D" in render)
     mainsrc = read("TouhouLittleMaid.java")
     check("服务端启动检查 deadIngredients 并 warn",
           "AltarCrafting.deadIngredients()" in mainsrc

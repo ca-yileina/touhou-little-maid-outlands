@@ -178,6 +178,12 @@ def compile_geo(doc, place_mode, source="", ignore_zero_size=True, root_bones=No
         if place_mode == "bed":
             return [round(0.5 - x / 16.0, 7), round(1.5 - y / 16.0, 7),
                     round(z / 16.0 - 0.5, 7)]
+        if place_mode == "altar":
+            # 上游 AltarRenderer（h=0 / direction=NORTH）相对 8×6×8 包围盒原点 origin 的摆放：
+            # M = T(-GP)·T(0,-1.5,4)·Rz(180)，GP=(-4,-3,0)
+            # 展开后 = (4 - x/16, 1.5 - y/16, 4 + z/16)。h=1/2/3 在渲染端绕 (4,0,4) 再转 90/180/270°。
+            return [round(4.0 - x / 16.0, 7), round(1.5 - y / 16.0, 7),
+                    round(4.0 + z / 16.0, 7)]
         if place_mode == "tombstone":
             # 上游 EntityTombstoneRenderer: scale(-1,-1,1); translate(0,-1.501,0)
             return [round(-x / 16.0, 7), round(1.501 - y / 16.0, 7),
@@ -394,6 +400,20 @@ def build_tombstone():
           f"boxes={len(doc['minecraft:geometry'][0]['bones'])} bones")
 
 
+def build_altar():
+    gp = UP / "models/bedrock/block/altar.json"
+    doc = json.loads(gp.read_text("utf-8"))
+    compiled = compile_geo(doc, "altar", "26.1.2 models/bedrock/block/altar.json")
+    compiled["texture"] = "textures/bedrock/block/altar.png"
+    compiled["origin_relative"] = True
+    write_json(RES / "models/bedrock_furniture/altar.json", compiled)
+    tex_out = RES / "textures/bedrock/block"
+    tex_out.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(UP / "textures/bedrock/block/altar.png", tex_out / "altar.png")
+    print(f"[altar] quads={compiled['quad_count']} skipped={compiled['skipped_empty_faces']} "
+          f"tex=textures/bedrock/block/altar.png")
+
+
 def main(argv):
     flags = set(argv[1:])
     do_all = not flags or "--all" in flags
@@ -405,6 +425,8 @@ def main(argv):
         build_joy()
     if do_all or "--tombstone" in flags:
         build_tombstone()
+    if "--altar" in flags:
+        build_altar()
     return 0
 
 

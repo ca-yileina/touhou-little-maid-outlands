@@ -16,22 +16,12 @@ import javax.annotation.Nullable;
 /**
  * <b>祭坛核心方块实体</b>—— 对齐 26.1 {@code blockentity/BlockEntityAltar}。
  *
- * <p>两者最关键的区别是<b>替身范围</b>：上游把整座 8×6×8 结构里的 38 个方块全部
- * 换成不可见的 {@code altar} 方块，每个都带一个 TE；本项目只放<b>一个</b>核心方块
- * （结构中央上方、空气位置），其余 37 个方块保持玩家搭的原木与羊毛不动。
- *
- * <p>这样做的原因：
- * <ul>
- *   <li>上游的视觉完全由 {@code AltarRenderer} 里的 220 个 bedrock 立方体提供，
- *       方块本身是透明的。1.12.2 没有 GeckoLib，照搬那套模型风险极高
- *       （无 GL 环境无法验证），而「保留玩家搭的原木柱 + 鸟居」本身就已经是
- *       祭坛该有的样子，观感不比「一片空气」差。</li>
- *   <li>38 个 TE 的拆除/还原逻辑容易漏，单核心 + 结构校验更容易保证正确：
- *       任何一块被拆，结构校验立刻失败，整体拆除。</li>
- * </ul>
- *
- * <p>代价：本项目的祭坛不会像上游那样把地形「吃掉」，所以拆除时也不需要还原
- * 原方块 —— 少了一个必然会出 bug 的环节。
+ * <p>结构模型与替身关系（r49 起与上游一致）：上游把 38 格全部换成不可见的 {@code altar}
+ * 方块并在其上画 220-cube Bedrock 模型。本项目同样把 38 格换成不可见的
+ * {@link BlockMaidAltar} 替身，但只在核心位置放一个 {@link TileEntityMaidAltar}
+ * （集中存 6 槽物品与原方块快照 {@code originalStates}，其余 37 格为无 TE 的轻量替身），
+ * 外观由 {@link com.github.tartaricacid.touhoulittlemaid.client.RenderMaidAltar}
+ * 用上游原版网格与贴图绘制；散架时按快照把 38 格精确还原为玩家原来的方块。
  */
 public class TileEntityMaidAltar extends TileEntity implements net.minecraft.util.ITickable {
 
@@ -41,8 +31,22 @@ public class TileEntityMaidAltar extends TileEntity implements net.minecraft.uti
     private static final String TAG_ITEMS = "Items";
     private static final String TAG_FACING = "Facing";
     private static final String TAG_SLOT = "Slot";
+    private static final String TAG_ORIGINALS = "Originals";
+    private static final String TAG_BID = "BlockId";
+    private static final String TAG_BMETA = "Meta";
 
     private final ItemStack[] items = new ItemStack[SLOTS];
+
+    /**
+     * r49：建造时被替换掉的 38 格原方块状态（键为相对 origin 的偏移坐标）。
+     *
+     * <p>保存完整 {@code IBlockState}（原木种类/轴向、红羊毛或红混凝土等），
+     * 拆坛还原时不改变玩家搭的原素材。
+     */
+    private final java.util.Map<BlockPos, IBlockState> originalStates = new java.util.HashMap<>();
+
+    /** r49：正在执行散架还原，用于幂等防重入（不写入 NBT）。 */
+    private transient boolean tearingDown;
 
     /** 结构原点（8×6×8 包围盒的最小角），绝对坐标。 */
     private BlockPos origin = BlockPos.ORIGIN;
@@ -96,6 +100,34 @@ public class TileEntityMaidAltar extends TileEntity implements net.minecraft.uti
 
     public MaidAltarStructure.Layout getLayout() {
         return MaidAltarStructure.of(this.horizontalIndex);
+    }
+
+    public void setOriginalStates(java.util.Map<BlockPos, IBlockState> states) {
+        this.originalStates.clear();
+        if (states != null) {
+            this.originalStates.putAll(states);
+        }
+        this.markDirty();
+    }
+
+    /** 取某格（相对 origin 的偏移坐标）原来保存的方块状态；没有快照返回 null。 */
+    public IBlockState originalStateAt(BlockPos relPos) {
+        if (relPos == null) return null;
+        return this.originalStates.get(relPos);
+    }
+
+    public boolean isTearingDown() {
+        return this.tearingDown;
+    }
+
+    public void setTearingDown(boolean tearingDown) {
+        this.tearingDown = tearingDown;
+    }
+
+    /** 散架专用：内部清空槽位但不再向已移除的核心方块发同步包。 */
+    public void clearItemsForTeardown() {
+        java.util.Arrays.fill(this.items, ItemStack.EMPTY);
+        this.markDirty();
     }
 
     // ------------------------------------------------------------------
@@ -156,19 +188,18 @@ public class TileEntityMaidAltar extends TileEntity implements net.minecraft.uti
 
     /** 6 个可放置位的绝对坐标，顺序与 {@link #items} 一一对应。 */
     /**
-     * r48：服务端周期校验结构（每 20 tick 一次）。
+     * 服务端周期校验结构（每 20 tick 一次）。
      *
-     * <p>此前只在玩家右键柱顶与玩家手动破坏（{@code BlockEvent.BreakEvent}）时
-     * 才 {@code validate}：爆炸、活塞、{@code /setblock}、其它模组工具拆掉结构后，
-     * 隐形核心（{@code hardness=-1}、无 ItemBlock）与 6 槽物品会永久滞留，玩家
-     * 还可能因为找不到柱顶而无法自救。这里在 TE 的 tick 里补一条看门狗。
+     * <p>破坏大多数方块会被 {@link BlockMaidAltar#breakBlock} 立即拦截并散架还原；
+     * 这里再兜一层周期看门狗，覆盖绕过 {@code breakBlock} 的外部替换。
      *
      * <p>散架必须延迟到主线程任务里做：{@code update()} 正在遍历
      * {@code tickableTileEntities}，当场 {@code setBlockToAir} 会修改该列表。
      */
     @Override
     public void update() {
-        if (this.world == null || this.world.isRemote || this.pendingTeardown) {
+        if (this.world == null || this.world.isRemote || this.pendingTeardown
+                || this.tearingDown || MaidAltarBuilder.isRestoring()) {
             return;
         }
         if (++this.validateTimer < 20) {
@@ -259,6 +290,23 @@ public class TileEntityMaidAltar extends TileEntity implements net.minecraft.uti
             list.appendTag(entry);
         }
         compound.setTag(TAG_ITEMS, list);
+
+        NBTTagList origList = new NBTTagList();
+        for (java.util.Map.Entry<BlockPos, IBlockState> e : this.originalStates.entrySet()) {
+            BlockPos rel = e.getKey();
+            IBlockState st = e.getValue();
+            net.minecraft.block.Block blk = st.getBlock();
+            net.minecraft.util.ResourceLocation rl = blk.getRegistryName();
+            if (rl == null || rel == null) continue;
+            NBTTagCompound entry = new NBTTagCompound();
+            entry.setByte("x", (byte) rel.getX());
+            entry.setByte("y", (byte) rel.getY());
+            entry.setByte("z", (byte) rel.getZ());
+            entry.setString(TAG_BID, rl.toString());
+            entry.setInteger(TAG_BMETA, blk.getMetaFromState(st));
+            origList.appendTag(entry);
+        }
+        compound.setTag(TAG_ORIGINALS, origList);
         return compound;
     }
 
@@ -287,6 +335,18 @@ public class TileEntityMaidAltar extends TileEntity implements net.minecraft.uti
             int slot = entry.getByte(TAG_SLOT) & 0xFF;
             if (slot < SLOTS) {
                 this.items[slot] = new ItemStack(entry);
+            }
+        }
+
+        this.originalStates.clear();
+        NBTTagList origList = compound.getTagList(TAG_ORIGINALS, 10);
+        for (int i = 0; i < origList.tagCount(); i++) {
+            NBTTagCompound entry = origList.getCompoundTagAt(i);
+            net.minecraft.block.Block blk = net.minecraft.block.Block.getBlockFromName(
+                    entry.getString(TAG_BID));
+            if (blk != null) {
+                BlockPos rel = new BlockPos(entry.getByte("x"), entry.getByte("y"), entry.getByte("z"));
+                this.originalStates.put(rel, blk.getStateFromMeta(entry.getInteger(TAG_BMETA)));
             }
         }
     }

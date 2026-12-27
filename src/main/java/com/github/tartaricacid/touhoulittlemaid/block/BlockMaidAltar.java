@@ -2,8 +2,12 @@ package com.github.tartaricacid.touhoulittlemaid.block;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.ITileEntityProvider;
+import net.minecraft.block.SoundType;
 import net.minecraft.block.material.Material;
+import net.minecraft.block.properties.PropertyBool;
+import net.minecraft.block.state.BlockStateContainer;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
@@ -11,7 +15,6 @@ import net.minecraft.util.BlockRenderLayer;
 import net.minecraft.util.EnumBlockRenderType;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumHand;
-import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
@@ -20,31 +23,72 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * <b>祭坛核心方块</b>。
+ * <b>祭坛载体方块</b>（对齐上游 26.1.2 {@code BlockAltar}）。
  *
- * <p>这是一个<b>完全不可见、无碰撞、不可破坏</b>的载体方块，唯一作用是承载
- * {@link TileEntityMaidAltar}。它被放在结构中央上方的空气位置，玩家既看不到
- * 也碰不到，也就不会「不小心拆了祭坛的隐形部分」。
+ * <p>与 r48 及之前「只放 1 个核心方块、保留 38 格原木/红羊毛不动」不同，
+ * 现在按上游方式把结构的 <b>38 格全部替换为本方块</b>：
+ * 38 格本体都<b>不渲染方块模型</b>，视觉完全由核心方块上的 TESR
+ * （{@link com.github.tartaricacid.touhoulittlemaid.client.RenderMaidAltar}）
+ * 绘制上游 220 立方体的祭坛 Bedrock 模型（鸟居、金带木柱、法阵）与 6 件漂浮物品。
  *
- * <p>为什么不给 ItemBlock：祭坛只能由御币点击真实结构生成，
- * 上游也没有「祭坛方块物品」。给了物品形式反而会让人以为可以手摆出祭坛。
+ * <p>每格原方块（原木种类/朝向、红羊毛或红混凝土）在建造时保存在核心
+ * {@link TileEntityMaidAltar} 的 NBT 里。拆掉任意一块、爆炸或非玩家破坏导致散架时，
+ * 全部 38 格<b>还原为各自原来的方块状态</b>（不会留下隐形方块，也不会白吞玩家的材料）。
+ *
+ * <p>两种 meta：
+ * <ul>
+ *   <li>{@code CORE=true}（meta 0）：核心载体，带唯一一个 {@link TileEntityMaidAltar}，
+ *       放在结构空中 {@code origin + (3,4,3)}（不在 38 格之内）。</li>
+ *   <li>{@code CORE=false}（meta 1）：38 格结构替身，无 TE、更轻量。</li>
+ * </ul>
+ * 无 ItemBlock：不能手摆，只能由御币点击 38 格原结构生成。
  */
 public class BlockMaidAltar extends Block implements ITileEntityProvider {
 
-    /** 空碰撞箱：玩家、生物、掉落物都能穿过。 */
-    private static final AxisAlignedBB EMPTY_BOX = new AxisAlignedBB(0, 0, 0, 0, 0, 0);
+    /** 是否为承载 {@link TileEntityMaidAltar} 的核心块（meta 0）；否则为 38 格替身（meta 1）。 */
+    public static final PropertyBool CORE = PropertyBool.create("core");
 
     public BlockMaidAltar() {
         super(Material.WOOD);
-        this.setHardness(-1.0F);           // 不可破坏（等同于基岩）
-        this.setResistance(6000000.0F);    // 抗爆，防止苦力怕把祭坛的核心炸掉一半
+        // 对齐上游 BlockAltar strength(2, 2)：可破坏，破坏即触发散架还原，而不是挖不掉的残留块
+        this.setHardness(2.0F);
+        this.setResistance(2.0F);
         this.setLightOpacity(0);
         this.setTickRandomly(false);
-        // 没有 ItemBlock，保持默认无创造模式物品标签，不传 null 给非空契约。
+        this.setDefaultState(this.blockState.getBaseState().withProperty(CORE, false));
+        // 不传 null 给非空契约；本方块不提供创造栏物品
+        this.setCreativeTab(null);
     }
 
     // ------------------------------------------------------------------
-    // 渲染：完全不可见
+    // 状态 / meta
+    // ------------------------------------------------------------------
+
+    public static IBlockState coreState() {
+        return MaidBlocks.ALTAR.getDefaultState().withProperty(CORE, true);
+    }
+
+    public static IBlockState partState() {
+        return MaidBlocks.ALTAR.getDefaultState().withProperty(CORE, false);
+    }
+
+    @Override
+    protected BlockStateContainer createBlockState() {
+        return new BlockStateContainer(this, CORE);
+    }
+
+    @Override
+    public IBlockState getStateFromMeta(int meta) {
+        return this.getDefaultState().withProperty(CORE, meta == 0);
+    }
+
+    @Override
+    public int getMetaFromState(IBlockState state) {
+        return state.getValue(CORE) ? 0 : 1;
+    }
+
+    // ------------------------------------------------------------------
+    // 渲染：方块自身不可见，模型与物品全交给核心 TESR
     // ------------------------------------------------------------------
 
     @Override
@@ -63,11 +107,6 @@ public class BlockMaidAltar extends Block implements ITileEntityProvider {
     }
 
     @Override
-    public boolean isPassable(IBlockAccess world, BlockPos pos) {
-        return true;
-    }
-
-    @Override
     public boolean isNormalCube(IBlockState state, IBlockAccess world, BlockPos pos) {
         return false;
     }
@@ -78,30 +117,25 @@ public class BlockMaidAltar extends Block implements ITileEntityProvider {
     }
 
     // ------------------------------------------------------------------
-    // 碰撞 / 交互
+    // 交互 / 破坏 / 拆除
     // ------------------------------------------------------------------
-
-    @Override
-    public AxisAlignedBB getBoundingBox(IBlockState state, IBlockAccess source, BlockPos pos) {
-        return EMPTY_BOX;
-    }
-
-    @Nullable
-    @Override
-    public AxisAlignedBB getCollisionBoundingBox(IBlockState state, IBlockAccess world, BlockPos pos) {
-        return NULL_AABB;
-    }
 
     @Override
     public boolean onBlockActivated(World world, BlockPos pos, IBlockState state, EntityPlayer player,
                                     EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
-        // 不可见方块理论上点不到；真点到了也什么都不做，避免误触发别的逻辑
+        // 柱顶放料/取料由 MaidAltarEvents#onRightClickBlock 接管并取消事件；
+        // 其余 38 格也吞掉右键，避免玩家在隐形结构外壳上插方块。
         return true;
     }
 
-    // ------------------------------------------------------------------
-    // 掉落：什么都不掉
-    // ------------------------------------------------------------------
+    @Override
+    public void breakBlock(World world, BlockPos pos, IBlockState state) {
+        // Chunk.setBlockState 在替换方块时先调 breakBlock、后写新方块状态：
+        // 非玩家破坏（爆炸、活塞、/setblock、模组工具）时在这里立即散架并还原其余 37 格，
+        // 随后外层写入的新方块覆盖当前格 pos（等价上游 onBlockExploded 的行为）。
+        MaidAltarBuilder.onAltarBlockRemoved(world, pos, state);
+        super.breakBlock(world, pos, state);
+    }
 
     @Override
     public List<ItemStack> getDrops(IBlockAccess world, BlockPos pos, IBlockState state, int fortune) {
@@ -111,28 +145,51 @@ public class BlockMaidAltar extends Block implements ITileEntityProvider {
     @Override
     public ItemStack getPickBlock(IBlockState state, net.minecraft.util.math.RayTraceResult target,
                                   World world, BlockPos pos, EntityPlayer player) {
-        // 没有 ItemBlock，默认实现会 new ItemStack(block) 拿到空气，这里直接给空栈
+        // 对齐上游 getCloneItemStack：中键返回原存储方块的物品
+        TileEntityMaidAltar altar = MaidAltarBuilder.findByStructurePos(world, pos);
+        if (altar != null) {
+            IBlockState orig = altar.originalStateAt(pos.subtract(altar.getOrigin()));
+            if (orig != null) {
+                Block b = orig.getBlock();
+                return new ItemStack(b, 1, b.damageDropped(orig));
+            }
+        }
         return ItemStack.EMPTY;
     }
 
+    @Override
+    public SoundType getSoundType(IBlockState state, World world, BlockPos pos, @Nullable Entity entity) {
+        // 对齐上游 BlockAltar#getSoundType：用原方块的音效（原木是木头声，羊毛是布料声）
+        if (!world.isRemote) {
+            TileEntityMaidAltar altar = MaidAltarBuilder.findByStructurePos(world, pos);
+            if (altar != null) {
+                IBlockState orig = altar.originalStateAt(pos.subtract(altar.getOrigin()));
+                if (orig != null) {
+                    return orig.getBlock().getSoundType(orig, world, pos, entity);
+                }
+            }
+        }
+        return SoundType.STONE;
+    }
+
     // ------------------------------------------------------------------
-    // TileEntity
+    // TileEntity（仅 CORE=true 的核心块有 TE）
     // ------------------------------------------------------------------
 
     @Override
     public boolean hasTileEntity(IBlockState state) {
-        return true;
+        return state.getValue(CORE);
     }
 
     @Nullable
     @Override
     public TileEntity createNewTileEntity(World world, int meta) {
-        return new TileEntityMaidAltar();
+        return meta == 0 ? new TileEntityMaidAltar() : null;
     }
 
     @Nullable
     @Override
     public TileEntity createTileEntity(World world, IBlockState state) {
-        return new TileEntityMaidAltar();
+        return state.getValue(CORE) ? new TileEntityMaidAltar() : null;
     }
 }

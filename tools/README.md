@@ -2,7 +2,7 @@
 
 **这里的脚本不参与构建**，都是可重复执行的辅助工具：资源生成、上游对照、离线校验、预览渲染。
 需要 Python 3.9+，多数只读仓库内文件，不联网（除标注「需上游源码」的脚本）。
-当前基线为 **r48（2026-12-27）**；`verify_all.py` 为统一入口，全量通过基线 191 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP（200 脚本）。
+当前基线为 **r48（2026-12-27）**；`verify_all.py` 为统一入口，全量通过基线 192 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP（201 脚本）。
 
 > ## 关于脚本里的路径（build141 起已统一）
 >
@@ -50,6 +50,7 @@
 | `verify_manual_port.py` | Patchouli 手册联动与祭坛闭环 | 56 项 |
 | `verify_altar_completeness.py` | 祭坛完整度与配方索引 | 22 项 |
 | `verify_altar_r48.py` | r48 祭坛补完（命令参数 / Patchouli 反射 / 短配方反馈 / 周期校验 / reborn 预校验 / 音效 / 手册一致性） | 51 项 |
+| `verify_altar_model_parity.py` | r49 祭坛外观（上游 220-cube 模型与贴图一致性 / 四朝向旋转 / 38 格替换与还原 / TESR 混合与绑定） | 22 项 |
 | `verify_r38_fixes.py` | r38 神龛 z-fighting、魂符创造栏 2 种、空手契约与门控接线 | 25 项 |
 | `verify_lang_coverage.py` | 语言覆盖回归门禁：中英键集合对等、无重复键、代码取用的键存在、玩家提示不得硬编码中文 | 全量扫描 |
 

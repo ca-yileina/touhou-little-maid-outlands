@@ -30,9 +30,9 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 /**
  * <b>祭坛的玩家侧交互 + P 点掉落</b>。
  *
- * <p>上游把这些散在 {@code BlockAltar#useItemOn} 里，因为它的柱顶本身就是祭坛方块。
- * 本项目柱顶仍是玩家搭的原木，所以只能挂在 {@link PlayerInteractEvent.RightClickBlock}
- * 上。代价是多一个事件入口，好处是不用「吃掉」38 个方块。
+ * <p>上游把这些写在 {@code BlockAltar#useItemOn} 里。本项目 r49 起同样把 38 格替换为
+ * {@code BlockMaidAltar}，但为了统一处理客户端右键预测与 6 槽集中存储在核心 TE 上，
+ * 交互仍挂在 {@link PlayerInteractEvent.RightClickBlock} 入口。
  *
  * <p>三条链：
  * <ol>
@@ -54,6 +54,12 @@ public final class MaidAltarEvents {
 
         TileEntityMaidAltar altar = MaidAltarBuilder.findByTop(world, pos);
         if (altar == null) {
+            // r49：非柱顶的其余 38 格现在是隐形 altar 替身方块，吞掉右键避免往祭坛外壳上放方块
+            if (world.getBlockState(pos).getBlock() == com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.ALTAR) {
+                event.setUseBlock(Event.Result.DENY);
+                event.setUseItem(Event.Result.DENY);
+                event.setCanceled(true);
+            }
             return;
         }
 
@@ -339,15 +345,64 @@ public final class MaidAltarEvents {
             return;
         }
         World world = event.getWorld();
-        if (world.isRemote) {
+        if (world.isRemote || MaidAltarBuilder.isRestoring()) {
             return;
         }
         TileEntityMaidAltar altar = MaidAltarBuilder.findByStructurePos(world, event.getPos());
         if (altar == null) {
             return;
         }
-        // 方块还没真正被移除，先让祭坛散架：吐物品 + 拆核心
+        // BreakEvent 在 vanilla 读取 state/removeBlock 之前触发：teardown 会把 38 格（含被点这格）
+        // 还原为各自原方块，随后 vanilla 按原方块正常掉落这一格并移除它，其余 37 格留在原地。
+        // 6 槽祭品由 teardown 统一吐出（每槽 1 件）。
         MaidAltarBuilder.teardown(world, altar, true);
+    }
+
+    /**
+     * r49：爆炸联动（对齐上游 {@code BlockAltar#onBlockExploded}）。
+     *
+     * <p>爆炸名单里的任一祭坛格都触发整座祭坛散架：38 格先还原成玩家原来的原木/红羊毛并吐出
+     * 6 槽祭品；该祭坛其余格子从本次爆炸名单移除（保留第一个受炸格按普通原木/羊毛被炸掉），
+     * 不会把玩家搭的原木/羊毛白炸成空气，也不留任何隐形方块。
+     */
+    @SubscribeEvent
+    public void onExplosionDetonate(net.minecraftforge.event.world.ExplosionEvent.Detonate event) {
+        World world = event.getWorld();
+        if (world == null || world.isRemote) {
+            return;
+        }
+        java.util.List<BlockPos> affected = event.getAffectedBlocks();
+        if (affected.isEmpty()) {
+            return;
+        }
+        java.util.Map<TileEntityMaidAltar, BlockPos> found = new java.util.LinkedHashMap<>();
+        for (BlockPos pos : new java.util.ArrayList<>(affected)) {
+            TileEntityMaidAltar altar = MaidAltarBuilder.findByStructurePos(world, pos);
+            if (altar != null && !altar.isTearingDown() && !found.containsKey(altar)) {
+                found.put(altar, pos);
+            }
+        }
+        for (java.util.Map.Entry<TileEntityMaidAltar, BlockPos> e : found.entrySet()) {
+            // 先用坐标记住结构 38 格，再散架还原（还原后核心 TE 已移除）
+            TileEntityMaidAltar before = findAltarByPos(world, e.getValue());
+            if (before == null) continue;
+            java.util.Set<BlockPos> cells = new java.util.HashSet<>();
+            for (com.github.tartaricacid.touhoulittlemaid.block.MaidAltarStructure.Cell cell : before.getLayout().cells()) {
+                cells.add(before.getOrigin().add(cell.x(), cell.y(), cell.z()));
+            }
+            MaidAltarBuilder.teardown(world, before, true);
+            // 保留一个受炸格让它正常被炸（普通原方块），其余祭坛格从爆炸名单剔除
+            BlockPos keep = e.getValue();
+            if (!cells.contains(keep)) {
+                keep = cells.iterator().next();
+            }
+            final BlockPos keepFinal = keep;
+            affected.removeIf(p -> cells.contains(p) && !p.equals(keepFinal));
+        }
+    }
+
+    private static TileEntityMaidAltar findAltarByPos(World world, BlockPos pos) {
+        return MaidAltarBuilder.findByStructurePos(world, pos);
     }
 
     // ------------------------------------------------------------------

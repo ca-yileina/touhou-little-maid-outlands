@@ -278,6 +278,20 @@ public final class CommandMaidAltar {
             boolean built = altar != null;
             log.add((built ? "PASS" : "FAIL") + " 御币构建祭坛（点击 " + click + "）");
             pass &= built;
+            if (built) {
+                // r49：38 格全部替换为隐形 altar 替身，外观交给上游 Bedrock 模型
+                int altarBlocks = 0;
+                for (MaidAltarStructure.Cell cell : layout.cells()) {
+                    if (world.getBlockState(origin.add(cell.x(), cell.y(), cell.z())).getBlock() == MaidBlocks.ALTAR) {
+                        altarBlocks++;
+                    }
+                }
+                BlockPos firstRel = new BlockPos(layout.cells()[0].x(), layout.cells()[0].y(),
+                        layout.cells()[0].z());
+                boolean all38 = altarBlocks == 38 && altar.originalStateAt(firstRel) != null;
+                log.add((all38 ? "PASS" : "FAIL") + " 38 格替换为 altar 替身（" + altarBlocks + "/38）");
+                pass &= all38;
+            }
             if (!built) {
                 msg(sender, "[TLM][test] 构建失败，结构方块：");
                 dumpStructure(world, origin, sender);
@@ -351,6 +365,9 @@ public final class CommandMaidAltar {
             boolean gone = world.getBlockState(corePos).getBlock() != MaidBlocks.ALTAR;
             log.add((gone ? "PASS" : "FAIL") + " 拆除后核心方块消失");
             pass &= gone;
+            boolean restored = MaidAltarBuilder.matches(world, origin, layout);
+            log.add((restored ? "PASS" : "FAIL") + " 拆除后 38 格还原为原木/红羊毛原方块");
+            pass &= restored;
 
             // r48：重建祭坛后，用非玩家方式破坏结构 → 周期校验应自动散架
             TileEntityMaidAltar rebuilt = buildAltar(world, click, player);
@@ -686,7 +703,8 @@ public final class CommandMaidAltar {
         }
         boolean gone = world.getBlockState(current.getPos()).getBlock()
                 != com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.ALTAR;
-        log.add((gone ? "PASS" : "FAIL") + " 非玩家破坏结构 → 周期校验自动散架");
+        boolean restored = MaidAltarBuilder.matches(world, current.getOrigin(), layout);
+        log.add((gone && restored ? "PASS" : "FAIL") + " 非玩家破坏结构 → 自动散架并还原原方块");
         return gone;
     }
 
