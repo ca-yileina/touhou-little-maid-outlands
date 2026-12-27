@@ -1,5 +1,25 @@
 # Changelog
 
+### r49 · 祭坛外观对齐上游：220-cube Bedrock 模型/原版贴图 + 38 格替换与原样还原（2026-12-27）
+
+- **主 jar**：`1a01d90782210a2059f2c2826624e8c4191edb96b5bb2db4ab5ed025d37d24fd`（class major 69）。回退首选 r48（`fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d`，祭坛逻辑补完）、r47（`3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75`，两大核心修复）。r48 安装/源码/交接包与 r31–r47 回滚物全部原样保留。
+- **用户方向**：「祭坛构建后的贴图与上游完全不一样，请完善一下」；离线构建/JUnit/门禁 + 真机外观取证与 FLAT 全链路回归；本地 `r49` 分支提交后 ff-merge 本地 `main`，**不 push**，未出新发布包。
+- **根因**：上游建成后把 38 格全部替换为 `altar` 方块（自身无方块模型），由 `AltarRenderer` 用 `models/bedrock/block/altar.json`（220 cube）+ `textures/bedrock/block/altar.png` 画整张鸟居/金带木柱/法阵模型；本地此前只放 1 个核心并保留玩家搭的原木/红羊毛可见，因此外观一直是普通木柱红羊毛。
+- **外观对齐**：
+  - `tools/compile_bedrock_quads.py --altar` 用上游 simplebedrockmodel 的 Java model 空间矩阵链精确编译出 `models/bedrock_furniture/altar.json`（1320 个非退化 quad，`origin_relative=true`），复制上游 `textures/bedrock/block/altar.png`（与上游参考贴图逐字节一致）。
+  - 四朝向与上游 `AltarRenderer.setTranslateAndPose` + `Rz(180)` 数值对齐验证：h=0/1/2/3 对应绕结构原点 `(4, y, 4)` 旋转 `0 / 90 / 180 / 270` 度（误差 < 3e-15），模型柱位与 `itemTops()` 柱心完全重合。
+  - `RenderMaidAltar` 先画本体模型（cutout 阈值 0.01 + alpha blend、`depthMask(true)`、背面剔除、快照并恢复 separate blend 的 alpha 因子与贴图过滤参数），再以 `ItemDisplayContext.GROUND` 等价方式绘制 6 件柱顶漂浮物（1.25 ± 0.1 浮动、time/10° 旋转）。
+- **38 格替换与无损还原（对齐上游 `BlockAltar`）**：
+  - `BlockMaidAltar` 改为 `CORE` 布尔属性（meta 0 = 核心替身带唯一核心 TE，放在结构空中 `(3,4,3)`；meta 1 = 其余 37 格无 TE 轻量替身）。方块本体不渲染（`INVISIBLE` + 空模型映射），有全格实体碰撞（对齐上游），`hardness=2` 可破坏，右键被 `MaidAltarEvents` 吞掉防止在隐形外壳上误放方块。
+  - 核心 TE 在 `originalStates` 与 NBT（`Originals` 列表：相对偏移 + 方块注册名 + meta）保存 38 格原 `IBlockState`（保留原木种类/轴向、红羊毛或红混凝土），并同步客户端。
+  - 拆任意一块：玩家挖掘走 `BreakEvent` 在 vanilla 读取 `state` 前先还原 38 格，由 vanilla 对那一格按原方块正常掉落（创造不额外掉落），6 槽祭品吐出；非玩家替换（`breakBlock` 回调）立即散架并还原其余 37 格（当前格被外层写入覆盖），恢复 `block.beacon.deactivate` 音效。爆炸联动 `ExplosionEvent.Detonate` 先还原 38 格并吐出祭品，只让第一个受炸格按普通原方块被炸，避免炸光鸟居。
+- **验证（离线 + 真机）**：
+  - 离线：JDK 25 `jar test` BUILD SUCCESSFUL（class major 69）；JUnit **260/260**（44 类）；`verify_all` **192/7/2**（201 脚本，7 项均为本机缺 PIL/numpy 的固定环境项）；`verify_altar_model_parity` 22/0、`verify_altar_r48` 51/0、`verify_altar_sync` 18/0、`verify_manual_port` 56/0、`verify_lang_coverage` 0 问题。
+  - 真机硬件（`DISPLAY=:0`，zink Vulkan 1.4 Turnip Adreno 750）：
+    - `AltarRenderProbe`（`TLM_ALTAR_PROBE=1`）**`RESULT=PASS`**：38/38 替换为替身、38 份原方块快照、模型 1320 quad 与 `altar.png` 贴图真实加载、客户端 TE 同步 6 件展品、`teardown restored=38/38 coreGone=true`；3 张不同机位真机截图人工核对（红鸟居黑瓦、金带木柱、纸垂、地面法阵、6 件柱顶漂浮物均与上游一致，无原木/红羊毛穿出、无紫黑贴图）。
+    - `/tlm altar test` 完整自检 **`RESULT=PASS`**（含新增 38 格替换、拆后 38 格还原、非玩家破坏还原断言及 r48 全部断言）。同会话后续 86 题 AI 自检跑到约第 9 题时**按用户指令停止**（本轮未改 AI 行为逻辑）；未测 r49 DEFAULT AI 回归。
+- **自检、探针与门禁**：`/tlm altar test` 增「38 格替换为替身 + 快照齐全」「拆除后 38 格还原为原木/红羊毛」断言；新增 env-gated `client/AltarRenderProbe`（`TLM_ALTAR_PROBE=1`）与离线门禁 `tools/verify_altar_model_parity.py`（22 项）；手册 `multiblocks_altar.json` 与 `上手指南.txt` 更新外观与散架还原说明；修正 `BlockMaidAltar`/`TileEntityMaidAltar` 旧注释。
+
 ### r48 · 祭坛补完：命令/反射/短配方/周期校验/音效/手册门禁（2026-12-27）
 
 - **主 jar**：`fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d`（class major 69）。回退首选 r47（`3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75`）、r46（`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`）。

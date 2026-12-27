@@ -1,14 +1,28 @@
-# AI 交接说明 · 当前 r48（2026-12-27）
+# AI 交接说明 · 当前 r49（2026-12-27）
 
 > 这是当前唯一权威的接手入口。
 >
-> build 265 后按日期和修订号迭代，当前为 r48（2026-12-27），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
+> build 265 后按日期和修订号迭代，当前为 r49（2026-12-27），详见本文件 §0、`CHANGELOG.md` 与归档工作区的 `PROJECT-FACTS.json`（`validation.release_history`）。
 >
 > 早期 build 253/265 时代的交接文档与历史审查报告已清理；版本历史与测试数字统一以 `CHANGELOG.md` 和 `PROJECT-FACTS.json` 为准。
 
-## 0. 当前交付（r48）速查
+## 0. 当前交付（r49）速查
 
-- **r48（当前）· 祭坛补完：命令/反射/短配方/周期校验/音效/手册门禁**：
+- **r49（当前）· 祭坛外观对齐上游：220-cube Bedrock 模型/原版贴图 + 38 格替换与原样还原**：
+  主 jar **`1a01d90782210a2059f2c2826624e8c4191edb96b5bb2db4ab5ed025d37d24fd`**（class major 69），JUnit **260/260**（44 类），
+  `verify_all` **192/7/2**（201 脚本，7 为缺 PIL/numpy），新增 `verify_altar_model_parity` **22/0**，
+  `verify_altar_r48` **51/0**、`verify_altar_sync` **18/0**、`verify_manual_port` **56/0**。
+  1. **外观根因修复**：上游建成后 38 格换成无模型的 `altar` 方块并画 220-cube Bedrock 模型；本地此前保留原木/红羊毛可见。
+     现在编译 `models/bedrock_furniture/altar.json`（1320 quad）+ 原样复制 `textures/bedrock/block/altar.png`（与上游逐字节一致）。
+     h=0/1/2/3 绕 origin+(4,0,4) 旋转 0/90/180/270°（数值误差 < 3e-15），与 `itemTops()` 完全对齐。
+  2. **替换与还原**：`BlockMaidAltar` 加 `CORE` 属性（meta 0 核心带 TE、meta 1 轻量替身，38 格全部实体碰撞可破坏 `hardness=2`），
+     核心 TE NBT 存 38 格原 `IBlockState` 快照；挖一块按原方块正常掉落那一格并还原其余 37 格，非玩家 `breakBlock`/爆炸联动散架还原，
+     6 槽祭品吐出，`beacon.deactivate` 音效。新门禁 22/0 + 自检 3 类新断言 + `AltarRenderProbe` 真机取证。
+  - 真机：`AltarRenderProbe` `RESULT=PASS`（38 格替换/快照/模型 1320 quad/贴图/客户端同步/拆坛 38 格还原全过）+ 3 张截图人工核对与上游模型一致；`/tlm altar test` `RESULT=PASS`。86 题 AI 自检跑到约第 9 题按用户指令停止（本轮未改 AI 行为），DEFAULT 未测。
+  - 未打包 r49（用户未要求出包）；本地 `main` 已 ff-merge，未 push。
+
+
+- **r48（上一版 / 祭坛逻辑补完版）· 祭坛补完：命令/反射/短配方/周期校验/音效/手册门禁**：
   主 jar **`fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d`**（class major 69），JUnit **260/260**（44 类，+4），
   `verify_all` **191/7/2**（200 脚本，7 为缺 PIL/numpy），`verify_altar_r48` **51/0**、
   `verify_altar_completeness` **21/0**、`verify_altar_manual_closed_loop` **15/0**、`verify_altar_sync` **18/0**、
