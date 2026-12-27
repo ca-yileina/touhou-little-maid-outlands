@@ -1,7 +1,7 @@
-源码包说明（r48 / 2026-12-27）
+源码包说明（r49 / 2026-12-27）
 ================================
-当前源码快照 02-源码包/TLM-2.0.0-outlands-2026-12-27-r48-src.zip，对应安装包 03-安装包/TLM-2.0.0-outlands-2026-12-27-r48/。顶层 工程/ + r48说明.txt + 上手指南.txt。
-- r48：祭坛补完（命令参数/Patchouli 反射/短配方反馈/周期校验/reborn 预校验/音效/手册门禁）；r47 为两大核心 P0 修复；r46 为手册与祭坛体验闭环。
-- 主 jar SHA-256：fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d；源码根 SHA256SUMS.txt 覆盖全部工程文件与根文档。
-- 验证：JUnit 260/260（44 类）、verify_all 191/7/2（200 脚本）、verify_altar_r48 51/0；真机 FLAT 86/86 + [TLM][test] RESULT=PASS，DEFAULT 两轮 85/86（地形偶发）。
-- 详细见 r48说明.txt、上手指南.txt、工程/CHANGELOG.md、工程/AI-HANDOFF.md。
+当前源码快照 02-源码包/TLM-2.0.0-outlands-2026-12-27-r49-src.zip，对应安装包 03-安装包/TLM-2.0.0-outlands-2026-12-27-r49/。顶层 工程/ + r49说明.txt + 上手指南.txt。
+- r49：祭坛外观对齐上游 220-cube Bedrock 模型与原版贴图 + 38 格替换与无损还原；r48 为祭坛逻辑补完；r47 为两大核心修复。
+- 主 jar SHA-256：1a01d90782210a2059f2c2826624e8c4191edb96b5bb2db4ab5ed025d37d24fd；源码根 SHA256SUMS.txt 覆盖全部工程文件与根文档。
+- 验证：JUnit 260/260（44 类）、verify_all 192/7/2（201 脚本）、verify_altar_model_parity 22/0；真机外观探针 RESULT=PASS + 3 张截图、`/tlm altar test` RESULT=PASS。
+- 详细见 r49说明.txt、上手指南.txt、工程/CHANGELOG.md、工程/AI-HANDOFF.md。
