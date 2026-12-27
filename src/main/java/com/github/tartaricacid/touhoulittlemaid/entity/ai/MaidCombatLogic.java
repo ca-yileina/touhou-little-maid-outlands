@@ -260,12 +260,16 @@ public final class MaidCombatLogic {
         }
 
         // r44：先判整数冷却再判视线（旧版把 canEntityBeSeen 放前面，11/12 的 tick 白打一次射线）。
+        // r47：护主目标不能被普通重扫抢走（除非候选同为护主目标且效用更高），否则每 12 tick
+        // 女仆就会抛下正在打主人的怪、去追一只咬自己的怪。
         if (now - maid.getLastOrdinaryTargetScanTick() >= CombatPolicy.ORDINARY_RESCAN_INTERVAL) {
+            boolean ownerThreat = isOwnerThreatTarget(maid, target);
             if (CombatPolicy.proactiveAllowed(maid.brain().activity())) {
                 if (!canSeeCached(maid, target)) return; // 遮挡时交给执行器的失明扫描换目标
                 maid.setLastOrdinaryTargetScanTick((int) now);
                 EntityLivingBase best = scanNearestVisible(maid);
                 if (best != null && best != target
+                        && (!ownerThreat || isOwnerThreatTarget(maid, best))
                         && CombatPolicy.shouldSwitchOrdinaryTarget(utilityOf(maid, target), utilityOf(maid, best))) {
                     maid.setAttackTarget(best);
                 }
@@ -275,6 +279,7 @@ public final class MaidCombatLogic {
                 maid.setLastOrdinaryTargetScanTick((int) now);
                 EntityLivingBase best = scanNearestVisible(maid);
                 if (best != null && best != target
+                        && (!ownerThreat || isOwnerThreatTarget(maid, best))
                         && CombatPolicy.shouldSwitchOrdinaryTarget(utilityOf(maid, target), utilityOf(maid, best))) {
                     maid.setAttackTarget(best);
                 }
@@ -310,8 +315,9 @@ public final class MaidCombatLogic {
         boolean seated = maid.isSitting() || maid.isInBed()
                 || maid.getRidingEntity() instanceof com.github.tartaricacid.touhoulittlemaid.entity.EntitySit;
         if (!seated) return true;
-        // WORK 时段主动坐下仍尊重坐姿（苦力怕由正交层处理）；非工作时段只对反应式威胁起身。
-        if (CombatPolicy.proactiveAllowed(activity)) return false;
+        // WORK 时段主动坐下仍尊重坐姿（苦力怕由正交层处理）；r47 起 WORK/RIDE_WORK
+        // 坐姿遇反应式威胁（自卫/护主/主人协同/贴脸苦力怕）也会起身 —— 默认日程是 ALL/WORK，
+        // 旧版在这里一刀切返回 false，导致「让战斗女仆坐下」等于把她完全缴械。
         EntityLivingBase reactive = priorityTarget(maid, true);
         if (reactive == null) reactive = scanNearestVisible(maid);
         if (reactive == null || !withinAttackLeash(maid, reactive)) return false;
@@ -342,6 +348,10 @@ public final class MaidCombatLogic {
         if (!validOwner(maid, owner)) return false;
         if (target == owner.getRevengeTarget()
                 && CombatMemory.age(owner.ticksExisted, owner.getRevengeTimer()) < CombatMemory.EVENT_TICKS) {
+            return true;
+        }
+        if (target == owner.getLastAttackedEntity()
+                && CombatMemory.age(owner.ticksExisted, owner.getLastAttackedEntityTime()) < CombatMemory.EVENT_TICKS) {
             return true;
         }
         // 严格只判「威胁主人或同主人其它女仆」，不含女仆本人受袭（后者由 targetsMaid 自卫通道处理）。
@@ -492,14 +502,16 @@ public final class MaidCombatLogic {
         int ownerAge = CombatMemory.age(owner.ticksExisted, owner.getRevengeTimer());
         if (ownerAge >= CombatMemory.EVENT_TICKS || !withinAttackLeash(maid, ownerAttacker)
                 || !eligibleEvent(maid, ownerAttacker, DEFEND_RANGE, requireVisible)) ownerAttacker = null;
-        EntityLivingBase threat = CombatMemory.defend(maid.getAttackTarget(), attacker, selfAge, ownerAttacker, ownerAge);
-        if (threat != null) return threat;
-
         EntityLivingBase ownerTarget = owner.getLastAttackedEntity();
-        if (CombatMemory.age(owner.ticksExisted, owner.getLastAttackedEntityTime()) < CombatMemory.EVENT_TICKS
-                && withinAttackLeash(maid, ownerTarget)
-                && eligibleEvent(maid, ownerTarget, DEFEND_RANGE, requireVisible)) return ownerTarget;
-        return null;
+        int ownerTargetAge = CombatMemory.age(owner.ticksExisted, owner.getLastAttackedEntityTime());
+        if (ownerTargetAge >= CombatMemory.EVENT_TICKS || !withinAttackLeash(maid, ownerTarget)
+                || !eligibleEvent(maid, ownerTarget, DEFEND_RANGE, requireVisible)) {
+            ownerTarget = null;
+            ownerTargetAge = Integer.MAX_VALUE;
+        }
+        // r47：ownerAssist 并入 defend，护主一侧优先于女仆自己的复仇目标。
+        return CombatMemory.defend(maid.getAttackTarget(), attacker, selfAge,
+                ownerAttacker, ownerAge, ownerTarget, ownerTargetAge);
     }
 
     private static boolean validOwner(EntityMaid maid, EntityLivingBase owner) {
@@ -510,15 +522,15 @@ public final class MaidCombatLogic {
     private static boolean eligibleEvent(EntityMaid maid, EntityLivingBase target, double range, boolean visible) {
         return isValidTarget(maid, target) && !maid.isAbandonedTarget(target)
                 && maid.getDistance(target) <= range && passengerCanEngage(maid, target)
-                && (!visible || maid.canEntityBeSeen(target));
+                && (!visible || canSeeCached(maid, target));
     }
 
     /** 骑乘时没有走近目标的行为，只接受可直接攻击的目标。 */
     private static boolean passengerCanEngage(EntityMaid maid, EntityLivingBase target) {
         if (!maid.isRiding()) return true;
-        return target != maid.getRidingEntity() && maid.canEntityBeSeen(target)
-                && (CombatRange26.isRangedTask(maid.getTaskId()) || maid.getDistance(target) < meleeReach(maid));
-
+        return target != maid.getRidingEntity() && canSeeCached(maid, target)
+                && (CombatRange26.isRangedTask(maid.getTaskId())
+                    || meleeInStrikeRange(maid, target));
     }
 
     /**
@@ -580,7 +592,7 @@ public final class MaidCombatLogic {
         // 第二段：对已收窄的候选打视线并按分数排序（贴脸优先、敌对加权）。
         List<Scored> visible = new ArrayList<>();
         for (EntityLivingBase candidate : pre) {
-            if (!maid.canEntityBeSeen(candidate)) continue;
+            if (!canSeeCached(maid, candidate)) continue;
             double score = -utilityOf(maid, candidate);
             visible.add(new Scored(candidate, score));
         }
@@ -643,10 +655,18 @@ public final class MaidCombatLogic {
      * 扣掉 {@link com.github.tartaricacid.touhoulittlemaid.ai.TargetScore#DEFEND_BONUS}。
      */
     private static boolean targetingAlly(EntityMaid maid, EntityLivingBase candidate) {
+        EntityLivingBase owner = maid.getOwner();
+        if (validOwner(maid, owner)
+                && ((candidate == owner.getRevengeTarget()
+                        && CombatMemory.age(owner.ticksExisted, owner.getRevengeTimer()) < CombatMemory.EVENT_TICKS)
+                    || (candidate == owner.getLastAttackedEntity()
+                        && CombatMemory.age(owner.ticksExisted, owner.getLastAttackedEntityTime())
+                        < CombatMemory.EVENT_TICKS))) {
+            return true;
+        }
         // getAttackTarget() 在 1.12.2 定义于 EntityLiving（EntityLivingBase 没有攻击目标）。
         if (!(candidate instanceof net.minecraft.entity.EntityLiving living)) return false;
         EntityLivingBase victim = living.getAttackTarget();
-        EntityLivingBase owner = maid.getOwner();
         return com.github.tartaricacid.touhoulittlemaid.ai.TargetScore.threatensAlly(
                 victim != null && victim == owner,
                 victim instanceof EntityMaid other ? other.getOwnerId() : null,
@@ -1137,7 +1157,7 @@ public final class MaidCombatLogic {
         AxisAlignedBB box = maid.getEntityBoundingBox().grow(8.0D);
         for (EntityCreeper creeper : maid.world.getEntitiesWithinAABB(EntityCreeper.class, box)) {
             double distanceSq = maid.getDistanceSq(creeper);
-            if (distanceSq <= nearestSq && creeper.isEntityAlive() && maid.canEntityBeSeen(creeper)) {
+            if (distanceSq <= nearestSq && creeper.isEntityAlive() && canSeeCached(maid, creeper)) {
                 nearest = creeper;
                 nearestSq = distanceSq;
             }

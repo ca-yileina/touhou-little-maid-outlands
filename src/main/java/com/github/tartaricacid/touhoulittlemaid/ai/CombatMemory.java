@@ -27,6 +27,29 @@ public final class CombatMemory {
         return ownerAge < selfAge ? ownerThreat : selfThreat;
     }
 
+    /**
+     * r47：把「主人最近打过的」({@code ownerAssist}) 与「正在打主人的」并入同一护主通道。
+     *
+     * <p>原先 ownerAssist 在 {@code priorityTarget} 里排在 {@code defend} 之后，只要女仆自己
+     * 有 100 tick 内的复仇目标就永远走不到，导致主人被骷髅射击时女仆只顾自己。这里合并后
+     * 护主一侧优先于自卫；同侧两条事件取较新的一条，同档仍由 5-arg 原逻辑裁决当前目标。
+     */
+    public static <T> T defend(T current, T selfThreat, int selfAge, T ownerThreat, int ownerAge,
+                               T ownerAssist, int ownerAssistAge) {
+        boolean hasOwner = ownerThreat != null && ownerAge < EVENT_TICKS;
+        boolean hasAssist = ownerAssist != null && ownerAssistAge < EVENT_TICKS;
+        T ownerSide;
+        int ownerSideAge;
+        if (hasOwner && hasAssist && ownerAssistAge < ownerAge) {
+            ownerSide = ownerAssist;
+            ownerSideAge = ownerAssistAge;
+        } else {
+            ownerSide = hasOwner ? ownerThreat : (hasAssist ? ownerAssist : null);
+            ownerSideAge = hasOwner ? ownerAge : ownerAssistAge;
+        }
+        return defend(current, selfThreat, selfAge, ownerSide, ownerSideAge);
+    }
+
     /** 位移能给正常绕障留时间，但不能无限续期。 */
     public boolean exhausted(boolean visible, boolean inReach, double distance) {
         if (visible && inReach) {

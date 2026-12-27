@@ -112,7 +112,12 @@ public final class EntityDanmaku extends EntityThrowable {
             return;
         }
         Entity hit = result.entityHit;
-        if (hit == null || hit == this.getThrower()) {
+        if (hit == null) return;
+        // r47：EntityThrowable.onImpact 不会自动消亡。撞到投掷者自身时必须 setDead()，
+        // 否则弹丸会在女仆身上停留最多 MAX_TICKS、每 tick 反复触发 onImpact，
+        // 甚至之后还能误伤敌人（「弹幕黏在女仆身上」）。友方非投掷者仍保留 r40 的穿透语义。
+        if (hit == this.getThrower()) {
+            this.setDead();
             return;
         }
         Entity thrower = this.getThrower();

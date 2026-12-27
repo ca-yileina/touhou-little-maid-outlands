@@ -44,31 +44,33 @@ public final class FeedOwnerTaskExecutor implements MaidTaskExecutor {
     @Override
     public boolean tick(EntityMaid maid) {
         if (maid.world == null || maid.world.isRemote) return false;
-        if (!(maid.getOwner() instanceof EntityPlayer)) return false;
+        if (!(maid.getOwner() instanceof EntityPlayer)) return abort(maid);
         EntityPlayer player = (EntityPlayer) maid.getOwner();
-        if (!player.isEntityAlive() || player.isSpectator() || player.world != maid.world) return false;
+        if (!player.isEntityAlive() || player.isSpectator() || player.world != maid.world) return abort(maid);
         // 对齐 26.1 MaidFeedOwnerTask.checkExtraStartConditions：主人必须在家园范围内，
         // 否则家模式女仆不会追出去喂。
         if (!com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidPerception
-                .withinHome(maid, player.getPosition())) return false;
+                .withinHome(maid, player.getPosition())) return abort(maid);
         // build169：加冷却。旧版每 tick 喂一份，玩家饿时一秒吃光整组食物并连发成就。
-        if (maid.ticksExisted < this.nextFeedTick) return false;
+        if (maid.ticksExisted < this.nextFeedTick) return abort(maid);
 
         MaidInventory inv = maid.getMaidInventory();
         int slot = findFeedSlot(inv, player);
-        if (slot < 0) return false;
+        if (slot < 0) return abort(maid);
 
         if (this.target == null || this.target != player) {
             if (!com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidTargets.take(maid, player)) {
-                return false;
+                return abort(maid);
             }
             this.target = player;
         }
         if (maid.getDistance(player) > REACH) {
-            return maid.getNavigator().tryMoveToEntityLiving(player, 1.0D);
+            boolean moving = maid.getNavigator().tryMoveToEntityLiving(player, 1.0D);
+            if (!moving) abort(maid);
+            return moving;
         }
 
-        if (!maid.canEntityBeSeen(player)) return false;
+        if (!maid.canEntityBeSeen(player)) return abort(maid);
         maid.getNavigator().clearPath();
         ItemStack food = inv.getStackInSlot(slot);
         Item item = food.getItem();
@@ -101,6 +103,21 @@ public final class FeedOwnerTaskExecutor implements MaidTaskExecutor {
         com.github.tartaricacid.touhoulittlemaid.advancements.MaidAchievements.trigger(
                 player, com.github.tartaricacid.touhoulittlemaid.advancements.MaidAchievements.MAID_FEED_PLAYER);
         return true;
+    }
+
+    /**
+     * r47：所有早退分支都要释放已锁定的目标与寻路。
+     *
+     * <p>旧版只清成功分支，主人走出家园、食物耗尽、冷却中或视线被挡时 {@code this.target}
+     * 一直留着，{@code hasWorkTarget()} 恒真 → {@code WorkGoal.canContinue} 与
+     * {@code holdingTarget=true} 把 PICKUP/BEG/STEAL/JOY/HOME_MEAL/WANDER 全部饿死。
+     */
+    private boolean abort(EntityMaid maid) {
+        if (this.target == null) return false;
+        this.target = null;
+        com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidTargets.release(maid);
+        maid.getNavigator().clearPath();
+        return false;
     }
 
     /**

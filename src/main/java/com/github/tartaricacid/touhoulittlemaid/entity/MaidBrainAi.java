@@ -220,7 +220,10 @@ public final class MaidBrainAi extends EntityAIBase {
         net.minecraft.entity.EntityLivingBase owner = maid.getOwner();
         net.minecraft.entity.monster.EntityCreeper danger = MaidCreeperDefense.selfThreat(maid);
         if (danger != null) {
-            if (MaidCreeperDefense.canFinish(maid, danger)) {
+            // r47：多苦力怕时，只有爆炸圈内每一只已点燃苦力怕都算得完才站桩补刀；
+            // 否则继续撤离，避免「第二只炸到正在补第一只的女仆」。
+            if (MaidCreeperDefense.canFinish(maid, danger)
+                    && MaidCreeperDefense.allBlastThreatsFinishable(maid)) {
                 // 算得完（可能多刀）：不撤，钉住这只苦力怕交给正常近战结算（不被同 tick 其它仇恨改写）。
                 endBlastEvade();
                 maid.pinCreeperTarget(danger);

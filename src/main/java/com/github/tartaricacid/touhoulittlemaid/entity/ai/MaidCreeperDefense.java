@@ -171,6 +171,26 @@ public final class MaidCreeperDefense {
                 maid.meleeCooldownTicks(), MaidCombatLogic.meleeCooldown(maid, creeper), fuseRemaining(creeper));
     }
 
+    /**
+     * r47：多苦力怕场景——爆炸圈内每一只已点燃苦力怕都算得完，才允许取消撤离。
+     *
+     * <p>旧版 {@code selfThreat} 只挑最紧迫的一只，若这只可补刀就直接 {@code endBlastEvade()}，
+     * 另一只算不完的苦力怕会在女仆站桩补刀时炸到她。这里只增加一层有界复核，
+     * 不改变 {@code selfThreat}/{@code mostUrgent} 主选择器。
+     */
+    public static boolean allBlastThreatsFinishable(EntityMaid maid) {
+        if (maid == null || maid.world == null || maid.world.isRemote) return false;
+        double reach = CreeperDoctrine.blastRadius(true);
+        List<EntityCreeper> creepers = maid.world.getEntitiesWithinAABB(EntityCreeper.class,
+                maid.getEntityBoundingBox().grow(reach));
+        for (EntityCreeper creeper : creepers) {
+            if (!armed(creeper)) continue;
+            if (!CreeperDoctrine.insideBlast(maid.getDistanceSq(creeper), true, creeper.getPowered())) continue;
+            if (!canFinish(maid, creeper)) return false;
+        }
+        return true;
+    }
+
     /** 引信尚在燃烧时不要因为跑过边界一两格就折返；离开感知范围后释放引用。 */
     public static boolean stillArmed(EntityMaid maid, EntityCreeper creeper) {
         if (maid == null || creeper == null) return false;

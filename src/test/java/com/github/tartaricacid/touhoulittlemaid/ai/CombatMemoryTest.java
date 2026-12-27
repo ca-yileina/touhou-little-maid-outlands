@@ -32,6 +32,18 @@ class CombatMemoryTest {
         assertEquals("b", CombatMemory.defend(null, null, 0, "b", 10));
     }
 
+    @Test void r47OwnerAssistJoinsDefendChannelAndBeatsSelfThreat() {
+        // 主人刚打过的怪（ownerAssist）并入护主通道：明显更新的护主事件压过女仆自己的复仇目标
+        assertEquals("skeleton", CombatMemory.defend("zombie", "zombie", 20, null, 0, "skeleton", 1));
+        // 同档（<=5 tick）仍保留当前目标/自卫，不因并道改变 5-arg 早有的防抖
+        assertEquals("zombie", CombatMemory.defend("zombie", "zombie", 5, null, 0, "skeleton", 3));
+        // 护主侧两条事件取较新的一条
+        assertEquals("skeleton", CombatMemory.defend(null, null, 0, "creeper", 20, "skeleton", 2));
+        assertEquals("creeper", CombatMemory.defend(null, null, 0, "creeper", 2, "skeleton", 20));
+        // 两边都过期则无目标
+        assertNull(CombatMemory.defend(null, null, 0, null, 100, "skeleton", 100));
+    }
+
     @Test void movingBehindWallCannotRenewSightForever() {
         for (int i = 0; i < 79; i++) assertFalse(pursuit.exhausted(false, false, 50 - i * 0.4));
         assertTrue(pursuit.exhausted(false, false, 18));

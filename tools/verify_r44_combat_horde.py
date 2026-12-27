@@ -130,7 +130,7 @@ def main():
           "isWallClimberOutOfMelee(maid, candidate)" in sv and "rangedScan" in sv
           and "CombatFeel.wallClimberUnreachableForMelee(" in logic)
     check("扫描先预筛再对前 SCAN_LOS_CAP 只打 LOS，保留一次 BFS 与 fallback 字面量",
-          "pre.subList(0, SCAN_LOS_CAP)" in sv and "if (!maid.canEntityBeSeen(candidate)) continue;" in sv
+          "pre.subList(0, SCAN_LOS_CAP)" in sv and "if (!canSeeCached(maid, candidate)) continue;" in sv
           and "MaidReachability.around(maid, (int) Math.ceil(range), SCAN_Y_RANGE)" in sv
           and "reach.canReach(MaidReachability.probePos(maid, s.entity))" in sv)
     check("AttackTaskExecutor 失明扫描加 lastUnseenScanTick 下限节流且近战 needsRepath 同口径",
