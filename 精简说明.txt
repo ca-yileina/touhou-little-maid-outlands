@@ -1,7 +1,7 @@
-源码包说明（r51 / 2026-12-27）
+源码包说明（r52 / 2026-12-27）
 ================================
-当前源码快照 02-源码包/TLM-2.0.0-outlands-2026-12-27-r51-src.zip，对应安装包 03-安装包/TLM-2.0.0-outlands-2026-12-27-r51/。顶层 工程/ + r51说明.txt + 上手指南.txt。
-- r51：物品显示名修复（裸 lang 键 / 实体 .name 键 / 英文方块名）+ 女仆死亡提示可读化；r50 为手册图标格版式；r49 为祭坛上游模型贴图与 38 格无损还原。
-- 主 jar SHA-256：aebe1c0508e3c22883b8d4fa7946ab5ca47584a4531b07e4a9bcb22ba7a5c374；源码根 SHA256SUMS.txt 覆盖全部工程文件与根文档。
-- 验证：JUnit 260/260（44 类）、verify_all 192/7/2（201 脚本）、verify_mod_name_consistency 11/0、verify_r36_display_tombstone 57/0；本轮纯离线。
-- 详细见 r51说明.txt、上手指南.txt、工程/CHANGELOG.md、工程/AI-HANDOFF.md。
+当前源码快照 02-源码包/TLM-2.0.0-outlands-2026-12-27-r52-src.zip，对应安装包 03-安装包/TLM-2.0.0-outlands-2026-12-27-r52/。顶层 工程/ + r52说明.txt + 上手指南.txt。
+- r52：祭坛破坏粒子按原方块、创造栏去重双手册（dont_generate_book）、创造页签三分区对齐上游；r51 为显示名/死亡提示；r50 为手册图标格版式。
+- 主 jar SHA-256：78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1；源码根 SHA256SUMS.txt 覆盖全部工程文件与根文档。
+- 验证：JUnit 260/260（44 类）、verify_all 192/7/2（201 脚本）、verify_r52_tab_particle 15/0；本轮纯离线。
+- 详细见 r52说明.txt、上手指南.txt、工程/CHANGELOG.md、工程/AI-HANDOFF.md。
