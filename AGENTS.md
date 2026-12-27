@@ -1,4 +1,4 @@
-> 当前交付为 **r48（2026-12-27）**，主 jar `fcb879e6…`（class major 69；JUnit 260/260；verify_all 190/7/2，7 项为缺 PIL/numpy 的环境项；真机 FLAT 86/86 + `[TLM/patchouli] 已注册祭坛多方块` + `[TLM][test] RESULT=PASS` + `[TLM/model-check] PASS`）。build 265 及 r10–r47 为历史基线，权威版本号、哈希与测试数以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
+> 当前交付为 **r48（2026-12-27）**，主 jar `fcb879e6…`（class major 69；JUnit 260/260；verify_all 191/7/2，7 项为缺 PIL/numpy 的环境项；真机 FLAT 86/86 + `[TLM/patchouli] 已注册祭坛多方块` + `[TLM][test] RESULT=PASS` + `[TLM/model-check] PASS`）。build 265 及 r10–r47 为历史基线，权威版本号、哈希与测试数以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
 
 # AGENTS.md — 工程入口
 

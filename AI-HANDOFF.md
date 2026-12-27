@@ -10,7 +10,7 @@
 
 - **r48（当前）· 祭坛补完：命令/反射/短配方/周期校验/音效/手册门禁**：
   主 jar **`fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d`**（class major 69），JUnit **260/260**（44 类，+4），
-  `verify_all` **190/7/2**（200 脚本，7 为缺 PIL/numpy），`verify_altar_r48` **51/0**、
+  `verify_all` **191/7/2**（200 脚本，7 为缺 PIL/numpy），`verify_altar_r48` **51/0**、
   `verify_altar_completeness` **21/0**、`verify_altar_manual_closed_loop` **15/0**、`verify_altar_sync` **18/0**、
   `verify_manual_port` **56/0**；真机 FLAT 全新世界 **86/86** + `[TLM/patchouli] 已注册祭坛多方块 touhou_little_maid:altar`
   + `[TLM][test] RESULT=PASS` + `[TLM/model-check] PASS`；DEFAULT 验证记录见交付说明。
