@@ -124,6 +124,9 @@ public class RenderMaidBed extends TileEntitySpecialRenderer<TileEntityJoy> {
         // 故读一组 RGB 即可对称复原（进入时床也是用 blendFunc 非 separate）。
         int wasBlendSrc = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
         int wasBlendDst = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+        // r47：separate blending 的 alpha 分量也要快照，退出时 blendFunc 会覆盖 alpha 因子
+        int wasBlendSrcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
+        int wasBlendDstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
         boolean wasPolygonOffset = GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL);
         float wasOffsetFactor = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_FACTOR);
         float wasOffsetUnits = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_UNITS);
@@ -219,7 +222,8 @@ public class RenderMaidBed extends TileEntitySpecialRenderer<TileEntityJoy> {
         }
         GlStateManager.depthMask(wasDepthMask);
         // blend：先恢复混合因子，再按进入前开关恢复（原逻辑 wasBlend=true 时未恢复）
-        GlStateManager.blendFunc(wasBlendSrc, wasBlendDst);
+        GlStateManager.tryBlendFuncSeparate(
+                wasBlendSrc, wasBlendDst, wasBlendSrcAlpha, wasBlendDstAlpha);
         if (wasBlend) {
             GlStateManager.enableBlend();
         } else {

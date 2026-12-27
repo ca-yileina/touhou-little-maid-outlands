@@ -54,6 +54,11 @@ public final class BedrockFurnitureModel {
         this.texture = texture;
     }
 
+    /** r47：资源重载时清空缓存，避免旧网格/贴图路径一直留在内存里。 */
+    public static void clearCache() {
+        CACHE.clear();
+    }
+
     /** 家具 id → 模型。加载失败返回 EMPTY，绝不抛异常中断渲染。 */
     public static BedrockFurnitureModel get(String id) {
         BedrockFurnitureModel cached = CACHE.get(id);

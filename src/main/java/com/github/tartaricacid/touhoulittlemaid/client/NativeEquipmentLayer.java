@@ -47,6 +47,8 @@ public final class NativeEquipmentLayer {
     private static final String[] OFF_HAND_BONES =
             {"armLeftPositioningBone", "armLeft", "LeftHand", "LeftHandLocator",
                     "LeftForeArm", "LeftArm", "left_arm", "leftArm"};
+    /** r47：拔刀剑剑鞘挂点（与 GEO 层 LayerMaidEquipment 同名候选）。 */
+    private static final String[] BLADE_WAIST_BONES = {"DownBody", "body", "Body"};
 
     // 手持物局部变换。
     //
@@ -134,6 +136,30 @@ public final class NativeEquipmentLayer {
         GlStateManager.pushAttrib();
         GlStateManager.pushMatrix();
         try {
+            // r47：拔刀剑在原生 BEDROCK（默认渲染路径）也走 SlashBlade 自己的模型，
+            // 与 GEO 层 LayerMaidEquipment 同款回调：掌心 + 腰间。
+            if (SlashBladeModelRenderer.accepts(stack)
+                    && SlashBladeModelRenderer.render(maid, stack, mainHand,
+                        () -> {
+                            applyMatrix(hand.matrix);
+                            GlStateManager.rotate(-90.0F, 1.0F, 0.0F, 0.0F);
+                            GlStateManager.rotate(180.0F, 0.0F, 1.0F, 0.0F);
+                            if (hand.positioning) {
+                                GlStateManager.translate(0.0F, HELD_POS_Y, HELD_POS_Z);
+                            } else {
+                                GlStateManager.translate((mainHand ? 1.0F : -1.0F) * PX,
+                                        HELD_ARM_Y, HELD_ARM_Z);
+                            }
+                        },
+                        () -> {
+                            HandFrame torso = handFrame(model, BLADE_WAIST_BONES);
+                            if (torso == null) GlStateManager.translate(0, 0.85F, 0);
+                            else applyMatrix(torso.matrix);
+                            GlStateManager.translate(mainHand ? -0.36F : 0.36F, 0, 0);
+                        })) {
+                return;
+            }
+
             applyMatrix(hand.matrix);
 
             // 上游 LayerMaidHeldItem.renderArmWithItem：rotate X-90 → rotate Y180 → translate

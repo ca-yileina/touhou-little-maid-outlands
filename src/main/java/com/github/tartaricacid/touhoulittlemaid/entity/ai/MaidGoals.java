@@ -1348,7 +1348,23 @@ public final class MaidGoals {
             if (!canFight(maid) || !CombatGoal.working(maid)) return false;
             if (maid.isSitting() || maid.isRiding() || maid.isInBed()) return false;
             if (!holdingAllowed(maid)) return false;
+            // r47：canUse 每 tick 被仲裁器调用，16m AABB + 每候选 LOS 很贵；
+            // 用纯读节流：6 tick 内复用上一次 canUse 的结果，不写字段（canUse 纯读契约）。
+            long now = maid.ticksExisted;
+            if (now - lastCanUseTick < 6L) {
+                return lastCanUseResult;
+            }
             return findTarget(maid) != null;
+        }
+
+        /** r47：上次 canUse 结果缓存（只由 canUse/start/tick 在合法时机写）。 */
+        private long lastCanUseTick = Long.MIN_VALUE;
+        private boolean lastCanUseResult;
+
+        /** 供 start/tick 在扫描后刷新 canUse 缓存，避免下个 tick 又扫一遍。 */
+        private void rememberCanUse(EntityMaid maid, boolean result) {
+            this.lastCanUseTick = maid.ticksExisted;
+            this.lastCanUseResult = result;
         }
 
         @Override public boolean canContinue(EntityMaid maid, MaidPerception p) {
@@ -1360,6 +1376,7 @@ public final class MaidGoals {
 
         @Override public void start(EntityMaid maid, MaidPerception p) {
             this.target = findTarget(maid);
+            rememberCanUse(maid, this.target != null);
             this.attackTime = -1;
             this.canThrow = false;
             this.gaveSnowball = false;
@@ -1394,6 +1411,7 @@ public final class MaidGoals {
             }
             if (this.target == null || !targetValid(maid, this.target)) {
                 this.target = findTarget(maid);
+                rememberCanUse(maid, this.target != null);
                 if (this.target == null) return;
             }
             maid.getLookHelper().setLookPositionWithEntity(this.target, 30.0F, 30.0F);

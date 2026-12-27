@@ -92,6 +92,9 @@ public class RenderBedrockFurniture extends TileEntitySpecialRenderer<TileEntity
         boolean wasBlend = GL11.glIsEnabled(GL11.GL_BLEND);
         int wasBlendSrc = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
         int wasBlendDst = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+        // r47：separate blending 的 alpha 分量也要快照，退出时 blendFunc 会覆盖 alpha 因子
+        int wasBlendSrcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
+        int wasBlendDstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
         boolean wasPolygonOffset = GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL);
         float wasOffsetFactor = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_FACTOR);
         float wasOffsetUnits = GL11.glGetFloat(GL11.GL_POLYGON_OFFSET_UNITS);
@@ -164,7 +167,8 @@ public class RenderBedrockFurniture extends TileEntitySpecialRenderer<TileEntity
                 GlStateManager.disablePolygonOffset();
             }
             GlStateManager.depthMask(wasDepthMask);
-            GlStateManager.blendFunc(wasBlendSrc, wasBlendDst);
+            GlStateManager.tryBlendFuncSeparate(
+                wasBlendSrc, wasBlendDst, wasBlendSrcAlpha, wasBlendDstAlpha);
             if (wasBlend) {
                 GlStateManager.enableBlend();
             } else {

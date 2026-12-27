@@ -1739,11 +1739,17 @@ public final class BedrockAnimation {
                     && !name.equals("legLeft") && !name.equals("legRight")) return null;
             String fz = fuzzyBone(name);
             if (fz != null) {
-                for (Map.Entry<String, AnimBone> e : bones.entrySet()) {
-                    String candidate = e.getKey();
+                // r47：HashMap 遍历顺序不确定，第三方包同时有多个 armRight* 时每帧可能选到
+                // 不同骨骼。按名字排序后取第一个候选，保证离线/真机结果可复现。
+                java.util.List<String> candidates = new java.util.ArrayList<>();
+                for (String candidate : bones.keySet()) {
                     if (candidate != null && samePartAndSide(name, candidate)) {
-                        return e.getValue();
+                        candidates.add(candidate);
                     }
+                }
+                if (!candidates.isEmpty()) {
+                    java.util.Collections.sort(candidates);
+                    return bones.get(candidates.get(0));
                 }
             }
             return null;

@@ -71,6 +71,16 @@ public final class ClientProxy extends CommonProxy {
         // 否则自动回退到已验证可用的 RenderMaid，绝不让游戏因缺前置而崩。
         boolean cacheReady = initGeckoCache();
         MaidModelCatalog.get().load();
+        // r47：资源重载（F3+T / 资源包切换）时清掉家具 Bedrock 网格缓存，避免旧模型残留。
+        try {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getMinecraft();
+            if (mc != null && mc.getResourceManager()
+                    instanceof net.minecraft.client.resources.IReloadableResourceManager rrm) {
+                rrm.registerReloadListener(mgr -> BedrockFurnitureModel.clearCache());
+            }
+        } catch (Throwable ignored) {
+            // 资源管理器尚未就绪时不影响启动
+        }
         // v99：poseController 按「当前模型动画文件里真实存在的动画名」选状态，
         // 避免 27 个 GeckoLib 动画文件里缺某个名字时播空壳动画。
         EntityMaid.GECKO_MODEL_CHECK = MaidModelCatalog.get()::isGecko;

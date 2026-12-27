@@ -95,6 +95,11 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
 
     /** 弹幕分档时统计附近同类敌人的半径 —— 对齐上游 searchRadius = MaidConfig.DANMAKU_RANGE（默认 64）。 */
     private static final double DANMAKU_SCAN_RADIUS = 64.0D;
+    /** r47：64m 同类计数节流间隔（tick）与上次结果。 */
+    private static final int DANMAKU_COUNT_INTERVAL = 10;
+    private long lastDanmakuCountTick = Long.MIN_VALUE;
+    private EntityLivingBase lastDanmakuCountTarget;
+    private int lastDanmakuEnemyCount = 1;
 
     /** build179：弹幕配色改为上游 13 色枚举 + 4 型图集（setRandomColor/Type）。 */
 
@@ -773,17 +778,25 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         // 主目标被计入 entityCount。旧版这里的 `e != target` 把它排除，导致 2 只同类怪
         // 时上游判 2（60° 扇形）、本地判 1（自机狙）；>5 只时上游 120°、本地 60°，
         // 弹幕永远少扩一档。删掉该过滤对齐上游分档阈值。
-        int enemyCount = 0;
-        java.util.List<EntityLivingBase> nearby = maid.world.getEntitiesWithinAABB(
-                EntityLivingBase.class,
-                maid.getEntityBoundingBox().grow(DANMAKU_SCAN_RADIUS, DANMAKU_SCAN_RADIUS, DANMAKU_SCAN_RADIUS));
-        for (EntityLivingBase e : nearby) {
-            if (e != maid && !e.isDead && MaidCombatLogic.isValidTarget(maid, e)
-                    && e.getClass() == target.getClass()
-                    && maid.getEntitySenses().canSee(e)) {
-                enemyCount++;
+        // r47：64m AABB + 每候选 LOS 的开销按 tick 节流（每 10 tick 复算一次，怪群分档不需要逐发精确）。
+        if (maid.ticksExisted - lastDanmakuCountTick >= DANMAKU_COUNT_INTERVAL
+                || lastDanmakuCountTarget != target) {
+            lastDanmakuCountTick = maid.ticksExisted;
+            lastDanmakuCountTarget = target;
+            int count = 0;
+            java.util.List<EntityLivingBase> nearby = maid.world.getEntitiesWithinAABB(
+                    EntityLivingBase.class,
+                    maid.getEntityBoundingBox().grow(DANMAKU_SCAN_RADIUS, DANMAKU_SCAN_RADIUS, DANMAKU_SCAN_RADIUS));
+            for (EntityLivingBase e : nearby) {
+                if (e != maid && !e.isDead && MaidCombatLogic.isValidTarget(maid, e)
+                        && e.getClass() == target.getClass()
+                        && MaidCombatLogic.canSeeCached(maid, e)) {
+                    count++;
+                }
             }
+            lastDanmakuEnemyCount = count;
         }
+        int enemyCount = lastDanmakuEnemyCount;
 
         int shots;
         double yawTotal;
@@ -803,15 +816,19 @@ public final class AttackTaskExecutor implements MaidTaskExecutor {
         double originX = maid.posX;
         double originY = maid.posY + maid.getEyeHeight() - 0.1D;
         double originZ = maid.posZ;
-        double dirX = target.posX - originX;
-        double dirY = target.posY + target.height * 0.5D - originY;
-        double dirZ = target.posZ - originZ;
-        double horiz = Math.max(0.001D, Math.sqrt(dirX * dirX + dirZ * dirZ));
-        double baseYaw = Math.atan2(dirZ, dirX);
-        double pitch = Math.atan2(dirY, horiz);
         double targetDistance = maid.getDistance(target);
         int speedLevel = speedy + 1;
         float speed = CombatRange26.danmakuSpeedLevel(speedLevel, targetDistance);
+        // r47：弹幕飞行有 20~30 tick 延迟，直瞄移动目标经常打空 —— 加短程线性提前量
+        // （与弓相同的 CombatPositioning.linearLead，按弹速与距离估算）。
+        var lead = CombatPositioning.linearLead(target.posX - target.prevPosX,
+                target.posZ - target.prevPosZ, targetDistance, speed);
+        double dirX = target.posX + lead.dx() - originX;
+        double dirY = target.posY + target.height * 0.5D - originY;
+        double dirZ = target.posZ + lead.dz() - originZ;
+        double horiz = Math.max(0.001D, Math.sqrt(dirX * dirX + dirZ * dirZ));
+        double baseYaw = Math.atan2(dirZ, dirX);
+        double pitch = Math.atan2(dirY, horiz);
         float damage = CombatRange26.danmakuDamage(damageOf(maid) + this.ranged.bonus(),
                 enemyCount, multishot > 0);
         float inaccuracy = CombatRange26.danmakuInaccuracy(targetDistance);
