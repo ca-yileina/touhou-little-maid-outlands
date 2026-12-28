@@ -9,6 +9,7 @@
 - **创造栏分区对齐上游**：上游三页签（主体/坐垫/手办）+ 单页可滚动；1.12.2 每页签仅 45 格且 `chair` 56 个坐垫变体混在主页签把后段物品整段挤没。新增 `MaidsCreativeTabChair`（车万女仆丨坐垫，图标 chair），`ItemPlaceable.getSubItems` 坐垫页签限 45 变体、溢出 11 个由扩展页签 `displayAllRelevantItems` 承接；`entity_id_copy`/`owner_conversion_tool` 挪入扩展页签；主栏收敛到 29 物品 + 手册 + 4 附魔书 = 34 ≤ 45。页签名对齐上游：zh「车万女仆丨主体/丨坐垫」，en "Touhou Little Maid: Main/Chair"（手办因玩法未移植仍不进创造栏，维持 r49 决策）。
 - **门禁**：新增 `tools/verify_r52_tab_particle.py`（A 粒子委托 3 项、B 手册去重 3 项、C 分区 4 项、D 页签名 4 项、E 主栏 ≤45，共 **15/0**）。
 - **验证**：离线 JDK 25 `jar test` BUILD SUCCESSFUL、JUnit **260/260**（44 类）、`verify_all` **192/7/2**（7 项缺 PIL/numpy 环境项）；`verify_mod_name_consistency` 11/0、`verify_manual_port` 58/0、`verify_altar_r48` 51/0 全保持。本轮未重跑真机（粒子/创造栏属客户端表现，静态层已覆盖逻辑；AI 契约未动）。
+- **发布**：r52 已提交并推送至 GitHub main（tag `v2.0.0-outlands-r52`：https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r52）；GitHub Release 同步附带主 jar、硬前置 SauriaLib、`INSTALL.txt`/`GUIDE.txt` 与 `SHA256.txt`。
 
 ### r51 · 物品显示名与女仆死亡提示修复（2026-12-27）
 

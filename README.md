@@ -25,7 +25,7 @@
 ## 安装
 
 1. 准备一个包含 Outlands 的 Minecraft 1.12.2 实例。
-2. 构建模组，或从 Actions 的 Artifacts / GitHub Release（[`v2.0.0-outlands-r46`](https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r46)）下载构建好的 jar；Release 同时附带主 jar、`SauriaLib-3.2.0-outlands-test.jar`、`INSTALL.txt`、`GUIDE.txt` 与 `SHA256.txt`。
+2. 构建模组，或从 Actions 的 Artifacts / GitHub Release（[`v2.0.0-outlands-r52`](https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r52)）下载构建好的 jar；Release 同时附带主 jar、`SauriaLib-3.2.0-outlands-test.jar`、`INSTALL.txt`、`GUIDE.txt` 与 `SHA256.txt`。
 3. 将以下两个文件放入实例的 `mods/` 目录：
 
 ```
@@ -154,7 +154,7 @@ python3 tools/verify_r39_fixes.py
 
 ## 开发文档
 
-当前 r48 交付速查、验证结果与历史版本摘要。
+当前 r52 交付速查、验证结果与历史版本摘要。
 - [`AGENTS.md`](AGENTS.md)：接手与改代码前必须遵守的硬约束。
 - [`HANDOVER.md`](HANDOVER.md)：开发交接总览，包含构建、依赖与各阶段改动记录。
 - [`SOURCE-GUIDE.md`](SOURCE-GUIDE.md)：代码架构、AI 设计与行为契约说明。

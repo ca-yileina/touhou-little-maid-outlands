@@ -3,9 +3,9 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `2.0.0-outlands` |
-| 当前交付 | **r48（2026-12-27）**，主 jar `fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d` |
-| 当前验证 | JUnit **255/255**（43 类）；verify_all **190 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP**；真机硬件 FLAT 自检 **86/86** + DEFAULT 86/86，均 `[TLM/model-check] PASS` |
-| 内部构建 | build 265 及更早为历史基线；r10–r38 变更见 `CHANGELOG.md` 与 `AI-HANDOFF.md` |
+| 当前交付 | **r52（2026-12-27）**，主 jar `78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1` |
+| 当前验证 | JUnit **260/260**（44 类）；verify_all **192 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP**（201 脚本）；r52 纯离线验证，真机基线沿用 r48 FLAT 86/86 + r50 Patchouli 截图核对 |
+| 内部构建 | build 265 及更早为历史基线；r10–r52 变更见 `CHANGELOG.md` 与 `AI-HANDOFF.md` |
 | 目标端 | Minecraft 1.12.2 + Outlands（Forge/Cleanroom 分支，Foundation 启动层 + LWJGL3） |
 | 上游基准 | Touhou Little Maid **26.1.2**（NeoForge / 1.21 风格 API） |
 | 构建 | JDK 25 toolchain + Gradle 9.8.2（Wrapper），联网/离线均可构建 |

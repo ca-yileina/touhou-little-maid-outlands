@@ -1,45 +1,37 @@
-Touhou Little Maid 2.0.0-outlands · r46（2026-12-26）
+Touhou Little Maid 2.0.0-outlands · r52（2026-12-27）
 Minecraft 1.12.2 / Outlands 回移植版
 
 == 安装 ==
 1. 需要 Forge 1.12.2（Outlands 分支）+ JDK 25 运行端。
-2. 从安装包 mods/ 或 GitHub Release（https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r46）取以下两个 jar，放进游戏 mods 目录：
-   - touhou_little_maid-2.0.0-outlands.jar（本模组，SHA-256 6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea）
+2. 从 GitHub Release（https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r52）或安装包 mods/ 取以下两个 jar，放进游戏 mods 目录：
+   - touhou_little_maid-2.0.0-outlands.jar（本模组，SHA-256 78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1）
    - SauriaLib-3.2.0-outlands-test.jar（硬前置，SHA-256 d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989，modid geckolib3，缺则主模组不加载）
-3. 存档前先备份。新玩家请先读上手指南（Release 附件 GUIDE.txt / 安装包 上手指南.txt）；装了 Patchouli 后手册可直接看祭坛 3D 预览与全部 45 条配方。Release 附件 INSTALL.txt 即本说明。
+3. 存档前先备份。新玩家请先读上手指南（Release 附件 GUIDE.txt / 安装包 上手指南.txt）。本说明同步为 Release 附件 INSTALL.txt。
 
 == 回滚点（完整保留，未覆盖） ==
-- 首选回退 r45：03-安装包/TLM-2.0.0-outlands-2026-12-26-r45/（jar dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09）。
-- r44（0308dd14ce9b3f369f595cec52110ac2c835bb4fec7ae7d6d6a350ec62df3c37）、r43（220f7efd64cdfa319694ed2f88df526958c054ac4badd36e47f812ca396acba5）、r42/r41/r40/r39 均原样保留。
+- 首选回退 r51：03-安装包/TLM-2.0.0-outlands-2026-12-27-r51/（jar aebe1c0508e3c22883b8d4fa7946ab5ca47584a4531b07e4a9bcb22ba7a5c374）。
+- r50（b75dae7c622b4e555c88d27f12e4b4cb55503547d6262506f19b75376d82b9da）、r49（1a01d90782210a2059f2c2826624e8c4191edb96b5bb2db4ab5ed025d37d24fd）、r48（fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d）、r47（3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75）、r46（6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea）、r45（dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09）及更早版本均原样保留。
 
-== r46 做了什么：手册与祭坛体验闭环 ==
-1. 交互预览：恢复 Patchouli `multiblock` 页（可旋转 3D 预览 + 眼睛世界投影），
-   反射注册 `touhou_little_maid:altar`（匹配器与真实建造共用原木/红羊毛判定）；
-   中英手册补 8×6×8 逐层坐标、四朝向点击点、6 柱顶与核心/产物坐标；`book.json` version 2→3。
-2. 配方查询：中英 `overview/altar_recipes.json` 列出全部 45 条配方（带锚点跳转到材料页）；
-   游戏内 `/tlm altar recipes [页码]` 与 `/tlm altar recipe <id|关键词>` 查询 1.12.2 材料与 P 点。
-3. 建造与合成：38 格任意一格右击御币即可激活祭坛；6 件放齐后补足 P 点直接再右键柱顶重试；
-   材料不匹配与 P 点不足（需要/当前）均给出明确提示；`/tlm power set|add` 非法数字报错。
-4. 章节跳转：女仆主界面「任务手册」按钮按当前任务打开对应手册章节（失败回退落地页）。
+== r52 修好了什么 ==
+1. 破坏祭坛时的粒子不再显示成紫色缺失方块：现在按你搭祭坛用的原木/羊毛方块产生破坏与挖掘粒子。
+2. 创造模式物品栏里《记忆中的幻想乡》手册只出现一本（此前主分类与手册分类各有一本）；首次登录赠书逻辑不变。
+3. 创造栏分区对齐上游：新增「车万女仆丨坐垫」分类（56 种坐垫模型；受 1.12.2 每页 45 格限制，最后 11 种在「方块饰品」页尾）；
+   实体 ID 复制器与归属转换工具挪到「方块饰品」页，主分类不再挤出物品。
+4. 分类名对齐上游：车万女仆丨主体 / 车万女仆丨坐垫（英文 Main / Chair）。
 
-== 验证结果（r46：离线；真机基线沿用 r45） ==
-- JDK 25 离线 `jar test` BUILD SUCCESSFUL，class major 69；JUnit **251/251**（43 类，r46 新增 3 项）；
-  `verify_all` **189 PASS / 7 FAIL / 2 SKIP**（198 脚本；7 项全为缺 PIL/numpy 的环境项，与 r39–r45 相同），无代码 FAIL。
-- 专项门禁：`verify_manual_port` **56/0**（原 44/0，新增 [G] 链接/图片/双语/45 配方覆盖/闭环）、
-  `verify_altar_completeness` **22/0**（原 16/0，上游目录解析兼容 git 与归档两棵树）、
-  `verify_altar_manual_closed_loop` **15/0**（新增）、`verify_r45_usability` **65/0**、`verify_r43_model_engine` **44/0**。
-- 真机基线：r45 硬件 FLAT 全新世界 AI 自检 **86/86** + `[TLM/model-check] PASS` + 6 张界面截图；
-  r46 未改 AI 行为契约（16 Goal / 5 非移动 / 纯 canUse / moveTo 5 处 / 自检 86 题）或模型引擎默认值，
-  但 **r46 本身未启动客户端**，3D 手册预览/眼睛投影/章节跳转/配方查询命令的实际游戏内表现未做真机验收。
+== 验证结果（r52：纯离线验证） ==
+- JDK 25 离线 `jar test` BUILD SUCCESSFUL，class major 69；JUnit **260/260**（44 类）；
+  `verify_all` **192 PASS / 7 FAIL / 2 SKIP**（201 脚本；7 项全为缺 PIL/numpy 的环境项），无代码 FAIL。
+- 专项门禁：`verify_r52_tab_particle` **15/0**（A 破坏粒子委托原方块 3 项、B 手册去重 3 项、C 页签分区 4 项、D 页签名对齐 4 项、E 主栏 ≤45）、
+  `verify_mod_name_consistency` **11/0**、`verify_r36_display_tombstone` **57/0**、`verify_manual_port` **58/0**、`verify_altar_r48` **51/0**、
+  `verify_lang_coverage` 0 问题。
+- 本轮**未重跑真机**（破坏粒子/创造栏属客户端表现，静态层已覆盖委托逻辑与页数；AI 契约、模型引擎默认值未动）。
+  AI 86 题自检沿用 r48、Patchouli 截图沿用 r50 真机基线。
 
 == 已知边界（如实说明） ==
-- r46 仅离线构建与静态门禁验证；未运行真机客户端，Patchouli 3D 预览、眼睛世界投影、
-  章节跳转与 `/tlm altar recipes|recipe` 的游戏内交互需进游戏确认。
-- 本地 Patchouli 1.0-23.6 的 `PageMultiblock` / `SerializedMultiblock` / `IPatchouliAPI`
-  方法签名与内联 mapping 语法已由 javap 核对；独立 JVM 反射探针因本机映射 jar 与
-  Outlands 运行时 ABI 不一致未能执行，反射注册代码由静态门禁与字节码核对覆盖。
-- r45 真机边界仍适用：DEFAULT 地形本轮未验证；攻击面板鼠标点击交互在无头 SDL3 下未验收；
-  FFD / Wizardry / 联机 / 第三方皮肤包未联测。
-- 已知交互缺口：剪刀移除背包未实现（操作提示不提示）；名牌、拴绳走原版处理。
-- 手工配方索引使用内建 `spotlight` 页（零 Patchouli 编译依赖），未移植上游自定义
-  `altar_recipe` 页面类型与 JEI/EMI 配方浏览器；45 条配方均可在手册索引与命令中查到。
+- 破坏粒子修复依赖核心 TE 同步到客户端的 originalStates（r49 起 getUpdatePacket 全量同步），
+  区块首加载 / 增量包路径在 r49/r50 真机已验证；本轮未再用真机录屏复核粒子外观。
+- book.json 的 dont_generate_book 为 Patchouli 1.0-23.6 实测键名（javap 确认 Book.noBook 字段与
+  ItemModBook.getSubItems 短路逻辑）；若玩家升级 Patchouli 大版本需复验该键。
+- 坐垫页签受 1.12.2 每页签 45 格硬限制：56 个坐垫模型拆为「坐垫页 45 + 扩展页尾部 11」，
+  与上游单页滚动的观感仍有差异，但全部可见、无丢失。

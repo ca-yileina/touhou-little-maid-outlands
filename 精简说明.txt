@@ -4,4 +4,5 @@
 - r52：祭坛破坏粒子按原方块、创造栏去重双手册（dont_generate_book）、创造页签三分区对齐上游；r51 为显示名/死亡提示；r50 为手册图标格版式。
 - 主 jar SHA-256：78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1；源码根 SHA256SUMS.txt 覆盖全部工程文件与根文档。
 - 验证：JUnit 260/260（44 类）、verify_all 192/7/2（201 脚本）、verify_r52_tab_particle 15/0；本轮纯离线。
+- 发布：tag `v2.0.0-outlands-r52`（https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r52）；Release 附主 jar、SauriaLib、INSTALL.txt/GUIDE.txt、SHA256.txt。
 - 详细见 r52说明.txt、上手指南.txt、工程/CHANGELOG.md、工程/AI-HANDOFF.md。

@@ -45,7 +45,7 @@
      核心 TE NBT 存 38 格原 `IBlockState` 快照；挖一块按原方块正常掉落那一格并还原其余 37 格，非玩家 `breakBlock`/爆炸联动散架还原，
      6 槽祭品吐出，`beacon.deactivate` 音效。新门禁 22/0 + 自检 3 类新断言 + `AltarRenderProbe` 真机取证。
   - 真机：`AltarRenderProbe` `RESULT=PASS`（38 格替换/快照/模型 1320 quad/贴图/客户端同步/拆坛 38 格还原全过）+ 3 张截图人工核对与上游模型一致；`/tlm altar test` `RESULT=PASS`。86 题 AI 自检跑到约第 9 题按用户指令停止（本轮未改 AI 行为），DEFAULT 未测。
-  - 未打包 r49（用户未要求出包）；本地 `main` 已 ff-merge，未 push。
+  - r49 发布包后续已补齐并保留；r50–r52 继续迭代并已推送发布。
 
 
 - **r48（上一版 / 祭坛逻辑补完版）· 祭坛补完：命令/反射/短配方/周期校验/音效/手册门禁**：
@@ -242,14 +242,14 @@
 
 ## 1. 当前交付物与仓库
 
-> 当前交付为 **r47（2026-12-27）**（本地 r47 分支提交后快进合并 main，未 push；r46 基线已在 GitHub main / tag v2.0.0-outlands-r46），回退首选 r46（`6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`）、r45（更好用版）、r44（战斗手感版）、r43（模型引擎版）、r42（玩法补齐）、r41（日常大脑）、战斗回退 r40、备选 r39。r47 已在本地 main 快进合并，**未 push**；r46 是最后一次推送到 GitHub main 并发布 Release 的版本（tag `v2.0.0-outlands-r46`）。
+> 当前交付为 **r52（2026-12-27）**，已提交并推送至 GitHub main（tag `v2.0.0-outlands-r52`），GitHub Release 已同步。回退首选 r51（`aebe1c0508e3c22883b8d4fa7946ab5ca47584a4531b07e4a9bcb22ba7a5c374`，显示名与死亡提示修复）、r50（手册图标格版式）、r49（祭坛模型与还原）、r48（祭坛逻辑补完）、r47（核心修复）、r46（手册与祭坛）、r45（更好用版）等均完整保留。
 
-- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，r46 已推送；HEAD 以 git log 为准）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
-- **GitHub Release**：`https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r46`（主 jar `6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea`、SauriaLib `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`、`INSTALL.txt`、`GUIDE.txt`、`SHA256.txt`）。
-- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75`（class major 69）。
+- **GitHub 仓库**：`https://github.com/ca-yileina/touhou-little-maid-outlands`（Public，r52 已推送；HEAD 以 git log 为准）；本地工作树 `/home/Gold/Videos/touhou-little-maid-outlands`。
+- **GitHub Release**：`https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r52`（主 jar `78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1`、SauriaLib `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`、`INSTALL.txt`、`GUIDE.txt`、`SHA256.txt`，另含 sources/dev jar）。
+- **主模组 jar**：`touhou_little_maid-2.0.0-outlands.jar`，SHA-256 `78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1`（class major 69）。
 - **必需前置**：`libs/SauriaLib-3.2.0-outlands-test.jar`（modid `geckolib3`；SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`）。
-- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-27-r47-src.zip`（顶层 `工程/` + `r47说明.txt` + `上手指南.txt`；清单条目见 `SHA256SUMS.txt`）。
-- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-27-r47/`（+同名 `.zip`/`.sha256`）；r46/r45/r44/r43/r42/r41/r40/r39 全部原样保留。
+- **源码快照**：`02-源码包/TLM-2.0.0-outlands-2026-12-27-r52-src.zip`（顶层 `工程/` + `r52说明.txt` + `上手指南.txt`；清单条目见 `SHA256SUMS.txt`）。
+- **安装包**：`03-安装包/TLM-2.0.0-outlands-2026-12-27-r52/`（+同名 `.zip`/`.sha256`）；r51–r31 全部原样保留。
 - **完整归档源码树**：`02-源码包/TLM-2.0.0-outlands-2026-12-15-r7-src/`（目录名 r7 为历史原因）。
 - **离线依赖**：`TLM-check.edDUUK/pinned-libs/` 与 `~/.gradle/caches/unimined/maven`，勿删。
 
@@ -275,14 +275,14 @@ export TLM_UNIMINED_MAVEN=/home/Gold/.gradle/caches/unimined/maven
 
 > CI（`GITHUB_ACTIONS=true`）会跳过 `nexus.jsdu.cn` 与阿里云镜像；本机默认使用国内镜像，设置 `TLM_NO_CN_MIRROR=1` 可关闭。若 Gradle 报离线缓存缺失，先确认 init 脚本生效；不要删除 `TLM-check.edDUUK/pinned-libs`。
 
-## 3. 验证状态速查（当前 r47，历史数字见 CHANGELOG / PROJECT-FACTS）
+## 3. 验证状态速查（当前 r52，历史数字见 CHANGELOG / PROJECT-FACTS）
 
 - 构建：JDK 25 离线 `gradle jar test` BUILD SUCCESSFUL，class major 69。
-- JUnit：**255/255**（43 类；r47 新增 3 项：脚本路径选状态 / Molang 字符串关键帧 / 扩展 math）。
-- 全量门禁：`python3 tools/verify_all.py` → **190 PASS / 7 FAIL / 2 SKIP**（199 脚本）；7 项 FAIL 均为本机缺少 Pillow/numpy 的环境项，无代码回归。
-- 专项门禁：`verify_r47_core_fixes` **25/0**、`verify_r43_model_engine` **44/0**、`verify_r45_usability` **65/0**、`verify_manual_port` **58/0**、`verify_altar_completeness` **22/0**、`verify_altar_manual_closed_loop` **15/0**、`verify_r44_combat_horde` **32/0**。
-- 真机 AI 自检：r45 FLAT 86/86 + `[TLM/model-check] PASS` + 6 张界面截图；r46/r47 是否已跑真机以当轮交付验证目录为准（见 `03-安装包/TLM-2.0.0-outlands-2026-12-27-r47/验证/`）。
-- CI：`.github/workflows/build.yml` 在 r46 之后构建通过，产物可从 Actions Artifacts 下载。
+- JUnit：**260/260**（44 类；r47 新增 3 项、r48 新增 4 项）。
+- 全量门禁：`python3 tools/verify_all.py` → **192 PASS / 7 FAIL / 2 SKIP**（201 脚本）；7 项 FAIL 均为本机缺少 Pillow/numpy 的环境项，无代码回归。
+- 专项门禁：`verify_r52_tab_particle` **15/0**、`verify_mod_name_consistency` **11/0**、`verify_r36_display_tombstone` **57/0**、`verify_manual_port` **58/0**、`verify_altar_r48` **51/0**、`verify_altar_model_parity` **22/0**、`verify_r47_core_fixes` **25/0**。
+- 真机：r52 未重跑真机（纯离线验证）；r50 Patchouli 1.0-23.6 7 页截图核对通过，AI 86 题自检沿用 r48 FLAT **86/86** + `[TLM/model-check] PASS`。证据见 `03-安装包/TLM-2.0.0-outlands-2026-12-27-r52/验证/`、r50/r48 安装包。
+- CI：`.github/workflows/build.yml` 在 main 与 tag `v2.0.0-outlands-r52` 触发构建，Release 附带主 jar、SauriaLib、`INSTALL.txt`/`GUIDE.txt` 与 `SHA256.txt`。
 
 ## 4. build 265 时代改动（历史，详见 `CHANGELOG.md`）
 
@@ -334,9 +334,9 @@ export TLM_UNIMINED_MAVEN=/home/Gold/.gradle/caches/unimined/maven
 ## 5. 仍未解决 / 接手后下一步
 
 1. **P0：部分 GECKO 模型只显示一部分（build 254 遗留）** — 已闭合两条静态可证的路径（r15 换肤延迟删除竞态、r16 作者纯色面被丢弃），但仍无真机复现对照。下一步向用户拿具体案例：截图、模型 id / 资源包名、`latest.log` 中 `[TLM/dispatch]` / `[TLM/gecko]` / `[TLM/native]` / `[TLM/uv]` 行与 GPU 驱动信息；拿到之前不要凭猜测改渲染代码（v88/v94/v203 的盲改都把问题弄得更糟）。
-2. **仍待人工/真机确认**：r40–r45 的自动化真机 AI 自检已在 FLAT/DEFAULT 世界全过（r45 FLAT 86/86 + model-check），但人工走位、家具/神龛/墓碑视觉观感、狭窄地形、多只苦力怕、正式联机与第三方模型包仍待验收；r46 手册预览与 r47 改动需按当轮真机结果如实记录。不要在报告中写成全部已通过。
+2. **仍待人工/真机确认**：r40–r45 的自动化真机 AI 自检已在 FLAT/DEFAULT 世界全过（r45 FLAT 86/86 + model-check），r47/r48 真机 FLAT 86/86、r50 Patchouli 7 页截图已核对；但 r51/r52 改动尚未重跑真机（纯离线验证），人工走位、家具/神龛/墓碑视觉观感、破坏粒子与创造栏观感、狭窄地形、多只苦力怕、正式联机与第三方模型包仍待验收。不要在报告中写成全部已通过。
 3. **功能缺口（与上游对齐但尚未移植）**：AI 非 1:1 复刻（Brain/Sensor 无 1.12.2 对应设施）；水下只做强制上浮，缺 BFS 寻路与水肺判定；野餐垫与餐食系统未移植（r42 已补 `MaidFoodPolicy` + `maid_edible` 可偷吃方块判定）；无 POI 管理器；GUI 近似实现；Bedrock `.animation_controllers.json` 状态机已实现但默认关闭（`BedrockAnimController`）。
-4. **r47 核心修复**：女仆 AI/战斗 5 个 P0（坐姿 WORK 护主唤醒、普通重扫保护护主目标、多苦力怕全量校验、喂食锁释放、弹幕自撞消亡）与 BEDROCK 动画引擎 4 个 P0（脚本路径选状态、片段时钟重置、Molang 字符串关键帧、扩展 Molang 函数与头部符号）；P1 性能/渲染（弹幕提前量与节流、雪球扫描节流、TESR alpha 混合、SlashBlade 原生层、确定性骨骼、家具缓存失效）。
+4. **r47 核心修复（历史记录）**：女仆 AI/战斗 5 个 P0（坐姿 WORK 护主唤醒、普通重扫保护护主目标、多苦力怕全量校验、喂食锁释放、弹幕自撞消亡）与 BEDROCK 动画引擎 4 个 P0（脚本路径选状态、片段时钟重置、Molang 字符串关键帧、扩展 Molang 函数与头部符号）；P1 性能/渲染（弹幕提前量与节流、雪球扫描节流、TESR alpha 混合、SlashBlade 原生层、确定性骨骼、家具缓存失效）。
 5. **已知有意保留的本地差异**：小号非硬传送、远程无箭矢回落、妖精视线/40tick 放弃、扫帚手感参数、信标简化、剪毛自动吸取、椅子判定等，不要当成 bug 盲改。
 6. 改动流程：仓库已 git 化，先 `git status` 确认干净并跑 `python3 tools/verify_all.py` 记录基线 → 改代码并补专项门禁 → 构建 / JUnit / 全量门禁 → 更新 `CHANGELOG.md` / `AI-HANDOFF.md` / 归档 `PROJECT-FACTS.json` 与 `00-工作区导览.md`，必要时重建源码与安装包并刷新 `SHA256SUMS.txt` → commit 并 push `main`。
 
@@ -364,5 +364,5 @@ export TLM_UNIMINED_MAVEN=/home/Gold/.gradle/caches/unimined/maven
 - 资源：`src/main/resources/assets/geckolib/`（约 37 MB 模型/动画，不可删）、`assets/touhou_little_maid/`
 - AI：`entity/ai/`、`entity/task/`、`ai/`、`playbook/MaidConfigData26.java`；当前主改：`entity/MaidBrainAi.java`、`entity/ai/MaidGoalScheduler.java`、`entity/ai/MaidCombatLogic.java`、`entity/ai/MaidCreeperDefense.java`、`ai/CreeperDoctrine.java`、`ai/MaidBrainEngine.java`、`ai/ApproachMemory.java`、`ai/TargetClaims.java`、`ai/CombatMemory.java`、`ai/ShotMemory.java`、`ai/TargetScore.java`、`ai/TemptFollow.java`、`entity/RidePose.java`、`entity/ai/MaidMovement.java`、`entity/task/MaidBlockAccess.java`、`event/MaidAnimalEvents.java`（旧 `BlastSense` / `MaidCreeperFuse` / `MaidCreeperFuse` 已在 r35 删除）
 - 手册：`api/event/client/OpenPatchouliBookEvent.java`、`compat/patchouli/`、`client/gui/PatchouliWarningScreen.java`、`client/event/PlayerLoggedInNotice.java`
-- 门禁：`tools/verify_all.py`、`tools/verify_*`；近期专项 `verify_r39_fixes.py`、`verify_r38_fixes.py`、`verify_r36_display_tombstone.py`、`verify_bedrock_furniture_models.py`、`verify_blast_dodge_r16.py`、`verify_task_parity_r16.py`、`verify_flat_face_r16.py`、`verify_ai_r17.py`、`verify_r17_audit_fixes.py`、`verify_r18_fixes.py`、`verify_r19_fixes.py`
+- 门禁：`tools/verify_all.py`、`tools/verify_*`；近期专项 `verify_r52_tab_particle.py`、`verify_r39_fixes.py`、`verify_r38_fixes.py`、`verify_r36_display_tombstone.py`、`verify_bedrock_furniture_models.py`、`verify_blast_dodge_r16.py`、`verify_task_parity_r16.py`、`verify_flat_face_r16.py`、`verify_ai_r17.py`、`verify_r17_audit_fixes.py`、`verify_r18_fixes.py`、`verify_r19_fixes.py`
 - 上游参照：归档工作区 `参考-上游26.1.2/`（版本 26.1.2）；历史变更：`CHANGELOG.md`
