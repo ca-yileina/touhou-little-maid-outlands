@@ -7,7 +7,7 @@
     {
       "type": "spotlight",
       "item": "touhou_little_maid:trumpet",
-      "text": "Hold right-click for about one second to sound the trumpet and update the activity center of your loaded maids within 32 blocks."
+      "text": "Hold right-click for about one second to sound the trumpet: all your loaded maids in the current dimension teleport to safe spots near you, disable Home mode, and dismount. A 10-second cooldown applies. Maids in unloaded chunks or other dimensions cannot be pulled across dimensions and are reported in chat."
     },
     {
       "type": "altar_recipe",

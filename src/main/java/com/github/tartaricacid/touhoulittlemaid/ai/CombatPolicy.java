@@ -134,6 +134,18 @@ public final class CombatPolicy {
         return ownerDistance > stopDistance;
     }
 
+    public static boolean shouldProbeCloseDefense(MaidActivity activity, boolean rangedTask, boolean armed,
+                                                   double ownerDistance, double teleportDistance, double attackLeash) {
+        return !rangedTask && armed && mayEngage(activity, true)
+                && ownerDistance >= teleportDistance && ownerDistance <= attackLeash;
+    }
+
+    public static boolean isCloseDefenseCandidate(double distanceSq, boolean valid,
+                                                  boolean withinLeash, boolean abandoned) {
+        return valid && withinLeash && !abandoned && distanceSq >= 0.0D
+                && distanceSq <= CLOSE_SELF_THREAT_DISTANCE * CLOSE_SELF_THREAT_DISTANCE;
+    }
+
     /**
      * FOLLOW 是否应直接传送到主人身边。
      * 无战斗目标时沿用原传送距离；有有效战斗目标时，仅当超出攻击 leash 才传送，

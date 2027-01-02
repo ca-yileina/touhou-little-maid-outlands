@@ -38,7 +38,8 @@ class TlmCompletionTableTest {
         List<String> root = c("");
         assertEquals(TlmCompletionTable.ROOT, root);
         // 与 CommandMaidSkin 的 usage 文本逐一对得上
-        assertEquals(List.of("altar", "attack", "config", "give", "power", "sit", "skin", "sound"), root);
+        assertEquals(List.of("altar", "attack", "backup", "config", "give", "power", "sit", "skin", "sound"),
+                root);
     }
 
     @Test
@@ -50,6 +51,8 @@ class TlmCompletionTableTest {
         assertEquals(TlmCompletionTable.SOUND, c("sound", ""));
         assertEquals(TlmCompletionTable.ATTACK, c("attack", ""));
         assertEquals(TlmCompletionTable.CONFIG, c("config", ""));
+        assertEquals(TlmCompletionTable.BACKUP, c("backup", ""));
+        assertTrue(TlmCompletionTable.candidates(new String[]{"backup", "get", ""}, new Fake()).isEmpty());
         // 大小写不敏感：命令分发用的也是 equalsIgnoreCase
         assertEquals(TlmCompletionTable.CONFIG, c("CONFIG", ""));
     }
@@ -97,7 +100,7 @@ class TlmCompletionTableTest {
         for (List<String> group : List.of(TlmCompletionTable.ROOT, TlmCompletionTable.ALTAR,
                 TlmCompletionTable.POWER, TlmCompletionTable.SIT, TlmCompletionTable.SKIN,
                 TlmCompletionTable.SOUND, TlmCompletionTable.ATTACK, TlmCompletionTable.ATTACK_TYPES,
-                TlmCompletionTable.CONFIG)) {
+                TlmCompletionTable.CONFIG, TlmCompletionTable.BACKUP)) {
             assertEquals(group.size(), group.stream().distinct().count(), "组内有重复: " + group);
         }
         for (String w : WORDS) {

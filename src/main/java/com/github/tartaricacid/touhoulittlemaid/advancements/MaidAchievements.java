@@ -47,7 +47,6 @@ public final class MaidAchievements {
     public static final String USE_UNDEAD_BAUBLE = "use_undead_bauble";
     public static final String USE_WIRELESS_IO = "use_wireless_io";
     public static final String PHOTO_MAID = "photo_maid";
-    public static final String CHISEL_STATUE = "chisel_statue";
     public static final String SHRINE_REBORN_MAID = "shrine_reborn_maid";
     public static final String USE_SERVANT_BELL = "use_servant_bell";
     public static final String USE_TRUMPET = "use_trumpet";
@@ -78,7 +77,6 @@ public final class MaidAchievements {
     public static final String KILL_DRAGON = "kill_dragon";
 
     // ---- 本地额外（P 点拾取等，无对应上游 lang 的跳过） ----
-    public static final String PICKUP_GARAGE_KIT = "pickup_garage_kit";
     public static final String REBORN_MAID = "reborn_maid";
 
     // ---- 上游非 maid_event 成就转成的事件名（合成/击杀妖精等） ----

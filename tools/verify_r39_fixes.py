@@ -104,7 +104,7 @@ def main() -> int:
           and "getMaidInventory().clear()" in sbody
           and "giveTestSword()" in sbody)
     check("自检总数扩展到 70（caseIndex >= 70）",
-          "caseIndex >= 86" in st)
+          "caseIndex > lastCase" in st)
     check("case 53 空手不攻击用例保留",
           '"empty_hand_no_attack"' in st and "setupEmptyHandNoAttack()" in st)
 

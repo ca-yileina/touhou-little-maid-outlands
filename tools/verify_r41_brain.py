@@ -206,7 +206,7 @@ def main():
                  "panic_low_workrange_still_flees", "panic_home_fence_escape_clean_stop", "panic_boundary_hysteresis",
                  "unreachable_home_post_backs_off", "blocked_nearest_cake_skips_to_second"]
     check("自检总数扩展到 70（caseIndex >= 70）且 8 个新大脑用例名称齐全",
-          "caseIndex >= 86" in suite and all(n in suite for n in new_cases)
+          "caseIndex > lastCase" in suite and all(n in suite for n in new_cases)
           and "case 69 -> setupBlockedCakeSkipsToSecond();" in suite and "case 69 -> {" in suite)
     check("自检公共复位接入 resetIdleGoalCooldowns 且石砖清理进 cleanupMobs",
           "scheduler().resetIdleGoalCooldowns()" in suite and "brainExtraBlocks.clear()" in suite)

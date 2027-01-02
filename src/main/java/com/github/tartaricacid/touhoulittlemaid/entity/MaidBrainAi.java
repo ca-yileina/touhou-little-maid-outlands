@@ -2,14 +2,17 @@ package com.github.tartaricacid.touhoulittlemaid.entity;
 
 import com.github.tartaricacid.touhoulittlemaid.TouhouLittleMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidBreathAir;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidBreathPolicy;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCreeperDefense;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidDoors;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGoalScheduler;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidGoals;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidStuckRecovery;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidWater;
+import com.github.tartaricacid.touhoulittlemaid.playbook.BreathSearchPolicy;
+import com.github.tartaricacid.touhoulittlemaid.playbook.UnderwaterNavPolicy;
+import com.github.tartaricacid.touhoulittlemaid.inventory.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidMovement;
-import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.MaidItemPickup;
 import com.github.tartaricacid.touhoulittlemaid.inventory.MaidBaubleInventory;
 import com.github.tartaricacid.touhoulittlemaid.registry.MaidItems;
@@ -19,9 +22,12 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidCombatLogic;
 import com.github.tartaricacid.touhoulittlemaid.ai.MaidActivity;
 import net.minecraft.entity.ai.EntityAIBase;
 import net.minecraft.item.ItemStack;
+import net.minecraft.init.Items;
+import net.minecraft.util.EnumHand;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+
+import java.util.List;
 
 /**
  * <b>女仆 AI 的唯一驱动</b>（v49）。
@@ -47,18 +53,25 @@ public final class MaidBrainAi extends EntityAIBase {
 
     private final EntityMaid maid;
     private final MaidGoalScheduler scheduler;
+    private final com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidScheduleHome scheduleHome =
+            new com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidScheduleHome();
     private boolean rideBegging;
     private final MaidDoors doors = new MaidDoors();
     /** 全局寻路卡住自救（正交层，覆盖跟随/战斗/工作/回家/漫游所有导航场景）。 */
     private final MaidStuckRecovery stuck = new MaidStuckRecovery();
 
-    /** 溺水求生：当前锁定的换气目标点；null 表示尚未找到或已到达。 */
-    private BlockPos breathTarget;
+    private BlockPos failedBreathTarget;
+    private List<BlockPos> breathRoute = List.of();
+    private int breathWaypoint;
+    private int breathWaypointTicks;
     private boolean seekingAir;
-    /** 距下次找空气扫描的 tick（避免深水里每帧 A*）。 */
     private int breathScanCooldown;
-    /** 单帧最多对几个「有空气」候选做 canReach 探测，防止卡帧。 */
-    private static final int BREATH_REACH_BUDGET = 8;
+    private boolean breathDrinking;
+    private int potionDrinkTicks;
+    private int potionSlot = -1;
+    private ItemStack savedMainHand = ItemStack.EMPTY;
+
+    private static final int POTION_DRINK_TIMEOUT = 45;
 
     public MaidBrainAi(EntityMaid maid) {
         this.maid = maid;
@@ -73,6 +86,9 @@ public final class MaidBrainAi extends EntityAIBase {
 
     /** 是否正在执行苦力怕撤离（自检 / 门禁读取）。 */
     public boolean evadingBlast() { return evadingBlast; }
+
+    /** 是否正在执行缺氧换气（含饮水肺药水），此期间禁止跟随传送打断逃生。 */
+    public boolean isSeekingAir() { return seekingAir; }
 
     /** 正在撤离的苦力怕（自检读取）；没在撤离时为 null。 */
     public net.minecraft.entity.monster.EntityCreeper blastSource() { return evadingBlast ? blastSource : null; }
@@ -116,81 +132,221 @@ public final class MaidBrainAi extends EntityAIBase {
     /**
      * 缺氧求生每 tick 逻辑（对齐上游 {@code MaidBreathAirTask#findAirPosition}）。
      *
-     * <p>已经锁定目标：接近到 1 格内或目标不再供氧就清除并重新找；
-     * 没有目标且冷却到点：扫描候选点，取第一个「供氧 + 可达」的格子，
-     * 用 {@code tryMoveToXYZ} 游过去。整帧的 canReach 次数受
-     * {@link #BREATH_REACH_BUDGET} 限制。无论是否找到目标，都保留一个轻微的
-     * 上浮推力——1.12.2 的寻路只负责水平移动，竖直方向必须自己补，
-     * 否则女仆会一边沿路径游一边继续下沉溺死。
+     * <p>直通空气时只上浮；有顶盖时独占移动控制，按水路节点横移或升降。
+     * 路线受阻或节点超时则释放，冷却后改探其他出口。
      */
     private void breathTick(EntityMaid maid) {
-        World world = maid.world;
-
-        if (breathTarget != null) {
-            double dx = maid.posX - (breathTarget.getX() + 0.5D);
-            double dy = maid.posY - breathTarget.getY();
-            double dz = maid.posZ - (breathTarget.getZ() + 0.5D);
-            // v154：dy 必须取绝对值。候选点绝大多数在头顶（center.up(dy)），
-            // maidY < targetY 使 dy 恒为负，旧版 `dy < 1.5` 因此恒真 —— 女仆还在
-            // 水底就误判「已到达」，清掉目标同 tick 重扫，上浮推力永远卡在 0.04。
-            // 取绝对值后，必须真正浮到目标高度 ±1.5 格内才算到达。
-            boolean arrived = dx * dx + dz * dz < 1.0D && Math.abs(dy) < 1.5D;
-            if (arrived || !MaidBreathAir.givesAir(world, breathTarget)) {
-                breathTarget = null;
-                breathScanCooldown = 0;
-                maid.getNavigator().clearPath();
-            } else if (maid.getNavigator().noPath()) {
-                // build169 修溺水死锁：FOLLOW/COMBAT/WORK 每 tick 的 tryMoveTo 会覆盖呼吸路径，
-                // suspend/卡住自救的 clearPath 也会。目标仍锁着但路径已丢时若不重发，
-                // 就只剩 0.04 竖直推力、横向导航永久丢失 —— 女仆抱着"空气目标"溺死。
-                // 对齐上游 MaidBreathAirTask 每 tick 复查 isGoingToBreath+nav.isDone() 重设行走目标。
-                maid.getNavigator().tryMoveToXYZ(
-                        breathTarget.getX() + 0.5D, breathTarget.getY(), breathTarget.getZ() + 0.5D, 1.0D);
+        if (!maid.getNavigator().noPath()) {
+            maid.getNavigator().clearPath();
+            MaidMovement.stopDirectMove(maid);
+        }
+        if (breathDrinking) {
+            tickPotionDrinking(maid);
+            return;
+        }
+        if (breathScanCooldown > 0) breathScanCooldown--;
+        if (MaidBreathAir.canSurface(maid)) {
+            if (!breathRoute.isEmpty()) {
+                clearBreathMovement();
+                maid.motionX = maid.motionZ = 0.0D;
+            }
+        } else {
+            if (breathRoute.isEmpty() && breathScanCooldown == 0) {
+                breathScanCooldown = MaidBreathAir.RESCAN_INTERVAL;
+                breathRoute = MaidBreathAir.findRoute(maid, failedBreathTarget);
+                if (breathRoute.isEmpty()) failedBreathTarget = null;
+            }
+            int remaining = breathRoute.isEmpty() ? 0 : Math.max(0, breathRoute.size() - breathWaypoint);
+            if (UnderwaterNavPolicy.shouldDrinkPotion(maid.getAir(), hasWaterBreathing(maid),
+                    !breathRoute.isEmpty(), remaining, false)
+                    && MaidBreathPolicy.findPotionSlot(maid.getMaidInventory()) >= 0) {
+                startPotionDrinking(maid);
+                tickPotionDrinking(maid);
+                return;
+            }
+            if (!breathRoute.isEmpty()) {
+                if (followBreathWaypoint(maid)) return;
+                failedBreathTarget = breathRoute.getLast();
+                breathScanCooldown = MaidBreathAir.RESCAN_INTERVAL;
+                clearBreathMovement();
             }
         }
-
-        if (breathTarget == null && --breathScanCooldown <= 0) {
-            breathScanCooldown = MaidBreathAir.RESCAN_INTERVAL;
-            breathTarget = findBreathTarget(maid, world);
-            if (breathTarget != null) {
-                maid.getNavigator().tryMoveToXYZ(
-                        breathTarget.getX() + 0.5D, breathTarget.getY(), breathTarget.getZ() + 0.5D, 1.0D);
-            }
-        }
-
-        // 竖直补正：目标越近，上浮越小，避免在快出水时被顶过头；无目标时全力上浮兜底
-        maid.motionY = Math.max(maid.motionY, breathTarget == null ? 0.12D : 0.04D);
+        maid.motionY = Math.max(maid.motionY, 0.12D);
     }
 
-    /**
-     * 从候选点里找第一个「能呼吸且走得过去」的格子。
-     *
-     * <p>可达性复用 {@link MaidPathNavigate#canReach}（纯探测，不污染当前导航）。
-     * 候选按由近到远排列，所以第一个命中就是最近的安全点，与上游 BFS 结果同构。
-     * canReach 每次新建节点处理器有成本，用 {@link #BREATH_REACH_BUDGET} 限流。
-     *
-     * @return 命中点，或 null（被完全围死时交给上浮兜底）
-     */
-    private BlockPos findBreathTarget(EntityMaid maid, World world) {
-        if (!(maid.getNavigator() instanceof MaidPathNavigate nav)) return null;
-        BlockPos center = new BlockPos(maid.posX, maid.posY, maid.posZ);
-        int seaLevel = world.getSeaLevel();
-        int budget = BREATH_REACH_BUDGET;
-        for (BlockPos pos : MaidBreathAir.candidates(center, seaLevel, MaidBreathAir.AIR_SEARCH_RANGE)) {
-            if (!MaidBreathAir.givesAir(world, pos)) continue;
-            if (nav.canReach(pos)) return pos;
-            if (--budget <= 0) break;
+    /** 开始饮水肺药水：把原主手暂存进背包药水所在格，避免叠放合并或覆盖原物品。 */
+    private void startPotionDrinking(EntityMaid maid) {
+        MaidInventory inventory = maid.getMaidInventory();
+        int slot = MaidBreathPolicy.findPotionSlot(inventory);
+        if (slot < 0) return;
+        ItemStack potion = inventory.getStackInSlot(slot);
+        if (!MaidBreathPolicy.isWaterBreathingPotion(potion)) return;
+        if (maid.isHandActive()) maid.resetActiveHand();
+        ItemStack main = maid.getHeldItemMainhand();
+        potionSlot = slot;
+        savedMainHand = main;
+        potionDrinkTicks = 0;
+        clearBreathMovement();
+        inventory.setInventorySlotContents(slot, main);
+        maid.setHeldItem(EnumHand.MAIN_HAND, potion);
+        maid.setActiveHand(EnumHand.MAIN_HAND);
+        breathDrinking = maid.isHandActive() && maid.getActiveHand() == EnumHand.MAIN_HAND;
+        if (!breathDrinking) restorePotionSwap(maid);
+    }
+
+    private void tickPotionDrinking(EntityMaid maid) {
+        if (!maid.getNavigator().noPath()) maid.getNavigator().clearPath();
+        MaidMovement.stopDirectMove(maid);
+        maid.setMoveForward(0.0F);
+        maid.setMoveStrafing(0.0F);
+        maid.motionX = 0.0D;
+        maid.motionZ = 0.0D;
+        maid.fallDistance = 0.0F;
+        if (MaidBreathAir.canSurface(maid)) {
+            maid.motionY = Math.max(maid.motionY, 0.08D);
+        } else {
+            maid.motionY = 0.0D;
+            maid.setWaterSwimming(true);
         }
-        return null;
+        potionDrinkTicks++;
+
+        ItemStack held = maid.getHeldItemMainhand();
+        boolean consumed = hasWaterBreathing(maid) || held.isEmpty() || held.getItem() == Items.GLASS_BOTTLE;
+        if (consumed) {
+            finishPotionDrinking(maid, held);
+            maid.motionY = Math.max(maid.motionY, 0.12D);
+            return;
+        }
+        if (potionDrinkTicks > POTION_DRINK_TIMEOUT || !maid.isInWater()
+                || (!maid.isHandActive() && !hasWaterBreathing(maid))) {
+            abortPotionDrinking(maid);
+        }
+    }
+
+    /** 饮用完成：玻璃瓶放回背包空槽（满包才丢出），原主手归还主手。 */
+    private void finishPotionDrinking(EntityMaid maid, ItemStack held) {
+        if (maid.isHandActive()) maid.resetActiveHand();
+        MaidInventory inventory = maid.getMaidInventory();
+        if (!held.isEmpty() && held.getItem() == Items.GLASS_BOTTLE) {
+            int emptySlot = firstEmptySlot(inventory);
+            maid.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
+            if (emptySlot >= 0) inventory.setInventorySlotContents(emptySlot, held.copy());
+            else maid.entityDropItem(held.copy(), 0.0F);
+        } else if (!held.isEmpty() && held.getItem() == Items.POTIONITEM) {
+            returnLeftoverPotion(maid, inventory, held);
+        }
+        restoreSavedMainHand(maid, inventory);
+        resetPotionDrinkFields();
+    }
+
+    /** 超时、离水或主动手状态异常中止：不丢药水，也不吞原主手物品。 */
+    private void abortPotionDrinking(EntityMaid maid) {
+        if (maid.isHandActive()) maid.resetActiveHand();
+        MaidInventory inventory = maid.getMaidInventory();
+        ItemStack held = maid.getHeldItemMainhand();
+        maid.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
+        if (!held.isEmpty() && held.getItem() == Items.GLASS_BOTTLE) {
+            int emptySlot = firstEmptySlot(inventory);
+            if (emptySlot >= 0) inventory.setInventorySlotContents(emptySlot, held.copy());
+            else maid.entityDropItem(held.copy(), 0.0F);
+        } else if (!held.isEmpty()) {
+            returnLeftoverPotion(maid, inventory, held);
+        }
+        restoreSavedMainHand(maid, inventory);
+        resetPotionDrinkFields();
+    }
+
+    private void returnLeftoverPotion(EntityMaid maid, MaidInventory inventory, ItemStack potion) {
+        if (potionSlot >= 0 && potionSlot < inventory.getSizeInventory()
+                && inventory.getStackInSlot(potionSlot).isEmpty()) {
+            inventory.setInventorySlotContents(potionSlot, potion.copy());
+            return;
+        }
+        int emptySlot = firstEmptySlot(inventory);
+        if (emptySlot >= 0) inventory.setInventorySlotContents(emptySlot, potion.copy());
+        else maid.entityDropItem(potion.copy(), 0.0F);
+    }
+
+    private void restoreSavedMainHand(EntityMaid maid, MaidInventory inventory) {
+        ItemStack current = maid.getHeldItemMainhand();
+        ItemStack restored = ItemStack.EMPTY;
+        if (potionSlot >= 0 && potionSlot < inventory.getSizeInventory()) {
+            ItemStack inSlot = inventory.getStackInSlot(potionSlot);
+            if (inSlot == savedMainHand || (savedMainHand.isEmpty() && inSlot.isEmpty())) {
+                inventory.setInventorySlotContents(potionSlot, ItemStack.EMPTY);
+                restored = savedMainHand;
+            }
+        }
+        maid.setHeldItem(EnumHand.MAIN_HAND, restored);
+        if (!current.isEmpty()) {
+            int emptySlot = firstEmptySlot(inventory);
+            if (emptySlot >= 0) inventory.setInventorySlotContents(emptySlot, current);
+            else maid.entityDropItem(current, 0.0F);
+        }
+    }
+
+    private void restorePotionSwap(EntityMaid maid) {
+        MaidInventory inventory = maid.getMaidInventory();
+        ItemStack potion = maid.getHeldItemMainhand();
+        maid.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
+        returnLeftoverPotion(maid, inventory, potion);
+        restoreSavedMainHand(maid, inventory);
+        resetPotionDrinkFields();
+    }
+
+    private static int firstEmptySlot(MaidInventory inventory) {
+        for (int i = 0; i < inventory.getSizeInventory(); i++) {
+            if (inventory.getStackInSlot(i).isEmpty()) return i;
+        }
+        return -1;
+    }
+
+    private void resetPotionDrinkFields() {
+        breathDrinking = false;
+        potionDrinkTicks = 0;
+        potionSlot = -1;
+        savedMainHand = ItemStack.EMPTY;
+    }
+
+    private boolean followBreathWaypoint(EntityMaid maid) {
+        while (breathWaypoint < breathRoute.size()) {
+            BlockPos next = breathRoute.get(breathWaypoint);
+            double x = next.getX() + 0.5D;
+            double y = next.getY();
+            double z = next.getZ() + 0.5D;
+            if (BreathSearchPolicy.reachedWaypoint(x - maid.posX, y - maid.posY, z - maid.posZ)) {
+                breathWaypoint++;
+                breathWaypointTicks = 0;
+                continue;
+            }
+            if (++breathWaypointTicks > MaidBreathAir.WAYPOINT_TIMEOUT || !MaidBreathAir.canSwimTo(maid, next)) return false;
+            maid.motionX = BreathSearchPolicy.swimHorizontalSpeed(x - maid.posX);
+            maid.motionZ = BreathSearchPolicy.swimHorizontalSpeed(z - maid.posZ);
+            maid.motionY = BreathSearchPolicy.swimVerticalSpeed(y - maid.posY);
+            maid.getLookHelper().setLookPosition(x, y + maid.getEyeHeight(), z, 30.0F, 30.0F);
+            maid.setWaterSwimming(true);
+            return true;
+        }
+        return false;
+    }
+
+    private void clearBreathMovement() {
+        breathRoute = List.of();
+        breathWaypoint = 0;
+        breathWaypointTicks = 0;
+        maid.setWaterSwimming(false);
+        maid.getNavigator().clearPath();
+        MaidMovement.stopDirectMove(maid);
     }
 
     /** 恢复正常调度前释放换气路径。 */
     private void releaseAirPath() {
         if (!seekingAir) return;
         seekingAir = false;
-        breathTarget = null;
+        failedBreathTarget = null;
         breathScanCooldown = 0;
-        maid.getNavigator().clearPath();
+        if (breathDrinking) abortPotionDrinking(maid);
+        clearBreathMovement();
         scheduler.perception().invalidate();
     }
 
@@ -429,7 +585,7 @@ public final class MaidBrainAi extends EntityAIBase {
     public void updateTask() {
         // 水中行为正交层：浮水蹬水、出水与主动游泳同步标志。
         // 放在载具跟随之前，这样骑船/坐姿时旧标志也能在每 tick 开头被清掉。
-        MaidWater.tick(maid);
+        if (breathRoute.isEmpty() && !breathDrinking) MaidWater.tick(maid);
 
         // 载具跟随（26.1 MaidFollowOwnerVehicleTask）：主人上船/马/矿车时女仆同乘，
         // 主人下来时跟着下。放在骑乘挂起判断之前——这样上/下载具的反射每 tick 都能
@@ -483,11 +639,17 @@ public final class MaidBrainAi extends EntityAIBase {
         //      满足求生条件时主动找最近的可呼吸格并游过去（breathTick），
         //      找不到才退化为强制上浮。详见 MaidBreathAir 的契约说明。
         // 只有真正缺氧且可移动时才接管导航，避免普通跟随、工作覆盖逃生路径。
-        if (scheduler.perception().inWater() && maid.getAir() < 100
-                && !hasWaterBreathing(maid) && MaidGoals.canBrainMoving(maid)) {
+        boolean inWater = scheduler.perception().inWater();
+        boolean canMove = MaidGoals.canBrainMoving(maid);
+        boolean exempt = hasWaterBreathing(maid);
+        boolean enterBreath = inWater && maid.getAir() < 100 && !exempt && canMove;
+        if (seekingAir ? !UnderwaterNavPolicy.shouldReleaseBreath(maid.getAir(), exempt, inWater, canMove)
+                : enterBreath) {
             if (!seekingAir) {
+                endBlastEvade();
                 scheduler.suspend();
                 stuck.reset();
+                MaidMovement.stopDirectMove(maid);
                 seekingAir = true;
             }
             breathTick(maid);
@@ -499,11 +661,7 @@ public final class MaidBrainAi extends EntityAIBase {
         //       无脑死磕：引信点燃且女仆在杀伤圈内时，能一刀砍死就砍死，否则所有女仆
         //       都先撤出杀伤圈（主人也在圈内且够得着时先踹开苦力怕）。
         //       放在缺氧之后（憋气保命优先级更高），举盾之前（举盾会拖慢撤离）。
-        if (seekingAir) {
-            endBlastEvade();
-        } else {
-            tickCreeperDefense();
-        }
+        if (!seekingAir) tickCreeperDefense();
 
         // 2.6) 举盾格挡（v116）—— 对齐 26.1 MaidUseShieldTask。
         //      正交行为：副手是盾且 8 格内有攻击目标时举盾，与 Goal 仲裁并存。
@@ -528,6 +686,7 @@ public final class MaidBrainAi extends EntityAIBase {
         // 3) 活动：日程 + 恐慌 + 骑乘变体
         maid.brain().tick(maid.buildBrainContext(scheduler.perception()));
         maid.applyBrainDecision(maid.brain().lastDecision());
+        this.scheduleHome.tick(maid);
 
         if (seekingAir || evadingBlast) return;
 
@@ -560,6 +719,9 @@ public final class MaidBrainAi extends EntityAIBase {
         // 握着路径却走不动（卡台阶/栅栏）时才需要 jump 重算。其余场景维持 build159 判据。
         boolean hasIntent = MaidStuckRecovery.hasIntent(goalState, scheduler.wantsMovement(),
                 !maid.getNavigator().noPath(), maid.getMoveHelper().isUpdating());
+        // 水下三维路线接管期间由 MaidWaterNav.Runner 自管节点超时与重算；到停距原地悬停不算地面卡死。
+        if (maid.getNavigator() instanceof com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate nav
+                && nav.isWaterFollowMode()) hasIntent = false;
         stuck.tick(maid, hasIntent, maid.isSitting(), maid.isRiding(), maid.isInBed(), goalState);
     }
 }

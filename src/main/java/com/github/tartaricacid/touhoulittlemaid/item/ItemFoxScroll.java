@@ -52,15 +52,45 @@ public final class ItemFoxScroll extends Item {
     @Override
     public ActionResult<ItemStack> onItemRightClick(World world, EntityPlayer player, EnumHand hand) {
         ItemStack stack = player.getHeldItem(hand);
+        if (hand != EnumHand.MAIN_HAND) {
+            return new ActionResult<>(EnumActionResult.PASS, stack);
+        }
         if (world.isRemote) return new ActionResult<>(EnumActionResult.SUCCESS, stack);
+        boolean ok = sendFoxScrollGui(world, player, this.tombstone);
+        if (!ok) {
+            // 兜底（获取不到 Server 时）仍保留信息反馈
+            if (this.tombstone) listTombstones(world, player);
+            else listMaids(world, player);
+        }
         if (this.tombstone) {
-            listTombstones(world, player);
             MaidAchievements.trigger(player, MaidAchievements.USE_WHITE_FOX_SCROLL);
         } else {
-            listMaids(world, player);
             MaidAchievements.trigger(player, MaidAchievements.USE_RED_FOX_SCROLL);
         }
         return new ActionResult<>(EnumActionResult.SUCCESS, stack);
+    }
+
+    public boolean isTombstoneScroll() { return this.tombstone; }
+
+    /** 服务端构建合并后的跨维度列表并推送打开 GUI。 */
+    public static boolean sendFoxScrollGui(World world, EntityPlayer player, boolean tombstone) {
+        if (!(player instanceof net.minecraft.entity.player.EntityPlayerMP mp)) return false;
+        if (!(world instanceof net.minecraft.world.WorldServer)) return false;
+        com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData data =
+                com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData.get(world.getMinecraftServer());
+        if (data == null) return false;
+        java.util.List<com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData.Record> records =
+                tombstone
+                        ? data.mergedTombs(world.getMinecraftServer(), player.getUniqueID(), player.posX, player.posZ)
+                        : data.mergedMaids(world.getMinecraftServer(), player.getUniqueID(), player.posX, player.posZ);
+        java.util.List<com.github.tartaricacid.touhoulittlemaid.network.FoxScrollPackage.Entry> entries = new java.util.ArrayList<>();
+        for (com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData.Record r : records) {
+            entries.add(new com.github.tartaricacid.touhoulittlemaid.network.FoxScrollPackage.Entry(
+                    r.dim, r.x, r.y, r.z, r.name, r.timestamp));
+        }
+        com.github.tartaricacid.touhoulittlemaid.network.MaidSkinNetwork.CHANNEL.sendTo(
+                new com.github.tartaricacid.touhoulittlemaid.network.FoxScrollPackage(tombstone, entries), mp);
+        return true;
     }
 
     /**
@@ -98,6 +128,15 @@ public final class ItemFoxScroll extends Item {
         track.setInteger("x", pos.getX());
         track.setInteger("y", pos.getY());
         track.setInteger("z", pos.getZ());
+        TlmNbt.rootForWrite(stack).setTag(TAG_TRACK, track);
+    }
+
+    public static void setTrackDimension(ItemStack stack, int dimension, int x, int y, int z) {
+        NBTTagCompound track = new NBTTagCompound();
+        track.setInteger("dim", dimension);
+        track.setInteger("x", x);
+        track.setInteger("y", y);
+        track.setInteger("z", z);
         TlmNbt.rootForWrite(stack).setTag(TAG_TRACK, track);
     }
 

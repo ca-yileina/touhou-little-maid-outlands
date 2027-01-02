@@ -73,12 +73,20 @@ public final class MaidBlocks {
     // v78 家具：从「ItemBlockPlaceholder（右键只弹提示）」升级为真储物方块
     // ------------------------------------------------------------------
 
-    /** 手办：仅为兼容旧存档保留注册，玩法（GeckoLib 模型）本阶段不移植；通用储物。 */
-    public static final Block GARAGE_KIT = storage(new BlockMaidStorage(9, false), "garage_kit");
-    /** 野餐篮 / 野餐垫：9 格，只收食物（对齐上游 PicnicBasketItemHandler.isValid）。 */
+    /**
+     * 旧版「野餐篮箱子」方块：只为兼容旧存档已放置方块而保留，不再由新物品绑定，
+     * 也不出现在任何创造页签中（新野餐篮物品绑定下面的 {@link #PICNIC_MAT}）。
+     */
     public static final Block PICNIC_BASKET = storage(new BlockMaidStorage(9, true), "picnic_basket");
     /** 零食柜：27 格，任意物品（对齐上游 BlockEntitySnackCabinet 无食物过滤）。 */
     public static final Block SNACK_CABINET = storage(new BlockMaidStorage(27, false), "snack_cabinet");
+    /** 5×5 野餐垫：由 {@code ItemPicnicBasket} 右键地面铺设，无独立 ItemBlock。 */
+    public static final Block PICNIC_MAT = plain(new BlockPicnicMat(), "picnic_mat");
+
+    static {
+        PICNIC_BASKET.setCreativeTab(null);
+        PICNIC_MAT.setCreativeTab(null);
+    }
 
     // ------------------------------------------------------------------
     // 7 色女仆床（对齐 26.1 的 7 个独立 block id）
@@ -147,9 +155,9 @@ public final class MaidBlocks {
         out.add(MAID_BEACON);
         out.add(SCARECROW);
         out.add(SHRINE);
-        out.add(GARAGE_KIT);
         out.add(PICNIC_BASKET);
         out.add(SNACK_CABINET);
+        out.add(PICNIC_MAT);
         out.addAll(BEDS);
         return List.copyOf(out);
     }
@@ -167,8 +175,9 @@ public final class MaidBlocks {
         return BY_ID.get(id);
     }
 
-    /** 所有带 ItemBlock 的方块（祭坛除外）。 */
+    /** 所有带 ItemBlock 的方块（祭坛、旧野餐篮箱子、野餐垫均无 ItemBlock）。 */
     public static List<Block> itemBlocks() {
-        return ALL.stream().filter(b -> b != ALTAR).toList();
+        return ALL.stream().filter(b -> b != ALTAR && b != PICNIC_BASKET
+                && b != PICNIC_MAT).toList();
     }
 }

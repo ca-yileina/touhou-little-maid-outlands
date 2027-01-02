@@ -40,9 +40,42 @@ public class MaidGuiHandler implements IGuiHandler {
     public static final int GUI_MAID_STORAGE = 3;
     /** v79 女仆饰品栏：对齐上游 {@code BaubleContainerScreen}，由主界面的箱子按钮进入。 */
     public static final int GUI_MAID_BAUBLE = 4;
+    /** 野餐篮 / 野餐垫食物屏：x=-1 表示手持篮（y 为玩家槽位），否则 x/y/z 为中心格坐标。 */
+    public static final int GUI_PICNIC_BASKET = 5;
+    /** r60 无线 IO（隙间）过滤 / 黑白名单 / 槽位配置屏。 */
+    public static final int GUI_WIRELESS_IO = 6;
 
     @Override
     public Object getServerGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (id == GUI_WIRELESS_IO) {
+            if (!(player.getHeldItemMainhand().getItem()
+                    instanceof com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO)) {
+                return null;
+            }
+            return new com.github.tartaricacid.touhoulittlemaid.inventory.ContainerWirelessIO(player);
+        }
+        if (id == GUI_PICNIC_BASKET) {
+            if (x == -1) {
+                int slot = y;
+                if (slot < 0 || slot >= player.inventory.getSizeInventory()) {
+                    slot = player.inventory.currentItem;
+                }
+                net.minecraft.item.ItemStack stack = player.inventory.getStackInSlot(slot);
+                if (!(stack.getItem() instanceof com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket)) {
+                    return null;
+                }
+                return new com.github.tartaricacid.touhoulittlemaid.inventory.ContainerPicnicBasket(
+                        player.inventory,
+                        new com.github.tartaricacid.touhoulittlemaid.inventory.PicnicBasketItemInventory(player, slot),
+                        true, slot);
+            }
+            com.github.tartaricacid.touhoulittlemaid.block.TileEntityPicnicMat center =
+                    com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat.centerTile(
+                            world, new BlockPos(x, y, z));
+            if (center == null) return null;
+            return new com.github.tartaricacid.touhoulittlemaid.inventory.ContainerPicnicBasket(
+                    player.inventory, center, false, -1);
+        }
         if (id == GUI_MAID_STORAGE) {
             TileEntity te = world.getTileEntity(new BlockPos(x, y, z));
             if (!(te instanceof TileEntityMaidStorage storage)) return null;
@@ -63,9 +96,35 @@ public class MaidGuiHandler implements IGuiHandler {
 
     @Override
     public Object getClientGuiElement(int id, EntityPlayer player, World world, int x, int y, int z) {
+        if (id == GUI_WIRELESS_IO) {
+            com.github.tartaricacid.touhoulittlemaid.inventory.ContainerWirelessIO container =
+                    new com.github.tartaricacid.touhoulittlemaid.inventory.ContainerWirelessIO(player);
+            player.openContainer = container;
+            return new com.github.tartaricacid.touhoulittlemaid.client.GuiWirelessIO(container);
+        }
         // 家具储物屏：与服务端同坐标取客户端 TileEntity 副本构造容器。
         // 下面这句 player.openContainer = container 是 v74 修好的关键契约，
         // 少了它会出现「槽位点不动 / 关窗后破坏方块异常」，新界面必须照做。
+        if (id == GUI_PICNIC_BASKET) {
+            com.github.tartaricacid.touhoulittlemaid.inventory.ContainerPicnicBasket container;
+            if (x == -1) {
+                int slot = (y >= 0 && y < player.inventory.getSizeInventory())
+                        ? y : player.inventory.currentItem;
+                container = new com.github.tartaricacid.touhoulittlemaid.inventory.ContainerPicnicBasket(
+                        player.inventory,
+                        new com.github.tartaricacid.touhoulittlemaid.inventory.PicnicBasketItemInventory(player, slot),
+                        true, slot);
+            } else {
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityPicnicMat center =
+                        com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat.centerTile(
+                                world, new BlockPos(x, y, z));
+                if (center == null) return null;
+                container = new com.github.tartaricacid.touhoulittlemaid.inventory.ContainerPicnicBasket(
+                        player.inventory, center, false, -1);
+            }
+            player.openContainer = container;
+            return new com.github.tartaricacid.touhoulittlemaid.client.GuiPicnicBasket(container);
+        }
         if (id == GUI_MAID_STORAGE) {
             TileEntity te = world.getTileEntity(new BlockPos(x, y, z));
             if (!(te instanceof TileEntityMaidStorage storage)) return null;

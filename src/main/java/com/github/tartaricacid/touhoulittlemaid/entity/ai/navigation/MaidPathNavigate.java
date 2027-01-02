@@ -2,6 +2,8 @@ package com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.playbook.MaidConfigData26;
+import net.minecraft.entity.EntityLivingBase;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidMovement;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.pathfinding.Path;
@@ -72,6 +74,11 @@ public final class MaidPathNavigate extends PathNavigateGround {
     private boolean breakDoors = false;
     private boolean canSwim = true;
     private boolean openFenceGate = true;
+    private final com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidWaterNav.Runner waterRunner =
+            new com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidWaterNav.Runner();
+    private boolean waterFollowMode;
+    private BlockPos waterFollowGoal;
+    private double waterFollowSpeed = 1.0D;
     /** r44：统计主寻路 A* 调用次数与 clearPath 次数（供自检量化验证近战不再每 tick 清路径/重算路）。 */
     private static long pathSearchCalls;
     private static long pathClearCalls;
@@ -105,11 +112,14 @@ public final class MaidPathNavigate extends PathNavigateGround {
         pathClearCalls++;
         tryUpdatePath = false;
         retry.clear();
+        waterRunner.reset();
+        waterFollowMode = false;
         super.clearPath();
     }
 
     @Override
     public boolean setPath(Path path, double speed) {
+        waterFollowMode = false;
         if (path == null) tryUpdatePath = false;
         else retry.clear();
         return super.setPath(path, speed);
@@ -129,6 +139,23 @@ public final class MaidPathNavigate extends PathNavigateGround {
     private boolean moveTo(BlockPos goal, int id, double speed) {
         // 跳跃途中暂时无法寻路，保留台阶路径。水中、梯上和有路径时不限制重算。
         if (!canNavigate()) return false;
+        // 女仆眼睛入水且目标也在水中时，走三维水下路线，避免地面 A* 起点抬到水面/只沿水底走。
+        EntityLivingBase target = goalEntityRef(id);
+        if (entity.isInWater() && entity instanceof EntityMaid maid) {
+            BlockPos goalPos = target != null
+                    ? new BlockPos(target.posX, target.getEntityBoundingBox().minY, target.posZ) : goal;
+            if ((target != null && target.isInWater() || goalIsSubmerged(goalPos))
+                    && tryMoveToWaterTarget(maid, goalPos, speed, target != null)) {
+                return true;
+            }
+            // 目标在岸上或水下路线不可达：退出水下接管，走常规地面/跨水 A*。
+            if (waterFollowMode) {
+                waterFollowMode = false;
+                waterFollowGoal = null;
+                waterRunner.reset();
+                super.clearPath();
+            }
+        }
         boolean ground = entity.onGround && !entity.isInWater() && !entity.isOnLadder();
         long start = entity.getPosition().toLong();
         if (ground && noPath() && retry.waiting(start, goal.toLong(), id, entity.ticksExisted)) return false;
@@ -137,6 +164,17 @@ public final class MaidPathNavigate extends PathNavigateGround {
         if (setPath(getPathToPos(goal), speed)) return true;
         if (ground) retry.record(start, goal.toLong(), id, entity.ticksExisted);
         return false;
+    }
+
+    private EntityLivingBase goalEntityRef(int id) {
+        if (id == Integer.MIN_VALUE || entity.world == null) return null;
+        Entity found = entity.world.getEntityByID(id);
+        return found instanceof EntityLivingBase living ? living : null;
+    }
+
+    private boolean goalIsSubmerged(BlockPos goal) {
+        return goal != null && entity.world.getBlockState(goal).getMaterial()
+                == net.minecraft.block.material.Material.WATER;
     }
 
     @Override
@@ -197,8 +235,68 @@ public final class MaidPathNavigate extends PathNavigateGround {
         return super.canNavigate() || activeLadder();
     }
 
+    /**
+     * 显式发起水下三维移动（供跟随、近战追击或工作层调用）。目标在水里时直接接管，
+     * 不生成地面 {@code Path}；返回 false 表示无法沿水路到达或已不适用。
+     */
+    public boolean tryMoveToWaterTarget(EntityMaid maid, BlockPos goal, double speed, boolean goalInWater) {
+        if (maid == null || goal == null || !maid.isInWater() || !canNavigate()) return false;
+        boolean sameGoal = waterFollowMode && waterFollowGoal != null
+                && waterFollowGoal.distanceSq(goal) <= 4.0D;
+        if (sameGoal && waterRunner.isActive()) {
+            waterFollowGoal = goal;
+            waterFollowSpeed = speed;
+            return waterRunner.isActive();
+        }
+        super.clearPath();
+        MaidMovement.stopDirectMove(maid);
+        boolean active = waterRunner.tick(maid, goal, speed);
+        waterFollowMode = active || waterRunner.isReached();
+        waterFollowGoal = waterFollowMode ? goal : null;
+        waterFollowSpeed = speed;
+        return waterFollowMode;
+    }
+
+    /** 本 tick 是否已由水下路线驱动（供 {@code MaidWater.tick} 设置姿态与蹬水）。 */
+    public boolean isWaterPathDriven() { return waterFollowMode && waterRunner.isActive(); }
+
+    /** 若女仆有水下三维目标（由上层设置），每 tick 前驱进一次；未接管返回 false。 */
+    public boolean tickWaterFollow(EntityMaid maid) {
+        if (!waterFollowMode || !maid.isInWater() || waterFollowGoal == null) {
+            waterFollowMode = false;
+            waterRunner.reset();
+            return false;
+        }
+        // 水下路线由本方法推进，原版地面 currentPath 若同时存在会清掉。
+        if (currentPath != null && !currentPath.isFinished()) super.clearPath();
+        boolean active = waterRunner.tick(maid, waterFollowGoal, waterFollowSpeed);
+        if (!active && !waterRunner.isReached()) {
+            waterFollowMode = false;
+            maid.setWaterSwimming(false);
+            return false;
+        }
+        if (waterRunner.isReached()) maid.setWaterSwimming(true);
+        return active;
+    }
+
+    /** 水下跟随已推进到目标附近（对应上层 FollowGoal 的停距语义）。 */
+    public boolean isWaterGoalReached() { return waterFollowMode && waterRunner.isReached(); }
+
+    /** 女仆沿水下路线游动时是否有真实前进意图（含相邻目标直游阶段）。 */
+    public boolean isWaterFollowMode() { return waterFollowMode; }
+
+    @Override
+    public boolean noPath() {
+        return super.noPath() && !waterFollowMode;
+    }
+
     @Override
     public void onUpdateNavigation() {
+        if (waterFollowMode) {
+            // 水下路线由上层 tickWaterFollow 逐 tick 驱动 motion，这里只保证地面路径已清空。
+            if (currentPath != null && !currentPath.isFinished()) super.clearPath();
+            return;
+        }
         super.onUpdateNavigation();
         if (noPath() || !activeLadder()) return;
         PathPoint next = currentPath.getPathPointFromIndex(currentPath.getCurrentPathIndex());

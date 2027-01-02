@@ -8,6 +8,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.EntitySit;
 import com.github.tartaricacid.touhoulittlemaid.entity.JoySeating;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.MaidTaskExecutor;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.MaidItemPickup;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate;
 import net.minecraft.block.BlockCake;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.EntityLivingBase;
@@ -548,16 +549,17 @@ public final class MaidGoals {
          * 门被方块挡住、路径超时等真正算不出路的情况。
          */
         private void walkIfNoPath(EntityMaid maid, EntityLivingBase owner, double dist) {
+            if (maid.getNavigator() instanceof MaidPathNavigate nav && nav.isWaterFollowMode()) {
+                // 水下三维路线已接管（或已到水下目标附近），绝不能用地面直走兜底把女仆拉回水底平面。
+                directCollideTicks = 0;
+                return;
+            }
             if (dist <= STOP_DISTANCE) return;
             if (!maid.getNavigator().noPath()) {
                 // 有真实路径：直走撞墙计数失去意义，清零（说明 A* 已接管）。
                 directCollideTicks = 0;
                 return;
             }
-            // build168：撞墙自停 —— 直走兜底顶墙时，vanilla MoveHelper MOVE_TO
-            // 撞墙不自行停止（只有到达终点才转 WAIT）。此前 FollowGoal 每 tick
-            // 无条件重发 setMoveTo，女仆就一直顶着障碍推：腿在摆（moveForward>0）
-            // 却零位移，即玩家反馈的「原地走 / 抽风卡住」。
             // 保留撞门窗口：连续撞墙 DIRECT_COLLIDE_LIMIT tick（≈0.6s，够
             // MaidDoors 每 3 tick 扫描 4 轮开门）才停；真撞死墙则停下并冷却，
             // 交给 A* 重算与 MaidStuckRecovery 的跳跃/传送，不再永久顶墙。
@@ -576,7 +578,7 @@ public final class MaidGoals {
 
         // build159：tickStuck 已移除，卡住自救统一到 MaidStuckRecovery（见类注释）。
 
-        private static double teleportDistance(EntityMaid maid) {
+        static double teleportDistance(EntityMaid maid) {
             return startDistance(maid) + 4.0D;
         }
 
@@ -1582,6 +1584,8 @@ public final class MaidGoals {
         private long cooldownUntil = Long.MIN_VALUE;
         void resetCooldown() { this.cooldownUntil = Long.MIN_VALUE; }
         private BlockPos target;
+        private BlockPos picnicTarget;
+        private long picnicStartTick;
         private long lastProgressTick;
         private double bestDistSq = Double.MAX_VALUE;
 
@@ -1598,14 +1602,25 @@ public final class MaidGoals {
             if (maid.world == null || maid.world.isRemote) return false;
             if (!maid.isTamed()) return false;
             if (maid.isSitting() || maid.isRiding() || maid.isInBed()) return false;
-            if (maid.getHunger() >= HUNGRY_THRESHOLD) return false;
             if (maid.ticksExisted < this.cooldownUntil) return false;
+            if (MaidPicnicSeating.findAvailableMat(maid, MaidPicnicSeating.MAT_SEARCH_RADIUS) != null) {
+                return true;
+            }
+            if (maid.getHunger() >= HUNGRY_THRESHOLD) return false;
             // 对齐上游 checkExtraStartConditions：HomeMeal 好感冷却未过就不启动，
             // 免得女仆兴冲冲走过去却因为 applyJoy 返回 false 白吃一份。
             return maid.canApplyJoy("HomeMeal");
         }
 
         @Override public void start(EntityMaid maid, MaidPerception p) {
+            this.picnicTarget = MaidPicnicSeating.findAvailableMat(maid, MaidPicnicSeating.MAT_SEARCH_RADIUS);
+            this.picnicStartTick = maid.ticksExisted;
+            if (this.picnicTarget != null) {
+                this.target = null;
+                this.lastProgressTick = maid.ticksExisted;
+                this.bestDistSq = Double.MAX_VALUE;
+                return;
+            }
             this.target = findMealBlock(maid);
             this.lastProgressTick = maid.ticksExisted;
             this.bestDistSq = this.target == null ? Double.MAX_VALUE : this.target.distanceSqToCenter(maid.posX, maid.posY, maid.posZ);
@@ -1618,12 +1633,33 @@ public final class MaidGoals {
         }
 
         @Override public boolean canContinue(EntityMaid maid, MaidPerception p) {
+            if (this.picnicTarget != null) {
+                if (MaidPicnicSeating.isPicnicSit(maid.getRidingEntity())) return false;
+                return !maid.isRiding() && !maid.isInBed()
+                        && MaidPicnicSeating.isValidPicnicTarget(maid, this.picnicTarget);
+            }
             return this.target != null && !maid.isSitting()
                     && !maid.isRiding() && !maid.isInBed()
                     && isValidMealBlock(maid, this.target);
         }
 
         @Override public void tick(EntityMaid maid, MaidPerception p) {
+            if (this.picnicTarget != null) {
+                if (maid.isRiding()) {
+                    // 已成功坐上野餐座位：把生命周期交给 EntitySit(ON_HOME_MEAL) 接管
+                    this.cooldownUntil = (long) maid.ticksExisted + EAT_COOLDOWN;
+                    this.picnicTarget = null;
+                    return;
+                }
+                if (maid.ticksExisted - this.picnicStartTick > 200L) {
+                    this.missAndClearPicnic(maid);
+                    return;
+                }
+                if (!MaidPicnicSeating.tickApproach(maid, this.picnicTarget)) {
+                    this.missAndClearPicnic(maid);
+                }
+                return;
+            }
             if (this.target == null || maid.world == null || maid.world.isRemote) return;
             double dSq = this.target.distanceSqToCenter(maid.posX, maid.posY, maid.posZ);
             if (dSq < this.bestDistSq - 0.5D) {
@@ -1701,11 +1737,23 @@ public final class MaidGoals {
         }
 
         @Override public void stop(EntityMaid maid, MaidPerception p) {
+            if (this.picnicTarget != null) {
+                boolean handedToSeat = MaidPicnicSeating.isPicnicSit(maid.getRidingEntity());
+                this.picnicTarget = null;
+                if (!handedToSeat) {
+                    this.cooldownUntil = (long) maid.ticksExisted + MISS_COOLDOWN;
+                }
+            }
             // build169：无论吃到还是中途放弃都写退避，避免失败后立刻重新抢占。
             if (this.target != null) {
                 this.cooldownUntil = (long) maid.ticksExisted + MISS_COOLDOWN;
             }
             this.target = null;
+        }
+
+        private void missAndClearPicnic(EntityMaid maid) {
+            this.picnicTarget = null;
+            this.cooldownUntil = (long) maid.ticksExisted + MISS_COOLDOWN;
         }
 
         /** build169 复查补：餐点失效分支写退避并清目标（避免 stop 因 target 已 null 漏写）。 */

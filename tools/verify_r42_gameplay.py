@@ -153,8 +153,11 @@ def main():
     check("MaidGoals 内 MaidMovement.moveTo 仍为 5 处",
           len(re.findall(r"MaidMovement\.moveTo\s*\(", goals)) == 5)
     move = (JAVA / "entity/ai/MaidMovement.java").read_text(encoding="utf-8")
-    check("MaidMovement 内部 7 处落点全部走 moveTo / moveToEscape",
-          len(re.findall(r"\bmoveTo(?:Escape)?\s*\(\s*maid\s*,", move)) == 7)
+    check("MaidMovement 内 5 处普通统一落点入口；r53 有安全/保命两类撤离直走兜底",
+          len(re.findall(r"\bmoveTo(?:Escape)?\s*\(\s*maid\s*,", move)) == 5
+          and "fallbackBlasts.routeSafe" in move and "escapeRouteSafe" in move
+          and "walkDirectlyTowards(maid, candidateX" in move
+          and "walkDirectlyTowards(maid, maid.posX + away.x" in move)
     check("无苦力怕躲女仆 / 踹飞冲量残留",
           not (JAVA / "entity/ai/CreeperAvoidMaidGoal.java").exists()
           and not (JAVA / "event/MaidWorldEvents.java").exists()
@@ -164,7 +167,7 @@ def main():
                  "snowball_inventory_consumption", "ride_idle_threat_reaction_clean",
                  "feed_owner_target_lock_no_probe", "home_meal_prefers_storage_over_edible"]
     check("自检扩至 86 题（r44 前为 78）（caseIndex >= 78）且 8 个新用例名称齐全",
-          "caseIndex >= 86" in suite and all(n in suite for n in new_cases)
+          "caseIndex > lastCase" in suite and all(n in suite for n in new_cases)
           and "case 77 -> \"home_meal_prefers_storage_over_edible\"" in suite
           and "case 77 -> {" in suite)
 

@@ -7,7 +7,7 @@
     {
       "type": "spotlight",
       "item": "touhou_little_maid:wireless_io",
-      "text": "A bauble that can transport items. $(br2)You can right-click a chest with the gap to mark it, then open its GUI to make some settings, and finally place it in the maid's bauble inventory. $(br2)After this, the maid will take out/deposit the specified items \"wirelessly\" from the chest."
+      "text": "A bauble that transports items. $(br2)Right-click a chest to bind it, then right-click the air to open its config GUI: 9 filter ghost slots on the left (left-click with an item to copy one as filter, left-click with an empty hand or right-click to clear), direction and whitelist/blacklist buttons, and a Slots button on the right to disable up to 36 maid backpack slots. $(br2)Place it in the maid's bauble slot and she will move items between the bound container and her backpack every 5 seconds according to the settings. With no filter configured everything is allowed; sneak + right-click a chest to unbind, sneak + right-click air to toggle direction."
     },
     {
       "type": "altar_recipe",

@@ -1,85 +1,76 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-"""
-TLM 1.12.2 Outlands - 溺水主动找空气契约校验 (build 125)
-
-固化 MaidBreathAirTask + MaidPathFindingBFS 对齐实现：
-  - MaidBreathAir 工具类：givesAir / candidates 纯函数，顺序由近到远
-  - MaidBrainAi：breathTick 接线、可达探测、限流、脱离清除、上浮兜底
-
-不依赖 Minecraft，只读源码。用法: python3 tools/verify_breath_air.py
-"""
-from __future__ import annotations
-
-import sys
+"""检查缺氧接管、有界水路搜索与退场契约。"""
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-PKG = ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid"
-AIR = PKG / "entity/ai/MaidBreathAir.java"
-BRAIN = PKG / "entity/MaidBrainAi.java"
-
-PASS = 0
-FAIL = 0
+JAVA = Path(__file__).resolve().parents[1] / "src/main/java/com/github/tartaricacid/touhoulittlemaid"
 
 
-def check(name, cond, detail=""):
-    global PASS, FAIL
-    if cond:
-        PASS += 1
-        print("  PASS  " + name)
-    else:
-        FAIL += 1
-        print("  FAIL  " + name + (("  <- " + detail) if detail else ""))
-
-
-def group_tool():
-    print("[A] MaidBreathAir 工具类")
-    src = AIR.read_text(encoding="utf-8")
-    check("givesAir 是 public static boolean",
-          "public static boolean givesAir(World world, BlockPos pos)" in src)
-    check("givesAir 排除流体 (isLiquid)", "material.isLiquid()" in src)
-    check("givesAir 排除碰撞 (NULL_AABB)",
-          "getCollisionBoundingBox(world, pos) == Block.NULL_AABB" in src)
-    check("candidates 是纯函数 (无 World 形参)",
-          "candidates(BlockPos center, int seaLevel, int radius)" in src)
-    check("搜索半径对齐上游 16", "AIR_SEARCH_RANGE = 16" in src)
-    check("海平面邻域对齐上游 2 (5x5)", "SEA_LEVEL_OFFSET = 2" in src)
-    # 顺序：向上(center.up) -> 海平面上方(seaLevel + 1) -> 5x5 -> 水平同心环
-    up = src.find("center.up(dy)")
-    sea = src.find("seaLevel + 1")
-    ring = src.find("Math.max(Math.abs(dx), Math.abs(dz)) == r")
-    check("候选顺序：向上 < 海平面 < 水平环",
-          -1 < up < sea < ring, f"up={up} sea={sea} ring={ring}")
-    check("水平环按半径递增 (r=1..radius)", "for (int r = 1; r <= radius; r++)" in src)
-
-
-def group_brain():
-    print("[B] MaidBrainAi 接线")
-    src = BRAIN.read_text(encoding="utf-8")
-    check("缺氧条件保留药水门控",
-          "maid.getAir() < 100" in src and "!hasWaterBreathing(maid)" in src)
-    check("调用 breathTick 主动找空气", "breathTick(maid);" in src)
-    check("定义 breathTick 方法", "private void breathTick(EntityMaid maid)" in src)
-    check("定义 findBreathTarget 方法",
-          "private BlockPos findBreathTarget(EntityMaid maid, World world)" in src)
-    check("可达性用 MaidPathNavigate.canReach 纯探测",
-          "MaidPathNavigate nav" in src and "nav.canReach(pos)" in src)
-    check("canReach 有单帧限流预算", "BREATH_REACH_BUDGET" in src and "--budget <= 0" in src)
-    check("命中后用 tryMoveToXYZ 游过去", "tryMoveToXYZ(" in src)
-    check("脱离缺氧清除锁定目标", "breathTarget = null;" in src and "breathScanCooldown = 0;" in src)
-    check("保留上浮兜底 (无目标 0.12 / 有目标 0.04)",
-          "breathTarget == null ? 0.12D : 0.04D" in src)
-    check("扫描有冷却 (RESCAN_INTERVAL)",
-          "MaidBreathAir.RESCAN_INTERVAL" in src and "--breathScanCooldown <= 0" in src)
-
-
-def main():
-    group_tool()
-    group_brain()
-    print(f"\nVERDICT: {PASS} PASS / {FAIL} FAIL")
-    return 1 if FAIL else 0
+def main() -> int:
+    air = (JAVA / "entity/ai/MaidBreathAir.java").read_text(encoding="utf-8")
+    brain = (JAVA / "entity/MaidBrainAi.java").read_text(encoding="utf-8")
+    water_nav = (JAVA / "entity/ai/MaidWaterNav.java").read_text(encoding="utf-8")
+    policy = (JAVA / "playbook/UnderwaterNavPolicy.java").read_text(encoding="utf-8")
+    breath_policy = (JAVA / "entity/ai/MaidBreathPolicy.java").read_text(encoding="utf-8")
+    movement = (JAVA / "entity/ai/MaidMovement.java").read_text(encoding="utf-8")
+    nav = (JAVA / "entity/ai/navigation/MaidPathNavigate.java").read_text(encoding="utf-8")
+    suite = (JAVA / "runtime/MaidAiSelfTest.java").read_text(encoding="utf-8")
+    breath = brain.split("private void breathTick(", 1)[1].split("private void releaseAirPath()", 1)[0]
+    potion = brain.split("private void startPotionDrinking(", 1)[1].split("private void clearBreathMovement(", 1)[0]
+    checks = {
+        "空气格必须已加载且位于世界内": "world.isBlockLoaded(pos)" in air and "world.getHeight()" in air,
+        "空气格排除流体和碰撞": "material.isLiquid()" in air and "Block.NULL_AABB" in air,
+        "从真实脚格六向扩散": "BlockPos start = new BlockPos(maid.posX, maid.getEntityBoundingBox().minY" in air
+            and "current.offset(direction)" in air,
+        "限搜索半径、去重且最多入队 2048 格": all(token in air for token in (
+            "AIR_SEARCH_RANGE = 16", "NODE_BUDGET = 2048", "parent.containsKey(next)",
+            "if (parent.size() >= NODE_BUDGET) break;")),
+        "检查整身碰撞箱且只在可抬头呼吸时止步": "from.union(bodyAt(body, next))" in air
+            and "canBreatheAt(world, body, current, maid.getEyeHeight())" in air,
+        "逐节点跟随前校验水路仍可通行": "MaidBreathAir.canSwimTo(maid, next)" in breath,
+        "正上方畅通时优先上浮": breath.index("MaidBreathAir.canSurface(maid)") < breath.index("MaidBreathAir.findRoute("),
+        "节点超时与失败出口退避": all(token in breath for token in (
+            "WAYPOINT_TIMEOUT", "failedBreathTarget = breathRoute.getLast()", "breathScanCooldown == 0",
+            "MaidBreathAir.RESCAN_INTERVAL")) and "!current.equals(avoid)" in air,
+        "水肺和护符继续豁免": all(token in brain for token in (
+            "maid.getAir() < 100", "!hasWaterBreathing(maid)", "DROWN_PROTECT_BAUBLE", '"water_breathing"')),
+        "独占移动，不使用地面 A*": all(token in breath for token in (
+            "getNavigator().clearPath()", "BreathSearchPolicy.swimHorizontalSpeed", "MaidMovement.stopDirectMove"))
+            and "tryMoveToXYZ" not in breath,
+        "无路线保留上浮，侧向路线允许潜水": "Math.max(maid.motionY, 0.12D)" in breath
+            and "BreathSearchPolicy.swimVerticalSpeed" in breath,
+        "退场重置换气状态": "clearBreathMovement();" in brain.split("private void releaseAirPath()", 1)[1]
+            and "breathWaypoint = 0" in breath and "breathRoute = List.of()" in breath,
+        "真机覆盖竖井和有顶盖的侧向出口": "breath_exclusive_and_resume" in suite and "breath_covered_pool_side_exit" in suite,
+        "换气滞回退出阈值 140 且水肺/离水即退出": all(token in policy for token in (
+            "BREATH_RELEASE_AIR = 140", "shouldReleaseBreath")) and "shouldReleaseBreath(maid.getAir()" in brain,
+        "缺氧途中禁止跟随传送回主人": "isSeekingAir()" in movement
+            and "public boolean isSeekingAir() { return seekingAir; }" in brain,
+        "水下三维寻路起点为真实脚格且六向相邻": "maid.getEntityBoundingBox().minY" in water_nav
+            and "start.up()" in water_nav and "UnderwaterNavPolicy.neighborOffsets()" in water_nav
+            and "WalkNodeProcessor" in water_nav and "WATER_NAV_BUDGET" in water_nav,
+        "水下路线驱动时抑制地面浮水与直走兜底": "tickWaterFollow(maid)" in (JAVA / "entity/ai/MaidWater.java").read_text(encoding="utf-8")
+            and "isWaterFollowMode()" in (JAVA / "entity/ai/MaidGoals.java").read_text(encoding="utf-8")
+            and "tryMoveToWaterTarget" in nav,
+        "水肺药水仅识别普通饮用型且排除喷溅/滞留": "stack.getItem() != Items.POTIONITEM" in breath_policy
+            and '"water_breathing"' in breath_policy,
+        "药水状态机交换安全且超时/离水可回退": all(token in brain for token in (
+            "startPotionDrinking(maid)", "tickPotionDrinking(maid)", "abortPotionDrinking(maid)",
+            "restoreSavedMainHand(maid, inventory)", "POTION_DRINK_TIMEOUT", "maid.setActiveHand(EnumHand.MAIN_HAND)",
+            "if (maid.isHandActive()) maid.resetActiveHand();")) and "setInventorySlotContents(slot, main)" in brain
+            and "splitStack" not in potion,
+        "水中航行接管时不触发 MaidWater 顶盖下强上浮": "breathRoute.isEmpty() && !breathDrinking" in brain,
+        "真机覆盖 r57 六题深水与换气场景": all(name in suite for name in (
+            "underwater_start_stays_at_feet", "underwater_follow_vertical_shaft",
+            "breath_no_teleport_when_owner_far", "breath_drink_water_breathing_potion",
+            "underwater_melee_pursuit_swims_to_target", "breath_exempt_water_breathing_buff")),
+    }
+    for name, passed in checks.items():
+        print(f"  {'PASS' if passed else 'FAIL'}  {name}")
+    passed = sum(checks.values())
+    failed = len(checks) - passed
+    print(f"VERDICT: {passed} PASS / {failed} FAIL")
+    return int(failed != 0)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

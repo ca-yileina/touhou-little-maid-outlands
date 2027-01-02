@@ -56,8 +56,6 @@ public final class MaidsCreativeTab extends CreativeTabs {
                     .GuideBookGift.createGuideBook();
             if (!guide.isEmpty()) items.add(guide);
         }
-        items.removeIf(stack -> !stack.isEmpty()
-                && stack.getItem() == MaidItems.GARAGE_KIT);
         // 对齐 26.1 InitCreativeTabs.addEnchantmentBook：把 4 本御币附魔书放进创造栏。
         // 上游用内置附魔；1.12.2 用 EnchantedBook + StoredEnchantments NBT 表达。
         // build178：新增 multishot 对齐上游自机狙 3 发小扇形。

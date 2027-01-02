@@ -79,12 +79,13 @@ public final class CreeperDoctrine {
     }
 
     /**
-     * 候选里最紧迫的一只：需要躲的里面离得最近的。三个数组等长、下标对应；
-     * 没有需要躲的候选返回 {@code -1}。
+     * 候选里最紧迫的一只：需要躲的里面离得最近的。三个数组按下标对应，
+     * 以最短数组长度作为本轮快照大小；没有完整且需要躲的候选返回 {@code -1}。
      */
     public static int mostUrgent(double[] distanceSq, boolean[] swelling, boolean[] powered) {
+        int count = Math.min(distanceSq.length, Math.min(swelling.length, powered.length));
         int best = -1;
-        for (int i = 0; i < distanceSq.length; i++) {
+        for (int i = 0; i < count; i++) {
             if (!insideBlast(distanceSq[i], swelling[i], powered[i])) continue;
             if (best < 0 || distanceSq[i] < distanceSq[best]) best = i;
         }
@@ -140,6 +141,111 @@ public final class CreeperDoctrine {
         int need = ticksToKill(distanceSq, reach, damage, targetHealth, cooldownRemaining, cooldownTicks);
         if (need < 0) return false;
         return fuseRemaining >= FINISH_MARGIN && need <= fuseRemaining - FINISH_MARGIN;
+    }
+
+    /** 候选落点是否同时避开快照中所有点燃苦力怕的三维杀伤圈。 */
+    public static boolean clearOfAllBlasts(double x, double y, double z,
+                                           double[] threatX, double[] threatY, double[] threatZ,
+                                           boolean[] swelling, boolean[] powered) {
+        if (!validThreatSnapshot(threatX, threatY, threatZ, swelling, powered)
+                || !finitePoint(x, y, z)) return false;
+        for (int i = 0; i < threatX.length; i++) {
+            if (!swelling[i]) continue;
+            if (!finitePoint(threatX[i], threatY[i], threatZ[i])) return false;
+            double dx = x - threatX[i];
+            double dy = y - threatY[i];
+            double dz = z - threatZ[i];
+            double radius = blastRadius(powered[i]);
+            if (dx * dx + dy * dy + dz * dz < radius * radius) return false;
+        }
+        return true;
+    }
+
+    /**
+     * 检查从当前位置到路线点序列的每条三维线段，是否避开所有点燃苦力怕的爆炸球。
+     * 若起点已经在某只苦力怕的圈内，只允许向外撤离；终点必须在所有圈外。
+     * 任意快照或路线数组不完整、坐标非法时失败关闭。
+     */
+    public static boolean escapeRouteSafe(double startX, double startY, double startZ,
+                                          double[] pathX, double[] pathY, double[] pathZ,
+                                          double[] threatX, double[] threatY, double[] threatZ,
+                                          boolean[] swelling, boolean[] powered) {
+        if (!validThreatSnapshot(threatX, threatY, threatZ, swelling, powered)
+                || pathX == null || pathY == null || pathZ == null || pathX.length == 0
+                || pathX.length != pathY.length || pathX.length != pathZ.length
+                || !finitePoint(startX, startY, startZ)) return false;
+
+        int end = pathX.length - 1;
+        if (!clearOfAllBlasts(pathX[end], pathY[end], pathZ[end],
+                threatX, threatY, threatZ, swelling, powered)) return false;
+
+        double fromX = startX;
+        double fromY = startY;
+        double fromZ = startZ;
+        for (int point = 0; point < pathX.length; point++) {
+            double toX = pathX[point];
+            double toY = pathY[point];
+            double toZ = pathZ[point];
+            if (!finitePoint(toX, toY, toZ)) return false;
+            if (fromX == toX && fromY == toY && fromZ == toZ) continue;
+            for (int threat = 0; threat < threatX.length; threat++) {
+                if (!swelling[threat]) continue;
+                double radius = blastRadius(powered[threat]);
+                double radiusSq = radius * radius;
+                double fromDx = fromX - threatX[threat];
+                double fromDy = fromY - threatY[threat];
+                double fromDz = fromZ - threatZ[threat];
+                double fromSq = fromDx * fromDx + fromDy * fromDy + fromDz * fromDz;
+                if (fromSq < radiusSq) {
+                    double moveX = toX - fromX;
+                    double moveY = toY - fromY;
+                    double moveZ = toZ - fromZ;
+                    double toDx = toX - threatX[threat];
+                    double toDy = toY - threatY[threat];
+                    double toDz = toZ - threatZ[threat];
+                    double toSq = toDx * toDx + toDy * toDy + toDz * toDz;
+                    if (moveX * fromDx + moveY * fromDy + moveZ * fromDz < -1.0E-9D
+                            || toSq <= fromSq + 1.0E-9D) return false;
+                } else if (segmentDistanceSq(fromX, fromY, fromZ, toX, toY, toZ,
+                        threatX[threat], threatY[threat], threatZ[threat]) < radiusSq) {
+                    return false;
+                }
+            }
+            fromX = toX;
+            fromY = toY;
+            fromZ = toZ;
+        }
+        return true;
+    }
+
+    private static boolean validThreatSnapshot(double[] threatX, double[] threatY, double[] threatZ,
+                                               boolean[] swelling, boolean[] powered) {
+        return threatX != null && threatY != null && threatZ != null && swelling != null && powered != null
+                && threatX.length == threatY.length && threatX.length == threatZ.length
+                && threatX.length == swelling.length && threatX.length == powered.length;
+    }
+
+    private static boolean finitePoint(double x, double y, double z) {
+        return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z);
+    }
+
+    private static double segmentDistanceSq(double fromX, double fromY, double fromZ,
+                                            double toX, double toY, double toZ,
+                                            double pointX, double pointY, double pointZ) {
+        double dx = toX - fromX;
+        double dy = toY - fromY;
+        double dz = toZ - fromZ;
+        double lengthSq = dx * dx + dy * dy + dz * dz;
+        double t = lengthSq <= 1.0E-12D ? 0.0D
+                : Math.max(0.0D, Math.min(1.0D,
+                ((pointX - fromX) * dx + (pointY - fromY) * dy + (pointZ - fromZ) * dz) / lengthSq));
+        double nearestX = fromX + dx * t;
+        double nearestY = fromY + dy * t;
+        double nearestZ = fromZ + dz * t;
+        double nearestDx = nearestX - pointX;
+        double nearestDy = nearestY - pointY;
+        double nearestDz = nearestZ - pointZ;
+        return nearestDx * nearestDx + nearestDy * nearestDy + nearestDz * nearestDz;
     }
 
     /** 未点燃、且在先手清除范围内。已点燃的走补刀/撤离条令，不按先手处理。 */

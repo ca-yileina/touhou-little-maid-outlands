@@ -156,14 +156,11 @@ def main():
           and "FFD" in zh["task.touhou_little_maid.trident_attack.desc"]
           and "繁殖上限" not in zh["task.touhou_little_maid.feed_animal.desc"]
           and "椅子" not in zh["task.touhou_little_maid.fishing.desc"])
-    quick_zh = sorted(k for k in zh if k.startswith("message.touhou_little_maid.quick_tip."))
-    quick_en = sorted(k for k in en if k.startswith("message.touhou_little_maid.quick_tip."))
-    check("首次进入世界的上手提示共 3 行，中英都有，行数常量一致",
-          len(quick_zh) == 3 and quick_zh == quick_en
-          and "QUICK_TIP_LINES = 3" in notice)
-    check("上手提示沿用「每次启动一次」节流，且 32 格内已有自己的女仆时不发",
-          "notFirst = true;" in notice and "needsQuickTips(mc)" in notice
-          and "isOwnedBy(player)" in notice and "32.0D" in notice)
+    check("进游戏不发送额外上手提示（无扫描或发送逻辑）",
+          "quick_tip" not in notice and "showQuickTips" not in notice and "needsQuickTips" not in notice)
+    check("进游戏上手提示的中英语言键已清理",
+          not any(k.startswith("message.touhou_little_maid.quick_tip.") for k in zh)
+          and not any(k.startswith("message.touhou_little_maid.quick_tip.") for k in en))
     check("Patchouli 缺失提示行为不变（缺才提示）",
           "if (!PatchouliCompat.isLoaded()) showMissingPatchouli(mc.player);" in notice)
     check("开页签的调试日志降为 debug；背包模型加载失败只告警一次",
@@ -193,13 +190,15 @@ def main():
     cmd_config = (JAVA / "command/CommandMaidConfig.java").read_text(encoding="utf-8")
     owned = cmd_altar + cmd_attack + cmd_config
     check("补全表的一级子命令与 /tlm 分发分支一一对应（不多不少）",
-          len(root_words) == 8 and len(set(root_words)) == 8 and all(
+          len(root_words) == 9 and len(set(root_words)) == 9 and all(
               f'"{w}".equalsIgnoreCase(args[0])' in cmd_root
               or f'"{w}".equalsIgnoreCase(sub)' in owned
               or f'"{w}".equalsIgnoreCase(args[1])' in owned
+              or (w == "backup" and "CommandMaidBackup.owns(args[0])" in cmd_root)
               for w in root_words), str(root_words))
     check("/tlm 分发到的每个子域都在补全表里（反向：不漏）",
-          all(w in root_words for w in ("altar", "power", "attack", "config", "sound", "give", "sit", "skin")))
+          all(w in root_words for w in ("altar", "power", "attack", "backup", "config",
+                                         "sound", "give", "sit", "skin")))
     check("补全表覆盖 config / attack / skin / sound / power 的下一级菜单",
           all(k in table for k in ('List.of("list", "get", "set", "reload")',
                                    'List.of("list", "set", "clear", "entity")',
@@ -282,11 +281,12 @@ def main():
           and ', 14, 13, "-4")' not in task_cfg
           and "fitName(entityName(" in task_cfg)
     gg = (JAVA / "client/GuiGlobalConfig.java").read_text(encoding="utf-8")
-    check("全局配置页按钮高度跟着行距走（15 项时小窗口不再重叠）",
+    check("全局配置页按钮高度跟着行距走（多配置项时小窗口不再重叠）",
           "Math.min(18, rowH - 1)" in gg)
     gst = (TEST / "playbook/MaidGlobalConfigSpecTest.java").read_text(encoding="utf-8")
-    check("JUnit：表 15 项 + 模型引擎开关默认值与客户端项断言",
-          "assertEquals(15" in gst and "modelEngineSwitchesKeepTheirDefaultsAndAreClientSide" in gst
+    check("JUnit：配置表计数 + 模型引擎开关默认值与客户端项断言",
+          "MaidGlobalConfigSpec.ENTRIES.size()" in gst and "assertEquals(" in gst
+          and "modelEngineSwitchesKeepTheirDefaultsAndAreClientSide" in gst
           and '"model").contains(e.category())' in gst)
 
     print("[E] 硬红线复核（本轮不改 AI 行为）")
@@ -298,7 +298,7 @@ def main():
           not (JAVA / "entity/ai/CreeperAvoidMaidGoal.java").exists()
           and not (JAVA / "event/MaidWorldEvents.java").exists()
           and "SHOVE_IMPULSE" not in (JAVA / "entity/ai/MaidCombatLogic.java").read_text(encoding="utf-8")
-          and "caseIndex >= 86" in (JAVA / "runtime/MaidAiSelfTest.java").read_text(encoding="utf-8")
+          and "caseIndex > lastCase" in (JAVA / "runtime/MaidAiSelfTest.java").read_text(encoding="utf-8")
           and "MaidPower.syncToClient" in (JAVA / "event/MaidPlayerEvents.java").read_text(encoding="utf-8"))
     ct = (TEST / "command/TlmCompletionTableTest.java")
     check("补全表 JUnit 存在", ct.is_file() and "runtimeSourcesAreUsedOnlyWhereTheyApply" in ct.read_text(encoding="utf-8"))

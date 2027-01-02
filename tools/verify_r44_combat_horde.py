@@ -144,6 +144,14 @@ def main():
     print("[E] 性能减负（苦力怕 AABB 缓存 / 拾取节流 / 战斗不跑拾取 BFS / 寻路计数）")
     st = method(cdef, "public static EntityCreeper selfThreat(")
     ot = method(cdef, "public static EntityCreeper ownerThreat(")
+    r53_test = (ROOT / "src/test/java/com/github/tartaricacid/touhoulittlemaid/ai/CreeperDoctrineTest.java").read_text(encoding="utf-8")
+    r53_move = (JAVA / "entity/ai/MaidMovement.java").read_text(encoding="utf-8")
+    check("撤离候选同时避开所有点燃苦力怕爆炸球并检查整条路径",
+          "escapeRouteSafe" in (JAVA / "ai/CreeperDoctrine.java").read_text(encoding="utf-8")
+          and "escapePathSafe(maid, path)" in r53_move
+          and "getPathPointFromIndex(i)" in r53_move
+          and "fallbackBlasts.routeSafe" in r53_move
+          and "escapeRouteRejectsAnUnsafeIntermediateSegment" in r53_test)
     check("苦力怕 selfThreat/ownerThreat 有 2~3 tick 缓存且保留 mostUrgent/armed 原逻辑",
           "SELF_SLOTS.get(maid)" in st and "CreeperDoctrine.mostUrgent" in st and "swelling[i] = armed(creeper)" in st
           and "OWNER_SLOTS.get(maid)" in ot and "CreeperDoctrine.mostUrgent" in ot)
@@ -174,10 +182,13 @@ def main():
         pos = i + 30
     dirty = [b for b in can_use_bodies if re.search(r"--|\+\+|this\.\w+\s*=(?!=)", strip_comments(b))]
     check("16 个 canUse 方法体无自增减/字段赋值", not dirty)
-    check("MaidGoals 内 MaidMovement.moveTo 仍 5 处、MaidMovement 内 moveTo/moveToEscape 仍 7 处",
+    move_entries = re.findall(r"\b(?:moveTo|moveToEscape)\s*\(\s*maid\s*,",
+                              (JAVA / "entity/ai/MaidMovement.java").read_text(encoding="utf-8"))
+    check("MaidGoals 内 MaidMovement.moveTo 仍 5 处、MaidMovement 内统一移动入口 5 处 + 2 个直走兜底",
           len(re.findall(r"MaidMovement\.moveTo\s*\(", goals)) == 5
-          and len(re.findall(r"\bmoveTo(?:Escape)?\s*\(\s*maid\s*,",
-                             (JAVA / "entity/ai/MaidMovement.java").read_text(encoding="utf-8"))) == 7)
+          and len(move_entries) == 5
+          and "walkDirectlyTowards(maid, candidateX" in r53_move
+          and "walkDirectlyTowards(maid, maid.posX + away.x" in r53_move)
     check("EntityMaid 非注释 panicAllowed 恰好 2 处；无苦力怕躲女仆/踹飞冲量",
           strip_comments(maid).count("MaidCombatLogic.panicAllowed") == 2
           and not (JAVA / "entity/ai/CreeperAvoidMaidGoal.java").exists()
@@ -188,7 +199,7 @@ def main():
                  "nonwork_reactive_new_attacker_no_decoy", "melee_horde_clearpath_and_astar_bounded",
                  "melee_close_horde_yields_over_follow", "nonwork_biter_not_tunnel_vision"]
     check("自检扩至 86 题（caseIndex >= 86）且 8 个新用例名称/分支齐全",
-          "caseIndex >= 86" in suite and all(n in suite for n in new_cases)
+          "caseIndex > lastCase" in suite and all(n in suite for n in new_cases)
           and "case 85 -> {" in suite and "setupR44CombatCase(caseIndex)" in suite)
     check("群战自检直接统计 pathClearCount / pathSearchCount 与伤害指标",
           "horde_metrics:" in suite and "pathClearCount()" in suite and "pathSearchCount()" in suite)

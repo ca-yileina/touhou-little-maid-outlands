@@ -59,3 +59,4 @@ DELIVERABLES/
 *.tar.gz
 !gradle/wrapper/gradle-wrapper.jar
 .qualitygate/
+.r61-mainline-snapshot/

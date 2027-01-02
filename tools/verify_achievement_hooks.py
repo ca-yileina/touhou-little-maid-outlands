@@ -55,7 +55,7 @@ def main():
         "MAID_FARM", "MAID_FEED_ANIMAL", "MAID_FEED_PLAYER", "MAID_KILL_MOB",
         "MAID_FISHING", "PICKUP_MAID", "TAKE_MAID_XP", "USE_PROTECT_BAUBLE",
         "USE_NIMBLE_FABRIC", "USE_ITEM_MAGNET_BAUBLE", "USE_UNDEAD_BAUBLE",
-        "USE_WIRELESS_IO", "PHOTO_MAID", "CHISEL_STATUE", "SHRINE_REBORN_MAID",
+        "USE_WIRELESS_IO", "PHOTO_MAID", "SHRINE_REBORN_MAID",
         "USE_SERVANT_BELL", "USE_TRUMPET", "USE_RED_FOX_SCROLL", "USE_WHITE_FOX_SCROLL",
         "FAVORABILITY_INCREASED", "FAVORABILITY_INCREASED_MAX", "MAID_PICNIC_EAT",
         "MAID_SIT_JOY", "MAID_SLEEP", "ANY_EQUIPMENT", "EAT_ENCHANTED_GOLDEN_APPLE",
@@ -74,7 +74,6 @@ def main():
     known_untriggered = {
         "ALL_NETHERITE_EQUIPMENT",   # 1.12.2 无下界合金材质
         "CHANGE_MAID_SOUND",         # 本项目无换女仆音色功能
-        "PICKUP_GARAGE_KIT",         # garage_kit 是占位方块，玩家拿不到
         "TAMED_MAID_FROM_STRUCTURE",    # 无掠夺者前哨站女仆
     }
     for const in known_untriggered:

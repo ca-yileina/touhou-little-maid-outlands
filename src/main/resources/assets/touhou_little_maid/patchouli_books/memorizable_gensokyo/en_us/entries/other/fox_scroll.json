@@ -7,7 +7,7 @@
     {
       "type": "spotlight",
       "item": "touhou_little_maid:red_fox_scroll",
-      "text": "Use to find a maid or their tombstone."
+      "text": "Right-click a Red Fox Scroll to open a cross-dimension list grouped by dimension, merging loaded maids and archived records (deduplicated by UUID). Click Track to save a position into the scroll. White Fox Scroll works the same way for tombstones."
     },
     {
       "type": "image",

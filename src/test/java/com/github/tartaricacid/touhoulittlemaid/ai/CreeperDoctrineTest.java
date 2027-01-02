@@ -51,6 +51,90 @@ class CreeperDoctrineTest {
         assertEquals(-1, CreeperDoctrine.mostUrgent(new double[0], new boolean[0], new boolean[0]));
     }
 
+    @Test void mostUrgentIgnoresMismatchedThreatSnapshots() {
+        assertEquals(0, CreeperDoctrine.mostUrgent(
+                new double[]{1.0D, 4.0D}, new boolean[]{true}, new boolean[]{false, false}));
+        assertEquals(-1, CreeperDoctrine.mostUrgent(
+                new double[]{1.0D}, new boolean[0], new boolean[]{false}));
+    }
+
+    @Test void escapeCandidateMustClearEveryArmedBlast() {
+        double[] x = {0.0D, 10.0D};
+        double[] y = {0.0D, 0.0D};
+        double[] z = {0.0D, 0.0D};
+        boolean[] swelling = {true, true};
+        boolean[] powered = {false, true};
+        assertFalse(CreeperDoctrine.clearOfAllBlasts(7.5D, 0.0D, 0.0D, x, y, z, swelling, powered),
+                "离开近处普通圈不代表离开远处高压圈");
+        assertTrue(CreeperDoctrine.clearOfAllBlasts(24.0D, 0.0D, 0.0D, x, y, z, swelling, powered));
+        assertTrue(CreeperDoctrine.clearOfAllBlasts(7.0D, 0.0D, 0.0D,
+                x, y, z, new boolean[]{false, false}, powered), "未点燃目标不产生爆炸圈");
+        assertFalse(CreeperDoctrine.clearOfAllBlasts(24.0D, 0.0D, 0.0D,
+                new double[]{0.0D, 10.0D}, new double[]{0.0D}, z, swelling, powered),
+                "快照数组不匹配时失败关闭");
+    }
+
+    @Test void escapeRouteRejectsAnUnsafeIntermediateSegment() {
+        double[] threatX = {0.0D};
+        double[] threatY = {0.0D};
+        double[] threatZ = {0.0D};
+        boolean[] armed = {true};
+        boolean[] powered = {false};
+        assertTrue(CreeperDoctrine.clearOfAllBlasts(8.0D, 0.0D, 0.0D,
+                threatX, threatY, threatZ, armed, powered), "终点在圈外");
+        assertFalse(CreeperDoctrine.escapeRouteSafe(-8.0D, 0.0D, 0.0D,
+                new double[]{8.0D}, new double[]{0.0D}, new double[]{0.0D},
+                threatX, threatY, threatZ, armed, powered), "中途横穿爆炸球不能因终点安全而放行");
+    }
+
+    @Test void escapeRouteLeavesStartingBlastAndRejectsReentry() {
+        double[] threatX = {0.0D};
+        double[] threatY = {0.0D};
+        double[] threatZ = {0.0D};
+        boolean[] armed = {true};
+        boolean[] powered = {false};
+        assertTrue(CreeperDoctrine.escapeRouteSafe(2.0D, 0.0D, 0.0D,
+                new double[]{4.0D, 8.0D}, new double[]{0.0D, 0.0D}, new double[]{0.0D, 0.0D},
+                threatX, threatY, threatZ, armed, powered), "从圈内沿径向逐段撤出");
+        assertFalse(CreeperDoctrine.escapeRouteSafe(2.0D, 0.0D, 0.0D,
+                new double[]{-8.0D}, new double[]{0.0D}, new double[]{0.0D},
+                threatX, threatY, threatZ, armed, powered), "朝爆心反方向越过不允许");
+        assertFalse(CreeperDoctrine.escapeRouteSafe(2.0D, 0.0D, 0.0D,
+                new double[]{1.5D, 8.0D}, new double[]{0.0D, 0.0D}, new double[]{0.0D, 0.0D},
+                threatX, threatY, threatZ, armed, powered), "圈内继续深入不能放行");
+        assertFalse(CreeperDoctrine.escapeRouteSafe(2.0D, 0.0D, 0.0D,
+                new double[]{8.0D, 2.0D, 9.0D}, new double[]{0.0D, 0.0D, 0.0D}, new double[]{0.0D, 0.0D, 0.0D},
+                threatX, threatY, threatZ, armed, powered), "离圈后重入不能放行");
+    }
+
+    @Test void escapeRouteRejectsPartialPathsAndAcceptsStationaryStartNode() {
+        double[] threatX = {-5.0D, 11.0D};
+        double[] threatY = {0.0D, 0.0D};
+        double[] threatZ = {0.0D, 0.0D};
+        boolean[] armed = {true, true};
+        boolean[] powered = {false, true};
+        assertFalse(CreeperDoctrine.escapeRouteSafe(0.0D, 0.0D, 0.0D,
+                new double[]{0.0D}, new double[]{0.0D}, new double[]{5.0D},
+                threatX, threatY, threatZ, armed, powered), "终点只脱离了普通爆炸圈，不算撤离完成");
+        assertTrue(CreeperDoctrine.escapeRouteSafe(0.0D, 0.0D, 0.0D,
+                new double[]{0.0D, 0.0D}, new double[]{0.0D, 0.0D}, new double[]{0.0D, 7.0D},
+                threatX, threatY, threatZ, armed, powered), "原版路径可包含当前位置作为首节点");
+    }
+
+    @Test void escapeRouteChecksThreeDimensionalNormalAndPoweredBlasts() {
+        double[] threatX = {0.0D, 20.0D};
+        double[] threatY = {0.0D, 0.0D};
+        double[] threatZ = {0.0D, 0.0D};
+        boolean[] armed = {true, true};
+        boolean[] powered = {false, true};
+        assertFalse(CreeperDoctrine.escapeRouteSafe(-8.0D, 0.0D, 0.0D,
+                new double[]{8.0D}, new double[]{0.0D}, new double[]{0.0D},
+                threatX, threatY, threatZ, armed, powered), "路线穿过任一普通或高压爆炸球均拒绝");
+        assertTrue(CreeperDoctrine.escapeRouteSafe(-20.0D, 40.0D, 20.0D,
+                new double[]{-20.0D, 24.0D}, new double[]{40.0D, 40.0D}, new double[]{24.0D, 24.0D},
+                threatX, threatY, threatZ, new boolean[]{false, false}, powered), "未点燃不产生爆炸球");
+    }
+
     @Test void poweredCreeperFartherAwayStillCountsWhileNormalWouldNot() {
         double[] dist = {100.0D, 64.0D};
         boolean[] swelling = {true, true};

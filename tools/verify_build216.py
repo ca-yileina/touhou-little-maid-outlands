@@ -57,7 +57,7 @@ for f in (RES / "patchouli_books").rglob("*.json"):
         continue
     for s in re.findall(r"touhou_little_maid:textures/book/([A-Za-z0-9_.-]+\.png)", f.read_text(encoding="utf-8")):
         refs.add(s)
-check(f"手册引用了 {len(refs)} 张 book 插图（>=15）", len(refs) >= 15)
+check(f"手册引用了 {len(refs)} 张 book 插图（>=14，手办/凿子条目暂缓后）", len(refs) >= 14)
 missing = sorted(r for r in refs if not (book_dir / r).is_file())
 check(f"全部插图有对应文件（缺 {len(missing)}）", not missing)
 if missing:

@@ -17,7 +17,7 @@ import org.lwjgl.opengl.GL14;
 /**
  * <b>家具方块 3D 网格 TESR</b>（对齐上游 26.1 的 Bedrock 家具建模）。
  *
- * <p>garage_kit / picnic_basket / snack_cabinet 三个方块共用 {@link TileEntityMaidStorage}；
+ * <p>picnic_basket / snack_cabinet 两个方块共用 {@link TileEntityMaidStorage}；
  * 本渲染器根据方块实例选择对应的 Bedrock 网格：手办展台 / 野餐垫 / 零食柜。
  * 网格来自 {@link BedrockFurnitureModel}，由 {@code tools/gen_bedrock_furniture.py}
  * 从上游 26.1.2 Bedrock geo 编译。此前这三个方块是 {@code block/cube_all} 单图立方体，
@@ -121,18 +121,10 @@ public class RenderBedrockFurniture extends TileEntitySpecialRenderer<TileEntity
             GlStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
             GlStateManager.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
 
-            if ("garage_kit".equals(id)) {
-                // 上游 GarageKitRenderer: scale(0.5) · translate(1,1.5,1) · Rz180。
-                // 编译产物 q = T(0.5,1.5,0.5)·Rz180·p/16，折算后等价于
-                // T(x+0.25, y, z+0.25) · S(0.5) · q。
-                GlStateManager.translate(x + 0.25D, y, z + 0.25D);
-                GlStateManager.scale(0.5D, 0.5D, 0.5D);
-            } else {
-                // 绕方块中心旋转 + 平移到世界位置
-                GlStateManager.translate(x + 0.5D, y, z + 0.5D);
-                GlStateManager.rotate(yaw, 0.0F, 1.0F, 0.0F);
-                GlStateManager.translate(-0.5D, 0.0D, -0.5D);
-            }
+            // 绕方块中心旋转 + 平移到世界位置
+            GlStateManager.translate(x + 0.5D, y, z + 0.5D);
+            GlStateManager.rotate(yaw, 0.0F, 1.0F, 0.0F);
+            GlStateManager.translate(-0.5D, 0.0D, -0.5D);
 
             int packedLight = world.getCombinedLight(te.getPos(), 0);
             int skyLight = (packedLight >> 20) & 0xF;
@@ -232,12 +224,9 @@ public class RenderBedrockFurniture extends TileEntitySpecialRenderer<TileEntity
         return 0;
     }
 
-    /** 只对三个家具方块画网格；其余共用 TileEntity 的方块返回 null。 */
+    /** 只对两个家具方块画网格；其余共用 TileEntity 的方块返回 null。 */
     private static String furnitureId(IBlockState state) {
         net.minecraft.block.Block b = state.getBlock();
-        if (b == MaidBlocks.GARAGE_KIT) {
-            return "garage_kit";
-        }
         if (b == MaidBlocks.PICNIC_BASKET) {
             return "picnic_basket";
         }

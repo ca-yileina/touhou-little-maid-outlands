@@ -1,11 +1,15 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
+import com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate;
 import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.pathfinding.Path;
+import net.minecraft.pathfinding.PathPoint;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.SoundEvents;
 import net.minecraft.util.EnumFacing;
@@ -286,11 +290,70 @@ public final class MaidMovement {
     /** 撤离起步冲量之外，找不到安全落点时背向直走的距离（格）。 */
     private static final double DODGE_FALLBACK_DISTANCE = 6.0D;
 
-    /**
-     * 引爆规避时的选点上限（次）：每 tick 调用，已在背离方向撤离时不重选。
-     * 撤离与恐慌不同 —— 恐慌可以慢慢挑风景好的落点，这里只有 1.5 秒。
-     */
+    /** 引爆规避的随机备用落点探测上限；路径重用优先，避免每 tick 无界增加 A* 工作量。 */
     private static final int DODGE_PICK_TRIES = 8;
+
+    private record BlastSnapshot(double[] x, double[] y, double[] z, boolean[] armed, boolean[] powered) {
+        boolean routeSafe(double startX, double startY, double startZ,
+                          double[] pathX, double[] pathY, double[] pathZ) {
+            return CreeperDoctrine.escapeRouteSafe(startX, startY, startZ,
+                    pathX, pathY, pathZ, x, y, z, armed, powered);
+        }
+    }
+
+    private static boolean escapePathSafe(EntityMaid maid, Path path) {
+        if (path == null || path.isFinished()) return false;
+        int start = Math.max(0, path.getCurrentPathIndex());
+        int length = path.getCurrentPathLength();
+        if (start >= length) return false;
+        double[] pathX = new double[length - start];
+        double[] pathY = new double[length - start];
+        double[] pathZ = new double[length - start];
+        for (int i = start; i < length; i++) {
+            PathPoint point = path.getPathPointFromIndex(i);
+            int index = i - start;
+            pathX[index] = point.x + 0.5D;
+            pathY[index] = point.y;
+            pathZ[index] = point.z + 0.5D;
+        }
+        BlastSnapshot snapshot = blastSnapshot(maid, pathX, pathY, pathZ);
+        return snapshot.routeSafe(maid.posX, maid.posY, maid.posZ, pathX, pathY, pathZ);
+    }
+
+    private static BlastSnapshot blastSnapshot(EntityMaid maid, double[] pathX, double[] pathY, double[] pathZ) {
+        double minX = maid.posX, maxX = maid.posX;
+        double minY = maid.posY, maxY = maid.posY;
+        double minZ = maid.posZ, maxZ = maid.posZ;
+        for (int i = 0; i < pathX.length; i++) {
+            minX = Math.min(minX, pathX[i]);
+            maxX = Math.max(maxX, pathX[i]);
+            minY = Math.min(minY, pathY[i]);
+            maxY = Math.max(maxY, pathY[i]);
+            minZ = Math.min(minZ, pathZ[i]);
+            maxZ = Math.max(maxZ, pathZ[i]);
+        }
+        return blastSnapshot(maid.world, new AxisAlignedBB(minX, minY, minZ, maxX, maxY, maxZ));
+    }
+
+    private static BlastSnapshot blastSnapshot(World world, AxisAlignedBB routeBounds) {
+        double radius = CreeperDoctrine.blastRadius(true);
+        AxisAlignedBB bounds = routeBounds.grow(radius);
+        List<EntityCreeper> creepers = world.getEntitiesWithinAABB(EntityCreeper.class, bounds);
+        double[] x = new double[creepers.size()];
+        double[] y = new double[creepers.size()];
+        double[] z = new double[creepers.size()];
+        boolean[] armed = new boolean[creepers.size()];
+        boolean[] powered = new boolean[creepers.size()];
+        for (int i = 0; i < creepers.size(); i++) {
+            EntityCreeper creeper = creepers.get(i);
+            x[i] = creeper.posX;
+            y[i] = creeper.posY;
+            z[i] = creeper.posZ;
+            armed[i] = MaidCreeperDefense.armed(creeper);
+            powered[i] = creeper.getPowered();
+        }
+        return new BlastSnapshot(x, y, z, armed, powered);
+    }
 
     /**
      * 同 {@link #alreadyWalkingAwayFromPosWithSameSpeed}，但按给定撤离速度判定。
@@ -300,9 +363,9 @@ public final class MaidMovement {
         if (maid == null || threat == null || maid.getNavigator() == null) return false;
         if (maid.getNavigator().noPath()) return false;
         if (Math.abs(maid.getMoveHelper().getSpeed() - speed) > 1.0E-4D) return false;
-        net.minecraft.pathfinding.Path path = maid.getNavigator().getPath();
+        Path path = maid.getNavigator().getPath();
         if (path == null) return false;
-        net.minecraft.pathfinding.PathPoint end = path.getFinalPathPoint();
+        PathPoint end = path.getFinalPathPoint();
         if (end == null) return false;
         double tx = end.x + 0.5D - maid.posX;
         double tz = end.z + 0.5D - maid.posZ;
@@ -320,10 +383,12 @@ public final class MaidMovement {
      */
     public static void dodgeAwayFrom(EntityMaid maid, Entity threat, double clearRadius) {
         if (maid == null || maid.world == null || maid.world.isRemote || threat == null) return;
-        if (alreadyWalkingAway(maid, threat, DODGE_SPEED)) return;
         net.minecraft.util.math.Vec3d avoid = new net.minecraft.util.math.Vec3d(
                 threat.posX, threat.posY, threat.posZ);
         double clearSq = clearRadius * clearRadius;
+        Path existingPath = maid.getNavigator().getPath();
+        if (alreadyWalkingAway(maid, threat, DODGE_SPEED) && escapePathSafe(maid, existingPath)) return;
+        if (existingPath != null) maid.getNavigator().clearPath();
         // 优先沿爆心径向跑，减少引信期间横向绕路。正后方堵住时依次试两侧。
         double heading = Math.atan2(maid.posZ - threat.posZ, maid.posX - threat.posX);
         for (int i = 0; i <= 6; i++) {
@@ -335,10 +400,8 @@ public final class MaidMovement {
                     + (z - maid.posZ) * (maid.posZ - threat.posZ) < 0) continue;
             BlockPos goal = new BlockPos(x, maid.posY, z);
             if (!isSafeStand(maid.world, goal)) continue;
-            net.minecraft.pathfinding.Path path = maid.getNavigator().getPathToPos(goal);
-            if (path == null || path.isFinished()) continue;
-            var end = path.getFinalPathPoint();
-            if (end == null || threat.getDistanceSq(end.x + 0.5, threat.posY, end.z + 0.5) < clearSq) continue;
+            Path path = maid.getNavigator().getPathToPos(goal);
+            if (!escapePathSafe(maid, path)) continue;
             if (maid.getNavigator().setPath(path, DODGE_SPEED)) return;
         }
         for (int i = 0; i < DODGE_PICK_TRIES; i++) {
@@ -349,8 +412,9 @@ public final class MaidMovement {
             double dz = pos.z - threat.posZ;
             if (dx * dx + dz * dz < clearSq) continue;
             if (!isSafeStand(maid.world, new BlockPos(pos))) continue;
-            moveToEscape(maid, pos.x, pos.y, pos.z, DODGE_SPEED);
-            return;
+            Path path = maid.getNavigator().getPathToPos(new BlockPos(pos));
+            if (!escapePathSafe(maid, path)) continue;
+            if (maid.getNavigator().setPath(path, DODGE_SPEED)) return;
         }
         net.minecraft.util.math.Vec3d away = new net.minecraft.util.math.Vec3d(
                 maid.posX - threat.posX, 0.0D, maid.posZ - threat.posZ);
@@ -364,7 +428,24 @@ public final class MaidMovement {
                 + (maid.posZ - threat.posZ) * (maid.posZ - threat.posZ));
         double fallback = Math.max(DODGE_FALLBACK_DISTANCE, clearRadius - current + 0.5D);
         away = away.normalize().scale(fallback);
-        moveToEscape(maid, maid.posX + away.x, maid.posY, maid.posZ + away.z, DODGE_SPEED);
+        BlastSnapshot fallbackBlasts = blastSnapshot(maid.world,
+                new AxisAlignedBB(maid.posX, maid.posY, maid.posZ, maid.posX, maid.posY, maid.posZ)
+                        .grow(fallback, 0.0D, fallback));
+        for (int i = 0; i <= 8; i++) {
+            int offset = (i + 1) / 2 * (i % 2 == 0 ? 1 : -1);
+            double angle = Math.atan2(away.z, away.x) + offset * Math.PI / 8;
+            double candidateX = maid.posX + Math.cos(angle) * fallback;
+            double candidateZ = maid.posZ + Math.sin(angle) * fallback;
+            if (maid.onGround && !maid.isInWater() && !safeDirectStep(maid, candidateX, candidateZ)) continue;
+            if (!fallbackBlasts.routeSafe(maid.posX, maid.posY, maid.posZ,
+                    new double[]{candidateX}, new double[]{maid.posY}, new double[]{candidateZ})) continue;
+            walkDirectlyTowards(maid, candidateX, maid.posY, candidateZ, DODGE_SPEED);
+            return;
+        }
+        double outside = CreeperDoctrine.blastRadius(true) + fallback;
+        double extra = Math.max(fallback, outside - current + 1.0D);
+        away = away.normalize().scale(extra);
+        walkDirectlyTowards(maid, maid.posX + away.x, maid.posY, maid.posZ + away.z, DODGE_SPEED);
     }
 
     /**
@@ -687,6 +768,8 @@ public final class MaidMovement {
      * <p>只在主人与女仆同维度时尝试；落点找不到就不传，避免把女仆送进墙里。
      */
     public static boolean teleportToOwner(EntityMaid maid) {
+        // 换气途中绝不传送回主人：主人的落点未必有空气，且会把女仆从水下出口拉走。
+        if (maid.brainAi() != null && maid.brainAi().isSeekingAir()) return false;
         EntityLivingBase owner = maid.getOwner();
         if (owner == null || !owner.isEntityAlive() || owner.world != maid.world
                 || owner instanceof net.minecraft.entity.player.EntityPlayer player && player.isSpectator()) return false;

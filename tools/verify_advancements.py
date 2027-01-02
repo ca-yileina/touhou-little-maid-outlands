@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 成就系统契约校验（build162）：
-确认 45 个成就 JSON 结构正确、事件可埋点、父子链完整、图标与文案有效。
+确认 43 个成就 JSON 结构正确、事件可埋点、父子链完整、图标与文案有效。
 纯离线校验，不启动游戏。
 """
 import json
@@ -45,7 +45,7 @@ THIRTEEN_PLUS_IDS = re.compile(
 
 def main():
     files = sorted(glob.glob(ADV + "/**/*.json", recursive=True))
-    check("成就 JSON 数量 = 45", len(files) == 45, f"实际 {len(files)}")
+    check("成就 JSON 数量 = 43（手办/凿子暂缓后）", len(files) == 43, f"实际 {len(files)}")
 
     ach_src = open(ACH, encoding="utf-8").read()
     items_src = open(ITEMS, encoding="utf-8").read()

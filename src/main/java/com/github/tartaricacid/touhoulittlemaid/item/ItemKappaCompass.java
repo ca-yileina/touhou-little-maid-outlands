@@ -120,8 +120,10 @@ public final class ItemKappaCompass extends Item {
         if (player.world.isRemote) return true;
 
         if (player.isSneaking()) {
+            maid.getSchedulePos().clearAll();
             maid.setRestrictCenter(BlockPos.ORIGIN);
-            send(player, "message.touhou_little_maid.kappa_compass.center_cleared", maid.getName());
+            maid.setHomeModeEnable(false);
+            send(player, "message.touhou_little_maid.kappa_compass.maid_clear", maid.getName());
             return true;
         }
         if (!maid.isOwner(player)) {
@@ -140,7 +142,12 @@ public final class ItemKappaCompass extends Item {
             return true;
         }
 
+        BlockPos idle = getSlot(stack, 1);
+        BlockPos rest = getSlot(stack, 2);
+        maid.getSchedulePos().writeFromCompass(work, idle, rest, dim);
         maid.setRestrictCenter(work);
+        maid.setHomeModeEnable(true);
+        com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidScheduleHome.applyCurrentTarget(maid);
         send(player, "message.touhou_little_maid.kappa_compass.center_set",
                 maid.getName(), work.getX(), work.getY(), work.getZ(), getCount(stack));
         return true;
@@ -247,6 +254,17 @@ public final class ItemKappaCompass extends Item {
         if (t == null || !t.hasKey(SLOTS[index], 10)) return null;
         NBTTagCompound s = t.getCompoundTag(SLOTS[index]);
         return new BlockPos(s.getInteger("x"), s.getInteger("y"), s.getInteger("z"));
+    }
+
+    public static void putSlotForTest(ItemStack stack, int index, BlockPos pos) {
+        if (index < 0 || index >= SLOTS.length || pos == null) return;
+        NBTTagCompound root = root(stack);
+        NBTTagCompound slot = new NBTTagCompound();
+        slot.setInteger("x", pos.getX());
+        slot.setInteger("y", pos.getY());
+        slot.setInteger("z", pos.getZ());
+        root.setTag(SLOTS[index], slot);
+        root.setInteger(TAG_COUNT, Math.max(getCount(stack), index + 1));
     }
 
     /** 测试 / 兼容入口：写入单坐标到 WORK 槽（等价旧版 setPosForTest）。 */

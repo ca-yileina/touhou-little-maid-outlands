@@ -89,12 +89,12 @@ def main():
           len(re.findall(r"setHeldItem\(EnumHand\.MAIN_HAND,\s*ItemStack\.EMPTY\)", eq)) >= 1,
           "absorb 不修改入参，主手未清空仍会复制")
 
-    print("G2. breathTick 溺水路径丢失重发")
+    print("G2. breathTick 溺水路径独占")
     breath = method_body(brain, "breathTick(")
-    check("breathTarget 非null 分支有 noPath 重发 tryMoveToXYZ",
-          "noPath" in breath and "tryMoveToXYZ" in breath
-          and breath.find("noPath") > breath.find("breathTarget != null"),
-          "锁定目标后路径丢失未重发")
+    check("存在旧导航时清除，再由换气节点独占移动",
+          "noPath" in breath and "getNavigator().clearPath()" in breath
+          and breath.find("clearPath()") < breath.find("followBreathWaypoint(maid)"),
+          "锁定的换气节点可能被旧导航覆盖")
 
     print("G3. speedy 附魔冷却不被覆盖")
     rng = method_body(atk, "private boolean ranged(")

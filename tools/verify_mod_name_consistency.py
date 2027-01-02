@@ -6,8 +6,7 @@
 上游权威证据（sources.jar 内 assets/touhou_little_maid/lang/zh_cn.json）：
     "item_group.touhou_little_maid.main": "车万女仆丨主体"
     "item_group.touhou_little_maid.chair": "车万女仆丨坐垫"
-    "item_group.touhou_little_maid.garage_kit": "车万女仆丨手办"
-本地此前把创造栏标签 itemGroup.touhou_little_maid 写成"东方小女仆"，
+    本地此前把创造栏标签 itemGroup.touhou_little_maid 写成"东方小女仆"，
 与全项目其余 8 处"车万女仆"及上游不一致，属孤立译名。
 
 注意："小女仆"（entity.touhou_little_maid.maid 生物名）与"小女仆 Peco"
@@ -65,11 +64,10 @@ check("A3 创造栏扩展标签统一为'车万女仆'",
           and "车万女仆" in l for l in lang.splitlines()),
       "itemGroup.touhou_little_maid_extra 未指向车万女仆")
 
-check("A4 上游对齐的三个 item_group 名仍在（车万女仆丨主体/坐垫/手办）",
+check("A4 上游对齐的两个 item_group 名仍在（车万女仆丨主体/坐垫；手办暂缓）",
       all(any("车万女仆" in l for l in lang.splitlines() if l.strip().startswith(k))
           for k in ("item_group.touhou_little_maid.main=",
-                    "item_group.touhou_little_maid.chair=",
-                    "item_group.touhou_little_maid.garage_kit=")),
+                    "item_group.touhou_little_maid.chair=")),
       "上游对齐的 item_group 名缺失")
 
 # '小女仆'作为生物名/角色名应当保留（防止过度替换）
@@ -80,12 +78,11 @@ check("A5 保留生物名'小女仆'（entity.maid）",
 
 # 方块显示名：1.12.2 的 tile.X.name 是 ItemBlock 手持/物品栏名，玩家实际看到的就是它。
 # 上游权威（sources.jar assets/.../lang/zh_cn.json 的 block.* 值）：
-#   garage_kit=手办 / keyboard=电子琴 / shrine=神龛
+#   keyboard=电子琴 / shrine=神龛（garage_kit=手办暂缓）
 # 本地此前 tile.* 写成"手办展示台/键盘/地灵龛（神龛）"，与 block.* 及上游不一致，
 # 同一方块在两个界面显示不同名。现在统一为上游权威值。
 print("=== 方块显示名与上游对齐 ===")
 AUTHORITATIVE = {
-    "tile.touhou_little_maid.garage_kit.name=": "手办",
     "tile.touhou_little_maid.keyboard.name=": "电子琴",
     "tile.touhou_little_maid.shrine.name=": "神龛",
 }

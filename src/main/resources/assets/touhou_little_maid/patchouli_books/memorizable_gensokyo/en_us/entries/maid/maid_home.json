@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "text",
-      "text": "Enabling Home mode records the current position. In this port the default activity radius around that point is eight blocks."
+      "text": "Enabling Home mode binds a maid to her home area. By default she stays within 8 blocks; once a Kappa Compass writes her three schedule positions, she switches among Work (12 blocks), Idle (6 blocks) and Rest (6 blocks) following her daily schedule."
     },
     {
       "type": "image",

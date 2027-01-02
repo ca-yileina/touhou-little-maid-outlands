@@ -58,6 +58,18 @@ public final class MaidStore {
         if (MaidStoreSpec.DISABLE_HOME_ON_STORE && maid.isHomeModeEnable()) {
             maid.setHomeModeEnable(false);
         }
+        return captureEntityData(maid, film);
+    }
+
+    /**
+     * r61：自动备份的实体快照。它不能产生 {@link #capture(EntityMaid, boolean)} 的
+     * “收纳”副作用（关闭家模式），否则玩家每次备份都会悄悄改掉女仆行为。
+     */
+    public static NBTTagCompound captureForBackup(EntityMaid maid) {
+        return captureEntityData(maid, false);
+    }
+
+    private static NBTTagCompound captureEntityData(EntityMaid maid, boolean film) {
         NBTTagCompound tag = new NBTTagCompound();
         maid.writeToNBT(tag);
         // 多模组隔离：Entity.writeToNBT 会把 Forge 挂在该实体上的 ForgeCaps
@@ -94,6 +106,22 @@ public final class MaidStore {
         NBTTagCompound ns = TlmNbt.rootForWrite(stack);
         ns.setTag(MaidStoreSpec.TAG_MAID_INFO, capture(maid, film));
         ns.setString(MaidStoreSpec.TAG_MAID_NAME, maid.getName());
+        return stack;
+    }
+
+    /**
+     * r61：用磁盘备份里的实体快照生成普通照片。快照会再剔除一次会话态，且原 UUID 已在
+     * 备份时移除；放出时实体链会分配新 UUID，因此恢复个体可与原女仆并存。
+     */
+    public static ItemStack createFromBackupSnapshot(Item targetItem, NBTTagCompound backupEntityTag,
+                                                     String maidName) {
+        NBTTagCompound clean = backupEntityTag.copy();
+        clean.removeTag(TlmNbt.FORGE_CAPS);
+        for (String key : MaidStoreSpec.STRIP_ON_BACKUP_RESTORE) clean.removeTag(key);
+        ItemStack stack = new ItemStack(targetItem);
+        NBTTagCompound ns = TlmNbt.rootForWrite(stack);
+        ns.setTag(MaidStoreSpec.TAG_MAID_INFO, clean);
+        ns.setString(MaidStoreSpec.TAG_MAID_NAME, maidName == null ? "" : maidName);
         return stack;
     }
 

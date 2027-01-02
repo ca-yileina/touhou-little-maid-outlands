@@ -46,7 +46,7 @@ public final class CommandMaidSkin extends CommandBase {
 
     @Override
     public String getUsage(ICommandSender sender) {
-        return "/tlm <skin|sound|give|sit|altar|power|config|attack> ...";
+        return "/tlm <skin|sound|give|sit|altar|power|config|attack|backup> ...";
     }
 
     @Override
@@ -150,6 +150,11 @@ public final class CommandMaidSkin extends CommandBase {
         // /tlm attack —— 为当前女仆配置攻击目标类型（对齐上游 AttackTaskConfigGui）
         if (args.length > 0 && CommandMaidAttack.owns(args[0])) {
             CommandMaidAttack.handle(server, sender, args);
+            return;
+        }
+        // /tlm backup —— 已加载女仆的只读备份浏览与照片导出
+        if (args.length > 0 && CommandMaidBackup.owns(args[0])) {
+            CommandMaidBackup.handle(server, sender, args);
             return;
         }
         // /tlm give —— 按名字片段发物品

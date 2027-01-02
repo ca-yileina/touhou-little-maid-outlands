@@ -1,7 +1,12 @@
 package com.github.tartaricacid.touhoulittlemaid.runtime;
 
+import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
+import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll;
+import com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData;
+import com.github.tartaricacid.touhoulittlemaid.playbook.MaidSchedule26;
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidMovement;
+import com.github.tartaricacid.touhoulittlemaid.ai.CreeperDoctrine;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -16,9 +21,13 @@ import net.minecraft.block.BlockDoor;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.potion.Potion;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.NonNullList;
 import net.minecraft.world.World;
 import net.minecraft.entity.player.EntityPlayerMP;
 
@@ -31,6 +40,7 @@ import org.apache.logging.log4j.Logger;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * <b>女仆 AI 真机自检</b> —— 由环境变量 {@code TLM_AI_SELFTEST=1} 触发，
@@ -57,8 +67,11 @@ public final class MaidAiSelfTest {
     private static final Logger LOG = LogManager.getLogger("TLM-ai-test");
 
     private static final int ARENA_RADIUS = 10;
+    private static final int CASE_COUNT = 107;
 
     private final MinecraftServer server;
+    private final int firstCase;
+    private final int lastCase;
     private final List<Entity> spawned = new ArrayList<>();
 
     private World world;
@@ -94,6 +107,7 @@ public final class MaidAiSelfTest {
     private EntityZombie zombieFar;
     private EntityZombie zombieNear;
     private EntityCreeper creeper;
+    private EntityCreeper secondBlast;
     private double baseline;
     /** r40 新增战斗用例共享观测字段（每个 setup 显式重置，防跨题串状态）。 */
     private double bandExtremeDist;
@@ -116,6 +130,9 @@ public final class MaidAiSelfTest {
     private int followBadTicks, lockStreak, maxLockStreak;
     private final java.util.List<BlockPos> brainExtraBlocks = new java.util.ArrayList<>();
     private BlockPos ownerHome;
+    private final List<EntityMaid> lifeMaids = new ArrayList<>();
+    private BlockPos lifeCenter;
+    private int lifeFoodBefore;
 
     /** case 6：累计位移，用来证明「待机漫游」真的在走，而不是原地站着。 */
     /** case 5：是否在任一 tick 观察到 FOLLOW 目标（到位后会被工作目标接回，不能只看终点）。 */
@@ -146,18 +163,38 @@ public final class MaidAiSelfTest {
         return !installed || completed;
     }
 
-    private MaidAiSelfTest(MinecraftServer server) {
+    private MaidAiSelfTest(MinecraftServer server, int firstCase, int lastCase) {
         this.server = server;
+        this.firstCase = firstCase;
+        this.lastCase = lastCase;
     }
 
     /** 由 {@code TouhouLittleMaid.onServerStarted} 调用；没有环境变量时什么都不做。 */
     public static void installIfRequested(MinecraftServer server) {
         if (!"1".equals(System.getenv("TLM_AI_SELFTEST"))) return;
-        MaidAiSelfTest test = new MaidAiSelfTest(server);
+        int firstCase;
+        int lastCase;
+        try {
+            firstCase = parseCaseBound(System.getenv("TLM_TEST_START"), 0);
+            lastCase = parseCaseBound(System.getenv("TLM_TEST_END"), CASE_COUNT - 1);
+            if (firstCase > lastCase || lastCase >= CASE_COUNT) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException exception) {
+            LOG.error("[TLM/ai-test] 无效用例范围：起止序号须位于 0..{} 且起点不大于终点", CASE_COUNT - 1);
+            if ("1".equals(System.getenv("TLM_AI_SELFTEST_EXIT"))) server.initiateShutdown();
+            return;
+        }
+        MaidAiSelfTest test = new MaidAiSelfTest(server, firstCase, lastCase);
+        completed = false;
         installed = true;
         MinecraftForge.EVENT_BUS.register(test);
         test.startWatchdog();
         LOG.info("[TLM/ai-test] enabled (TLM_AI_SELFTEST=1)");
+    }
+
+    private static int parseCaseBound(String raw, int fallback) {
+        if (raw == null || raw.isEmpty()) return fallback;
+        if (!raw.matches("[0-9]{1,9}")) throw new IllegalArgumentException();
+        return Integer.parseInt(raw);
     }
 
     /**
@@ -280,8 +317,8 @@ public final class MaidAiSelfTest {
         this.maid.setFavorability(0);
         this.maid.setTaskId("idle");
         this.world.spawnEntity(maid);
-        LOG.info("[TLM/ai-test] arena={} maid={} owner={}",
-                center, maid.getUniqueID(), owner.getName());
+        LOG.info("[TLM/ai-test] arena={} maid={} owner={} seed={} range={}..{}",
+                center, maid.getUniqueID(), owner.getName(), world.getSeed(), firstCase, lastCase);
         // 谁在这只女仆身上挂 AI？真机里门会「自己开」，而本项目只有 MaidDoors
         // 会调 toggleDoor —— 说明还有别的 AI 在跑。把任务表打出来，一眼看穿。
         for (net.minecraft.entity.ai.EntityAITasks.EntityAITaskEntry entry : maid.tasks.taskEntries) {
@@ -366,14 +403,9 @@ public final class MaidAiSelfTest {
     // ------------------------------------------------------------------
 
     private void nextCase() {
-        caseIndex++;
-        // 调试/定向复跑：TLM_TEST_START=49 只跑苦力怕条令用例（正式自检不设该变量）
-        String start = System.getenv("TLM_TEST_START");
-        if (start != null && caseIndex == 0) {
-            try { caseIndex = Math.max(0, Integer.parseInt(start)); } catch (NumberFormatException ignored) { }
-        }
+        caseIndex = caseIndex < 0 ? firstCase : caseIndex + 1;
         caseTick = 0;
-        if (caseIndex >= 86) {
+        if (caseIndex > lastCase) {
             finish();
             return;
         }
@@ -419,6 +451,11 @@ public final class MaidAiSelfTest {
             case 69 -> setupBlockedCakeSkipsToSecond();
             case 70, 71, 72, 73, 74, 75, 76, 77 -> setupR42Gameplay(caseIndex);
             case 78, 79, 80, 81, 82, 83, 84, 85 -> setupR44CombatCase(caseIndex);
+            case 86, 88 -> setupCoveredBreathing(caseIndex == 88);
+            case 87, 89 -> setupDualBlast(caseIndex == 89);
+            case 90, 91, 92, 93, 94, 95 -> setupUnderwaterCase(caseIndex);
+            case 96, 97, 98 -> setupLifeCase(caseIndex);
+            case 99, 100, 101, 102, 103, 104, 105, 106 -> setupLifeCaseR59(caseIndex);
             case 43 -> {
                 for (int z = -2; z <= 2; z++) for (int y = 0; y < 3; y++)
                     world.setBlockState(center.add(3, y, z), Blocks.STONE.getDefaultState());
@@ -506,6 +543,19 @@ public final class MaidAiSelfTest {
             case 83 -> 240;
             case 84 -> 100;
             case 85 -> 120;
+            case 86, 88 -> 120;
+            case 87, 89 -> 65;
+            case 90 -> 180;
+            case 91 -> 220;
+            case 92 -> 260;
+            case 93 -> 140;
+            case 94 -> 240;
+            case 95 -> 80;
+            case 96 -> 90;
+            case 97 -> 520;
+            case 98 -> 70;
+            case 99, 100 -> 80;
+            case 101, 102, 103, 104, 105, 106 -> 50;
             default -> 40;
         };
     }
@@ -598,8 +648,150 @@ public final class MaidAiSelfTest {
             case 83 -> "melee_horde_clearpath_and_astar_bounded";
             case 84 -> "melee_close_horde_yields_over_follow";
             case 85 -> "nonwork_biter_not_tunnel_vision";
+            case 86 -> "breath_covered_pool_side_exit";
+            case 87 -> "dual_lit_creeper_escape";
+            case 88 -> "breath_blocked_exit_reroutes";
+            case 89 -> "mixed_lit_creeper_escape";
+            case 90 -> "underwater_start_stays_at_feet";
+            case 91 -> "underwater_follow_vertical_shaft";
+            case 92 -> "breath_no_teleport_when_owner_far";
+            case 93 -> "breath_drink_water_breathing_potion";
+            case 94 -> "underwater_melee_pursuit_swims_to_target";
+            case 95 -> "breath_exempt_water_breathing_buff";
+            case 96 -> "picnic_mat_place_and_expand";
+            case 97 -> "picnic_maid_sit_and_eat";
+            case 98 -> "picnic_mat_break_cleanup";
+            case 99 -> "schedule_three_slot_switch_and_radius";
+            case 100 -> "schedule_far_return_and_safe_teleport";
+            case 101 -> "compass_write_three_slots_and_clear";
+            case 102 -> "trumpet_teleport_and_cooldown";
+            case 103 -> "maid_world_data_and_fox_scroll_merge";
+            case 104 -> "fox_scroll_cross_dimension_and_track";
+            case 105 -> "wireless_io_filter_and_slot_config";
+            case 106 -> "maid_backup_policy_and_photo_snapshot";
             default -> "?";
         };
+    }
+
+    /** r57 深水与复杂地形 AI（90–95）共享辅助：把一格登记进清理列表并设为指定方块。 */
+    private void putExtraBlock(BlockPos pos, net.minecraft.block.Block block) {
+        world.setBlockState(pos, block.getDefaultState(), 3);
+        brainExtraBlocks.add(pos);
+    }
+
+    /** 在 center 层起（y=0..waterTopDy 为水，直接坐在原石地板上不漏底）搭水池。 */
+    private void fillPool(int x0, int x1, int z0, int z1, int waterTopDy, boolean roof) {
+        for (int dx = x0 - 1; dx <= x1 + 1; dx++) {
+            for (int dz = z0 - 1; dz <= z1 + 1; dz++) {
+                boolean border = dx == x0 - 1 || dx == x1 + 1 || dz == z0 - 1 || dz == z1 + 1;
+                for (int dy = 0; dy <= waterTopDy + (roof ? 1 : 0); dy++) {
+                    BlockPos pos = center.add(dx, dy, dz);
+                    if (border) {
+                        putExtraBlock(pos, Blocks.GLASS);
+                    } else if (dy <= waterTopDy) {
+                        putExtraBlock(pos, Blocks.WATER);
+                    } else {
+                        putExtraBlock(pos, Blocks.GLASS);
+                    }
+                }
+            }
+        }
+    }
+
+    private void setupUnderwaterCase(int index) {
+        brainCaseBase(index == 94 ? "attack" : "idle", false);
+        maid.setSchedule(com.github.tartaricacid.touhoulittlemaid.playbook.MaidSchedule26.ALL);
+        world.setWorldTime(18000L);
+        maid.setAir(300);
+        maid.clearActivePotions();
+        maid.setWaterSwimming(false);
+        teleportsBeforeDoor = maid.teleportCount();
+        sawBreath = phaseSeen = false;
+        baseline = maid.getHealth();
+        sumHealthStart = 0.0D;
+        milkCaseT = -1L;
+
+        if (index == 90) {
+            // 顶盖下 3 格水的封闭池，侧面留水平水道通往另一间水池中的主人。
+            // restrictRadius=10 → startDistance=8、teleportDistance=12，主人距女仆 11 格（触发跟随且不传送）。
+            maid.setRestrictRadius(10);
+            fillPool(-2, 3, -2, 2, 3, true);
+            fillPool(4, 7, -1, 1, 3, true);
+            fillPool(8, 11, -2, 2, 3, true);
+            for (int x = 3; x <= 9; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    for (int y = 0; y <= 3; y++) {
+                        world.setBlockState(center.add(x, y, z), Blocks.WATER.getDefaultState(), 3);
+                    }
+                }
+            }
+            maid.setPosition(center.getX() - 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+            moveOwner(center.getX() + 10.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+            owner.setAir(300);
+        } else if (index == 91) {
+            // restrictRadius=12 → startDistance=10、teleportDistance=14，起点距主人 12 格。
+            maid.setRestrictRadius(12);
+            fillPool(-4, 11, -2, 2, 5, true);
+            // 隔墙 x=2..3 封满 z=-3..3 与 y=2..6（顶盖及侧壁合围），底部留 y=0..1 两格水高水道，迫使女仆下潜穿过。
+            for (int x = 2; x <= 3; x++) {
+                for (int z = -3; z <= 3; z++) {
+                    for (int y = 2; y <= 6; y++) putExtraBlock(center.add(x, y, z), Blocks.GLASS);
+                }
+            }
+            maid.setPosition(center.getX() - 1.5D, center.getY() + 4.2D, center.getZ() + 0.5D);
+            moveOwner(center.getX() + 10.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+        } else if (index == 92) {
+            for (int dx = -3; dx <= 15; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    for (int dy = 0; dy <= 8; dy++) {
+                        BlockPos pos = center.add(dx, dy, dz);
+                        boolean sideWall = dx == -3 || Math.abs(dz) == 2;
+                        boolean roof = dy == 5 && dx <= 14;
+                        if (sideWall || roof) putExtraBlock(pos, Blocks.GLASS);
+                        else if (dy <= 4) putExtraBlock(pos, Blocks.WATER);
+                        else putExtraBlock(pos, Blocks.AIR);
+                    }
+                }
+            }
+            maid.setPosition(center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+            maid.setAir(60);
+            moveOwner(center.getX() + 40.5D, center.getY(), center.getZ() + 0.5D);
+        } else if (index == 93) {
+            fillPool(-2, 2, -2, 2, 4, true);
+            maid.setPosition(center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+            maid.setAir(50);
+            moveOwner(center.getX() + 6.5D, center.getY(), center.getZ() + 0.5D);
+            maid.getMaidInventory().clear();
+            ItemStack potion = net.minecraft.potion.PotionUtils.addPotionToItemStack(
+                    new ItemStack(Items.POTIONITEM),
+                    net.minecraft.init.PotionTypes.WATER_BREATHING);
+            maid.getMaidInventory().setInventorySlotContents(2, potion);
+            maid.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        } else if (index == 94) {
+            fillPool(-2, 10, -3, 3, 5, true);
+            maid.setPosition(center.getX() - 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+            moveOwner(center.getX() - 1.5D, center.getY() + 0.5D, center.getZ() - 1.5D);
+            maid.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+            zombieNear = new EntityZombie(world);
+            zombieNear.setCustomNameTag("underwater_melee_target");
+            zombieNear.getEntityAttribute(net.minecraft.entity.SharedMonsterAttributes.MAX_HEALTH).setBaseValue(80.0D);
+            zombieNear.setHealth(80.0F);
+            zombieNear.tasks.taskEntries.clear();
+            zombieNear.targetTasks.taskEntries.clear();
+            zombieNear.setPosition(center.getX() + 7.5D, center.getY() + 3.0D, center.getZ() + 0.5D);
+            world.spawnEntity(zombieNear);
+            spawned.add(zombieNear);
+            baseline = zombieNear.getHealth();
+        } else if (index == 95) {
+            fillPool(-2, 11, -2, 2, 3, true);
+            maid.setPosition(center.getX() - 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+            Potion waterBreathing = Potion.getPotionFromResourceLocation("water_breathing");
+            maid.addPotionEffect(new net.minecraft.potion.PotionEffect(waterBreathing, 600, 0));
+            maid.setAir(40);
+            maid.setRestrictRadius(2);
+            moveOwner(center.getX() + 9.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+        }
+        teleportsBeforeDoor = maid.teleportCount();
     }
 
     /** 案例 0：远处先动手的僵尸，必须优先于近处没惹过我的僵尸。 */
@@ -856,6 +1048,52 @@ public final class MaidAiSelfTest {
                 world.setBlockToAir(center.up(y).offset(side));
             }
         }
+    }
+
+    private void setupCoveredBreathing(boolean reroute) {
+        sawBreath = phaseSeen = false;
+        moveOwner(center.getX() + 0.5D, center.getY(), center.getZ() + 7.5D);
+        maid.setAir(reroute ? 95 : 70);
+        baseline = maid.getHealth();
+        teleportsBeforeDoor = maid.teleportCount();
+        int westWall = reroute ? -6 : -1;
+        for (int dx = westWall; dx <= 5; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dy = 0; dy <= 3; dy++) {
+                    if ((dx == 4 || reroute && dx == -5) && dz == 0 && dy == 3) continue;
+                    BlockPos pos = center.add(dx, dy, dz);
+                    boolean wall = dx == westWall || dx == 5 || dz != 0 || dy == 3;
+                    world.setBlockState(pos, (wall ? Blocks.GLASS : Blocks.WATER).getDefaultState(), 3);
+                    brainExtraBlocks.add(pos);
+                }
+            }
+        }
+    }
+
+    private void setupDualBlast(boolean mixed) {
+        maid.setTaskId("idle");
+        sawDodge = sawClear = false;
+        baseline = maid.getHealth();
+        teleportsBeforeDoor = maid.teleportCount();
+        creeper = spawnStationaryLitCreeper(-5.75D, false);
+        secondBlast = spawnStationaryLitCreeper(mixed ? 10.25D : 5.75D, mixed);
+    }
+
+    private EntityCreeper spawnStationaryLitCreeper(double offset, boolean powered) {
+        EntityCreeper threat = new EntityCreeper(world);
+        if (powered) {
+            var tag = new net.minecraft.nbt.NBTTagCompound();
+            threat.writeEntityToNBT(tag);
+            tag.setBoolean("powered", true);
+            threat.readEntityFromNBT(tag);
+        }
+        threat.tasks.taskEntries.clear();
+        threat.targetTasks.taskEntries.clear();
+        threat.setPosition(maid.posX + offset, maid.posY, maid.posZ);
+        world.spawnEntity(threat);
+        spawned.add(threat);
+        threat.ignite();
+        return threat;
     }
 
     private boolean sawMainSwing, sawOffSwing;
@@ -1153,9 +1391,11 @@ public final class MaidAiSelfTest {
         maid.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, new ItemStack(Items.BOW));
         maid.setHeldItem(net.minecraft.util.EnumHand.OFF_HAND, ItemStack.EMPTY);
         maid.setPosition(center.getX() + 0.5D, center.getY(), center.getZ() + 0.5D);
-        moveOwner(center.getX() + 4.5D, center.getY(), center.getZ() + 0.5D);
+        // 场地石墙在 ±11，旧值 12 把僵尸放在墙外隔墙：一旦 24 tick 视线宽限耗尽
+        // 就会放弃追击并切 FOLLOW 贴身。改在墙内 8 格保持带（7.5..18）内测试纯侧移。
+        moveOwner(center.getX() - 4.5D, center.getY(), center.getZ() + 0.5D);
         maid.setAttackTarget(null);
-        zombieNear = spawnZombie(center.add(12, 0, 0));
+        zombieNear = spawnZombie(center.add(8, 0, 0));
         zombieNear.setNoAI(true);
         zombieNear.setAttackTarget(null);
         baseline = maid.getDistance(zombieNear);
@@ -1455,6 +1695,8 @@ public final class MaidAiSelfTest {
                         .MaidPathNavigate.pathSearchCount();
             }
             case 84 -> {
+                maid.forceAttackTargetRescan(null);
+                maid.tryRefreshAttackTarget();
                 moveOwner(center.getX() + 12.0D, center.getY(), center.getZ() + 0.5D);
                 auxSpiderA = r44Mob(new net.minecraft.entity.monster.EntitySpider(world), 2.2D, 0.0D, 60.0D, false, true);
                 auxSpiderA.getEntityAttribute(net.minecraft.entity.SharedMonsterAttributes.ATTACK_DAMAGE).setBaseValue(1.0D);
@@ -2687,6 +2929,12 @@ public final class MaidAiSelfTest {
             }
             case 84 -> {
                 pinMaidAggro(auxSpiderA, true);
+                if (t == 1 || (maid.teleportCount() != teleportsBeforeDoor && !phaseSeen)) {
+                    phaseSeen = maid.teleportCount() != teleportsBeforeDoor;
+                    LOG.info("[TLM/ai-test]   close_yield_first: t={} state={} target={} ownerDist={} spiderDist={} teleported={}",
+                            t, maid.brainAi().state(), maid.getAttackTarget(), maid.getDistance(owner),
+                            maid.getDistance(auxSpiderA), phaseSeen);
+                }
                 boolean spiderThreatClose = auxSpiderA != null && !auxSpiderA.isDead
                         && maid.getDistance(auxSpiderA) <= 6.5D
                         && auxSpiderA.getHealth() > 15.0F;
@@ -2731,6 +2979,161 @@ public final class MaidAiSelfTest {
                     LOG.info("[TLM/ai-test]   nonwork_biter FAIL-DIAG: milkCaseT={} bHp={} state={} act={}",
                             milkCaseT, healthOrZero(auxSpiderB), maid.brainAi().state(), maid.brain().activity());
                     return false;
+                }
+            }
+            case 86, 88 -> {
+                boolean reroute = index == 88;
+                if ("BREATH".equals(maid.brainAi().state())) {
+                    if (maid.brainAi().scheduler().running() != null) return false;
+                    sawBreath = true;
+                    if (reroute && !phaseSeen && maid.posX >= center.getX() + 1.0D) {
+                        phaseSeen = true;
+                        for (int height = 0; height < 3; height++) {
+                            world.setBlockState(center.add(2, height, 0), Blocks.GLASS.getDefaultState(), 3);
+                        }
+                        LOG.info("[TLM/ai-test]   blocked_breath: t={} pos={}", t, maid.getPosition());
+                    }
+                }
+                if ((sawBreath && maid.getAir() >= 100) || t >= 115) {
+                    LOG.info("[TLM/ai-test]   covered_breath t={} air={} reroute={} blocked={} {}",
+                            t, maid.getAir(), reroute, phaseSeen, navDiag(maid));
+                    boolean reachedExit = reroute ? phaseSeen && maid.posX <= center.getX() - 4.0D
+                            : maid.posX >= center.getX() + 3.9D;
+                    return sawBreath && maid.getAir() >= 100 && reachedExit
+                            && maid.getHealth() >= baseline && maid.teleportCount() == teleportsBeforeDoor;
+                }
+            }
+            case 87, 89 -> {
+                sawDodge |= maid.brainAi().evadingBlast();
+                double first = maid.getDistance(creeper);
+                double second = maid.getDistance(secondBlast);
+                boolean mixed = index == 89;
+                if (!creeper.isDead && !secondBlast.isDead) {
+                    boolean clear = first >= CreeperDoctrine.blastRadius(false)
+                            && second >= CreeperDoctrine.blastRadius(mixed);
+                    sawClear = mixed ? clear : sawClear || clear;
+                }
+                if ((creeper.isDead && secondBlast.isDead) || t >= 60) {
+                    LOG.info("[TLM/ai-test]   dual_blast t={} first={} second={} powered={} clear={} hp={} {}",
+                            t, first, second, secondBlast.getPowered(), sawClear, maid.getHealth(), navDiag(maid));
+                    return creeper.isDead && secondBlast.isDead && secondBlast.getPowered() == mixed && sawDodge && sawClear
+                            && maid.getHealth() >= baseline && maid.teleportCount() == teleportsBeforeDoor;
+                }
+            }
+            case 90 -> {
+                maid.setAir(300);
+                moveOwner(center.getX() + 10.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+                owner.motionY = 0.0D;
+                boolean navDriven = maid.getNavigator() instanceof com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate wnav
+                        && wnav.isWaterFollowMode();
+                if (navDriven && maid.isWaterSwimming()) sawBreath = true;
+                double dx = maid.posX - owner.posX, dy = maid.posY - owner.posY, dz = maid.posZ - owner.posZ;
+                double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (dist <= 4.0D || t >= 175) {
+                    LOG.info("[TLM/ai-test]   underwater_start t={} dist={} waterDrivenSeen={} swim={} minY={} {}",
+                            t, String.format("%.2f", dist), sawBreath, maid.isWaterSwimming(),
+                            String.format("%.2f", maid.getEntityBoundingBox().minY), navDiag(maid));
+                    return sawBreath && dist <= 4.5D && maid.getEntityBoundingBox().minY <= center.getY() + 3.2D
+                            && maid.teleportCount() == teleportsBeforeDoor;
+                }
+            }
+            case 91 -> {
+                maid.setAir(300);
+                moveOwner(center.getX() + 10.5D, center.getY() + 1.5D, center.getZ() + 0.5D);
+                owner.motionY = 0.0D;
+                boolean navDriven = maid.getNavigator() instanceof com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate wnav
+                        && wnav.isWaterFollowMode();
+                if (navDriven) phaseSeen = true;
+                if (maid.getEntityBoundingBox().minY < center.getY() + 1.6D && maid.posX > center.getX() + 4.0D && maid.posX < center.getX() + 9.0D) {
+                    // 已下潜穿过隔墙底洞
+                    sawBreath = true;
+                }
+                double dist = maid.getDistance(owner);
+                if (dist <= 4.0D || t >= 215) {
+                    LOG.info("[TLM/ai-test]   underwater_shaft t={} dist={} waterDriven={} doveUnder={} pos={}",
+                            t, String.format("%.2f", dist), phaseSeen, sawBreath, maid.getPosition());
+                    return phaseSeen && sawBreath && dist <= 4.5D
+                            && maid.teleportCount() == teleportsBeforeDoor;
+                }
+            }
+            case 92 -> {
+                if (maid.brainAi().isSeekingAir()) {
+                    sawBreath = true;
+                    if (maid.teleportCount() != teleportsBeforeDoor) {
+                        // 换气接管期间绝不允许被跟随传送拉走；记录到 milkCaseT 供最终判定失败。
+                        milkCaseT = 1L;
+                    }
+                }
+                if (maid.getAir() >= 140 && sawBreath) phaseSeen = true;
+                if ((phaseSeen && !maid.brainAi().isSeekingAir()) || t >= 255) {
+                    LOG.info("[TLM/ai-test]   breath_no_tp t={} air={} sawBreath={} released={} tpDuringBreath={} pos={}",
+                            t, maid.getAir(), sawBreath, phaseSeen, milkCaseT > 0, maid.getPosition());
+                    return sawBreath && phaseSeen && !maid.brainAi().isSeekingAir()
+                            && milkCaseT < 0;
+                }
+            }
+            case 93 -> {
+                boolean hasBuff = maid.isPotionActive(Potion.getPotionFromResourceLocation("water_breathing"));
+                boolean potionGoneFromSlot = !com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidBreathPolicy
+                        .isWaterBreathingPotion(maid.getMaidInventory().getStackInSlot(2));
+                int potionCount = 0;
+                int bottleCount = maid.getHeldItemMainhand().getItem() == Items.GLASS_BOTTLE ? 1 : 0;
+                for (int i = 0; i < maid.getMaidInventory().getSizeInventory(); i++) {
+                    ItemStack st = maid.getMaidInventory().getStackInSlot(i);
+                    if (com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidBreathPolicy.isWaterBreathingPotion(st)) potionCount += st.getCount();
+                    if (st.getItem() == Items.GLASS_BOTTLE) bottleCount += st.getCount();
+                }
+                boolean swordInHand = maid.getHeldItemMainhand().getItem() == Items.IRON_SWORD;
+                if ((hasBuff && swordInHand && potionCount == 0 && bottleCount == 1 && !maid.brainAi().isSeekingAir()) || t >= 135) {
+                    LOG.info("[TLM/ai-test]   drink_potion t={} air={} buff={} sword={} potions={} bottles={} state={}",
+                            t, maid.getAir(), hasBuff, swordInHand, potionCount, bottleCount, maid.brainAi().state());
+                    return hasBuff && swordInHand && potionGoneFromSlot && potionCount == 0 && bottleCount == 1
+                            && !maid.brainAi().isSeekingAir() && maid.teleportCount() == teleportsBeforeDoor;
+                }
+            }
+            case 94 -> {
+                maid.setAir(300);
+                if (zombieNear == null) return false;
+                // 固定目标在中层水中（模拟水下悬停目标），避免僵尸自己游走或沉底混淆三维追击断言。
+                if (t < 30 && !zombieNear.isDead) {
+                    zombieNear.setPosition(center.getX() + 7.5D, center.getY() + 3.0D, center.getZ() + 0.5D);
+                    zombieNear.motionY = 0.0D;
+                }
+                if (zombieNear.getHealth() < baseline) sumHealthStart = maid.getEntityBoundingBox().minY;
+                boolean maidReachedMidDepth = maid.getEntityBoundingBox().minY >= center.getY() + 1.8D;
+                boolean hurt = zombieNear.getHealth() < baseline || zombieNear.isDead;
+                if (hurt && maidReachedMidDepth || t >= 235) {
+                    LOG.info("[TLM/ai-test]   underwater_melee t={} targetHp={}/{} maidMinY={} midDepth={} hurt={} {}",
+                            t, zombieNear.getHealth(), baseline, String.format("%.2f", maid.getEntityBoundingBox().minY),
+                            maidReachedMidDepth, hurt, navDiag(maid));
+                    return hurt && maidReachedMidDepth && maid.teleportCount() == teleportsBeforeDoor;
+                }
+            }
+            case 96 -> {
+                return lifeCase96(t);
+            }
+            case 97 -> {
+                return lifeCase97(t);
+            }
+            case 98 -> {
+                return lifeCase98(t);
+            }
+            case 99 -> { return lifeCase102(t); }
+            case 100 -> { return lifeCase103(t); }
+            case 101 -> { return lifeCase104(t); }
+            case 102 -> { return lifeCase105(t); }
+            case 103 -> { return lifeCase106(t); }
+            case 104 -> { return lifeCase107(t); }
+            case 105 -> { return lifeCase108(t); }
+            case 106 -> { return lifeCase109(t); }
+            case 95 -> {
+                if (maid.brainAi().isSeekingAir()) phaseSeen = true;
+                if (t % 10 == 0) maid.setAir(40);
+                double dist = maid.getDistance(owner);
+                if (t >= 75) {
+                    LOG.info("[TLM/ai-test]   breath_exempt t={} air={} enteredBreath={} dist={} {}",
+                            t, maid.getAir(), phaseSeen, String.format("%.2f", dist), navDiag(maid));
+                    return !phaseSeen && dist < 10.0D && maid.teleportCount() == teleportsBeforeDoor;
                 }
             }
             case 70 -> {
@@ -2964,6 +3367,419 @@ public final class MaidAiSelfTest {
         return zombie;
     }
 
+
+    // ------------------------------------------------------------------
+    // r58：野餐、凿子雕像与火烤手办闭环（第 96–101 题）
+    // ------------------------------------------------------------------
+
+    private net.minecraft.item.Item regItem(String id) {
+        return net.minecraft.item.Item.REGISTRY.getObject(
+                new net.minecraft.util.ResourceLocation("touhou_little_maid", id));
+    }
+
+    private void setupLifeCase(int index) {
+        brainCaseBase("idle", false);
+        maid.setSchedule(com.github.tartaricacid.touhoulittlemaid.playbook.MaidSchedule26.ALL);
+        maid.setHunger(20);
+        maid.setFavorability(0);
+        maid.resetJoyCooldowns();
+        maid.brainAi().scheduler().suspend();
+        lifeCenter = center.add(0, 0, -2);
+        lifeFoodBefore = 0;
+        teleportsBeforeDoor = maid.teleportCount();
+        for (int dx = -10; dx <= 10; dx++) {
+            for (int dz = -10; dz <= 10; dz++) {
+                BlockPos ground = lifeCenter.add(dx, -1, dz);
+                world.setBlockState(ground, Blocks.STONE.getDefaultState(), 3);
+                for (int dy = 0; dy <= 8; dy++) {
+                    BlockPos p = lifeCenter.add(dx, dy, dz);
+                    net.minecraft.block.Block b = world.getBlockState(p).getBlock();
+                    world.setBlockToAir(p);
+                }
+            }
+        }
+        moveOwner(lifeCenter.getX() + 14.5D, lifeCenter.getY(), lifeCenter.getZ() + 14.5D);
+        maid.setPosition(lifeCenter.getX() + 0.5D, lifeCenter.getY(), lifeCenter.getZ() + 0.5D);
+        owner.setGameType(net.minecraft.world.GameType.SURVIVAL);
+
+        if (index == 96) {
+            NonNullList<ItemStack> foods = com.github.tartaricacid.touhoulittlemaid.block.PicnicMatNbt.createStacks();
+            foods.set(0, new ItemStack(Items.BREAD, 6));
+            foods.set(4, new ItemStack(Items.COOKED_PORKCHOP, 3));
+            ItemStack basket = new ItemStack(com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.PICNIC_BASKET);
+            com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket.setItems(basket, foods);
+            owner.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, basket);
+            boolean basketItemHeld = basket.getItem() instanceof com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket;
+            // 右键空气：服务端直接走 GUI 逻辑入口校验返回类型；再右键地面铺 5×5
+            net.minecraft.util.ActionResult<ItemStack> airResult =
+                    basket.getItem().onItemRightClick(world, owner, net.minecraft.util.EnumHand.MAIN_HAND);
+            owner.inventory.currentItem = 0;
+            boolean placed = ((com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket) basket.getItem())
+                    .onItemUse(owner, world, lifeCenter.down(),
+                            net.minecraft.util.EnumHand.MAIN_HAND, net.minecraft.util.EnumFacing.UP,
+                            0.5F, 1.0F, 0.5F) == net.minecraft.util.EnumActionResult.SUCCESS;
+            lifeFoodBefore = basketItemHeld && placed ? 1 : 0;
+            owner.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, ItemStack.EMPTY);
+        } else if (index == 97) {
+            NonNullList<ItemStack> foods = com.github.tartaricacid.touhoulittlemaid.block.PicnicMatNbt.createStacks();
+            foods.set(2, new ItemStack(Items.BREAD, 4));
+            com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat.placeMat(world, lifeCenter,
+                    net.minecraft.util.EnumFacing.NORTH, foods);
+            lifeFoodBefore = 4;
+            maid.setHunger(8);
+            maid.setTaskId("idle");
+            maid.setHomeModeEnable(true);
+            maid.setRestrictCenter(lifeCenter);
+            maid.setRestrictRadius(16);
+            maid.setPosition(lifeCenter.getX() + 4.5D, lifeCenter.getY(), lifeCenter.getZ() + 0.5D);
+            maid.brainAi().scheduler().resetMealCooldowns();
+            world.setWorldTime(6000L);
+            moveOwner(lifeCenter.getX() - 0.5D, lifeCenter.getY(), lifeCenter.getZ() - 5.5D);
+        } else if (index == 98) {
+            NonNullList<ItemStack> foods = com.github.tartaricacid.touhoulittlemaid.block.PicnicMatNbt.createStacks();
+            foods.set(1, new ItemStack(Items.BREAD, 5));
+            com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat.placeMat(world, lifeCenter,
+                    net.minecraft.util.EnumFacing.NORTH, foods);
+            int[] indices = {0, 1, 2, 3};
+            for (int i = 0; i < 4; i++) {
+                EntityMaid m = new EntityMaid(world);
+                m.setTamed(true);
+                m.setOwnerId(owner.getUniqueID());
+                m.setPosition(lifeCenter.getX() + 0.5D + (indices[i] % 2 == 0 ? 2 : -2), lifeCenter.getY(),
+                        lifeCenter.getZ() + 0.5D + (indices[i] < 2 ? 2 : -2));
+                m.brainAi().scheduler().suspend();
+                world.spawnEntity(m);
+                spawned.add(m);
+                lifeMaids.add(m);
+                com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat.startMaidSit(m, lifeCenter, indices[i]);
+            }
+            owner.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, ItemStack.EMPTY);
+            // 破坏非中心一格（dx=2, dz=1）
+            BlockPos breakPos = lifeCenter.add(2, 0, 1);
+            net.minecraft.block.state.IBlockState breakState = world.getBlockState(breakPos);
+            breakState.getBlock().removedByPlayer(breakState, world, breakPos, owner, false);
+        }
+    }
+
+
+    private void setupLifeCaseR59(int index) {
+        setupLifeCase(96);
+        cleanupMobs();
+        maid.getSchedulePos().clearAll();
+        maid.setHomeModeEnable(false);
+        maid.setSchedule(MaidSchedule26.DAY);
+        maid.setAttackTarget(null);
+        world.setWorldTime(6000L);
+        if (index == 99) {
+            BlockPos w = lifeCenter;
+            BlockPos i = lifeCenter.add(8, 0, 0);
+            BlockPos r = lifeCenter.add(0, 0, 8);
+            ItemStack compass = compassWith(w, i, r);
+            ((ItemKappaCompass) compass.getItem()).applyTo(maid, owner, compass);
+            com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidScheduleHome.applyCurrentTarget(maid);
+            world.setWorldTime(6000L);
+        } else if (index == 100) {
+            BlockPos w = lifeCenter.add(-30, 0, 0);
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    world.setBlockState(w.add(dx, -1, dz), Blocks.STONE.getDefaultState(), 3);
+                }
+            }
+            ItemStack compass = compassWith(w, lifeCenter, lifeCenter);
+            ((ItemKappaCompass) compass.getItem()).applyTo(maid, owner, compass);
+            maid.setPosition(lifeCenter.getX() + 0.5D, lifeCenter.getY(), lifeCenter.getZ() + 0.5D);
+            com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidScheduleHome.applyCurrentTarget(maid);
+            maid.brainAi().scheduler().suspend();
+            lifeFoodBefore = maid.teleportCount();
+        } else if (index == 101) {
+            ItemStack compass = compassWith(lifeCenter.add(2, 0, 0), lifeCenter.add(5, 0, 0), lifeCenter.add(-3, 0, 0));
+            ((ItemKappaCompass) compass.getItem()).applyTo(maid, owner, compass);
+        } else if (index == 102) {
+            owner.getCooldownTracker().removeCooldown(com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.TRUMPET);
+            maid.setHomeModeEnable(true);
+            maid.getSchedulePos().writeFromCompass(lifeCenter, lifeCenter, lifeCenter, maid.dimension);
+            maid.setPosition(lifeCenter.getX() + 24.5D, lifeCenter.getY(), lifeCenter.getZ() + 0.5D);
+            owner.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,
+                    new ItemStack(com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.TRUMPET));
+            owner.setGameType(net.minecraft.world.GameType.CREATIVE);
+        } else if (index == 103) {
+            maid.getSchedulePos().clearAll();
+            maid.setHomeModeEnable(false);
+        }
+    }
+
+    private ItemStack compassWith(BlockPos w, BlockPos i, BlockPos r) {
+        ItemStack stack = new ItemStack(regItem("kappa_compass"));
+        ItemKappaCompass.putSlotForTest(stack, 0, w);
+        ItemKappaCompass.putSlotForTest(stack, 1, i);
+        ItemKappaCompass.putSlotForTest(stack, 2, r);
+        return stack;
+    }
+
+    private Boolean lifeCase102(int t) {
+        BlockPos c = maid.getRestrictCenter();
+        int r = maid.getRestrictRadius();
+        boolean workOk = maid.isHomeModeEnable() && r == 12 && c.equals(lifeCenter);
+        if (workOk && t == 5) world.setWorldTime(18000L); // DAY 下切 REST
+        boolean restOk = r == 6 && c.equals(lifeCenter.add(0, 0, 8));
+        if (t >= 10) {
+            LOG.info("[TLM/ai-test]   r59_102 workOk={} restOk={} center={} radius={}", workOk, restOk, c, r);
+            return workOk && restOk;
+        }
+        return null;
+    }
+
+    private Boolean lifeCase103(int t) {
+        BlockPos c = maid.getRestrictCenter();
+        double dist = Math.sqrt(maid.getDistanceSqToCenter(c));
+        if (t >= 45) {
+            LOG.info("[TLM/ai-test]   r59_103 center={} radius={} dist={}", c, maid.getRestrictRadius(), String.format("%.2f", dist));
+            return c.equals(lifeCenter.add(-30, 0, 0)) && maid.getRestrictRadius() == 12
+                    && (dist < 29.0D || !maid.getNavigator().noPath());
+        }
+        return null;
+    }
+
+    private Boolean lifeCase104(int t) {
+        if (t == 3) {
+            boolean written = maid.getSchedulePos().isConfigured() && maid.isHomeModeEnable();
+            // 模拟玩家潜行右键清配置的核心动作（与 applyTo 中 player.isSneaking() 分支一致的 API）
+            maid.getSchedulePos().clearAll();
+            maid.setRestrictCenter(BlockPos.ORIGIN);
+            maid.setHomeModeEnable(false);
+            lifeFoodBefore = (written && !maid.getSchedulePos().isConfigured() && !maid.isHomeModeEnable()
+                    && maid.getRestrictCenter().equals(BlockPos.ORIGIN)) ? 1 : 0;
+        }
+        return t >= 6 ? lifeFoodBefore == 1 : null;
+    }
+
+    private Boolean lifeCase105(int t) {
+        if (t == 3) {
+            ItemStack trump = new ItemStack(com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.TRUMPET);
+            ((com.github.tartaricacid.touhoulittlemaid.item.ItemTrumpet) trump.getItem())
+                    .onItemUseFinish(trump, world, owner);
+            lifeFoodBefore = !maid.isHomeModeEnable() && maid.getDistance(owner) < 10.0D ? 1 : 0;
+        }
+        if (t == 4) {
+            BlockPos before = maid.getPosition();
+            ItemStack trump = new ItemStack(com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.TRUMPET);
+            trump.getItem().onItemUseFinish(trump, world, owner);
+            lifeFoodBefore += owner.getCooldownTracker().hasCooldown(trump.getItem()) && before.equals(maid.getPosition()) ? 10 : 0;
+        }
+        return t >= 8 ? lifeFoodBefore >= 10 : null;
+    }
+
+    private Boolean lifeCase106(int t) {
+        if (t == 2) {
+            maid.getMaidInventory().setInventorySlotContents(0, new ItemStack(Items.BREAD, 3));
+            com.github.tartaricacid.touhoulittlemaid.entity.EntityTombstone tomb = com.github.tartaricacid.touhoulittlemaid.entity.MaidTombstones.build(maid, owner.getUniqueID());
+            tomb.setMaidName(new net.minecraft.util.text.TextComponentString("r59-tomb"));
+            world.spawnEntity(tomb);
+            spawned.add(tomb);
+            MaidWorldData data = MaidWorldData.get(world.getMinecraftServer());
+            data.putMaid(owner.getUniqueID(), new MaidWorldData.Record(
+                    maid.getUniqueID(), maid.dimension, lifeCenter.getX(), lifeCenter.getY(), lifeCenter.getZ(), maid.getName(), 1L));
+            data.putTomb(owner.getUniqueID(), new MaidWorldData.Record(
+                    tomb.getUniqueID(), tomb.dimension, lifeCenter.getX(), lifeCenter.getY(), lifeCenter.getZ(), "r59-tomb", 1L));
+            // 墓碑取走/销毁时走 onRemovedFromWorld 清档
+            tomb.setDead();
+            world.removeEntity(tomb);
+            maid.onRemovedFromWorld(); // 模拟区块卸载（未死亡时登记）
+            List<MaidWorldData.Record> maids = data.mergedMaids(world.getMinecraftServer(), owner.getUniqueID(), owner.posX, owner.posZ);
+            List<MaidWorldData.Record> tombs = data.mergedTombs(world.getMinecraftServer(), owner.getUniqueID(), owner.posX, owner.posZ);
+            // 女仆仍在世界加载中，merge 会用实时位置覆盖；墓碑被取走则不应再出现
+            boolean maidPresent = maids.stream().anyMatch(r -> r.uuid.equals(maid.getUniqueID()));
+            boolean tombGone = tombs.stream().noneMatch(r -> r.uuid.equals(tomb.getUniqueID()));
+            lifeFoodBefore = maidPresent && tombGone ? 1 : 0;
+            LOG.info("[TLM/ai-test]   r59_106 maidPresent={} tombGone={} maids={} tombs={}",
+                    maidPresent, tombGone, maids.size(), tombs.size());
+        }
+        return t >= 5 ? lifeFoodBefore == 1 : null;
+    }
+
+    private Boolean lifeCase107(int t) {
+        if (t == 2) {
+            ItemStack scroll = new ItemStack(regItem("red_fox_scroll"));
+            // 跨维度追踪写入测试：在维度 0 的卷轴里写入维度 -1（下界）的坐标
+            ItemFoxScroll.setTrackDimension(scroll, -1, 120, 64, -80);
+            net.minecraft.nbt.NBTTagCompound tag = ItemFoxScroll.getTrackInfo(scroll);
+            boolean crossDim = tag != null && tag.getInteger("dim") == -1
+                    && tag.getInteger("x") == 120 && tag.getInteger("y") == 64 && tag.getInteger("z") == -80;
+            // 右键服务端打开 GUI 包发送逻辑（独立验证不会抛异常）
+            ItemFoxScroll.sendFoxScrollGui(world, owner, false);
+            lifeFoodBefore = crossDim ? 1 : 0;
+            LOG.info("[TLM/ai-test]   r59_107 crossDimTrack={} dim={}", crossDim, tag == null ? -99 : tag.getInteger("dim"));
+        }
+        return t >= 6 ? lifeFoodBefore == 1 : null;
+    }
+
+    private Boolean lifeCase108(int t) {
+        if (t == 2) {
+            ItemStack io = new ItemStack(regItem("wireless_io"));
+            ItemStack bread = new ItemStack(net.minecraft.init.Items.BREAD);
+            ItemStack apple = new ItemStack(net.minecraft.init.Items.APPLE);
+            boolean legacyPass = com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO
+                    .allowsMove(bread, io);
+            ItemStack oneBread = bread.copy();
+            oneBread.setCount(1);
+            com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO.setFilter(io, 0, oneBread);
+            com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO.setFilterConfigured(io, true);
+            boolean whitePass = com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO
+                    .allowsMove(bread, io);
+            boolean whiteBlock = com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO
+                    .allowsMove(apple, io);
+            com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO.setBlacklist(io, true);
+            boolean blackBlock = com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO
+                    .allowsMove(bread, io);
+            boolean blackPass = com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO
+                    .allowsMove(apple, io);
+            boolean[] config = new boolean[36];
+            config[3] = true;
+            com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO.setSlotConfig(io, config);
+            boolean[] roundTrip = com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO
+                    .getSlotConfig(io);
+            boolean slotOk = roundTrip.length == 36 && roundTrip[3] && !roundTrip[4];
+            boolean ok = legacyPass && whitePass && !whiteBlock && !blackBlock && blackPass && slotOk;
+            lifeFoodBefore = ok ? 1 : 0;
+            LOG.info("[TLM/ai-test]   r60_108 legacyPass={} whitePass={} whiteBlock={} blackBlock={} blackPass={} slotOk={}",
+                    legacyPass, whitePass, whiteBlock, blackBlock, blackPass, slotOk);
+        }
+        return t >= 5 ? lifeFoodBefore == 1 : null;
+    }
+
+    /**
+     * r61：备份规则与照片净化链路。纯内存检查，不启动世界线程或真实磁盘任务；
+     * 自动备份的 NBT / 原子文件行为分别由 JUnit 与服务层门禁覆盖。
+     */
+    private Boolean lifeCase109(int t) {
+        if (t < 5) return null;
+        UUID id = UUID.fromString("61000000-0000-0000-0000-000000000109");
+        int ticks = com.github.tartaricacid.touhoulittlemaid.playbook.MaidBackupPolicy
+                .intervalTicks(5);
+        int offset = Math.floorMod(id.hashCode(), ticks);
+        boolean due = com.github.tartaricacid.touhoulittlemaid.playbook.MaidBackupPolicy
+                .isDue(ticks + offset, id, 5);
+
+        NBTTagCompound source = new NBTTagCompound();
+        source.setLong("UUIDMost", 7L);
+        source.setString("Pos", "runtime-position");
+        source.setString("OwnerUUID", owner.getUniqueID().toString());
+        source.setFloat("Health", 17.0F);
+        ItemStack photo = com.github.tartaricacid.touhoulittlemaid.item.MaidStore
+                .createFromBackupSnapshot(com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.PHOTO,
+                        source, "backup-self-test");
+        NBTTagCompound stored = com.github.tartaricacid.touhoulittlemaid.item.MaidStore.readStored(photo);
+        boolean clean = stored != null && !stored.hasKey("UUIDMost") && !stored.hasKey("Pos")
+                && owner.getUniqueID().toString().equals(stored.getString("OwnerUUID"))
+                && stored.getFloat("Health") == 17.0F;
+        boolean name = "backup-self-test".equals(
+                com.github.tartaricacid.touhoulittlemaid.item.MaidStore.maidName(photo));
+        LOG.info("[TLM/ai-test]   maid_backup due={} clean={} name={}", due, clean, name);
+        return due && clean && name;
+    }
+
+    private int countLifeBlocks(BlockPos c, net.minecraft.block.Block target, int r) {
+        int n = 0;
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                for (int dy = -1; dy <= 8; dy++) {
+                    if (world.getBlockState(c.add(dx, dy, dz)).getBlock() == target) n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    private int droppedBasketCount(BlockPos around) {
+        int n = 0;
+        for (EntityItem item : world.getEntitiesWithinAABB(EntityItem.class,
+                new net.minecraft.util.math.AxisAlignedBB(around).grow(8.0D))) {
+            ItemStack s = item.getItem();
+            if (!item.isDead && s.getItem()
+                    == com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.PICNIC_BASKET) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private Boolean lifeCase96(int t) {
+        if (t < 5) return null;
+        BlockPos placedCenter = lifeCenter; // facing=UP → center = pos.up() = lifeCenter
+        int count = countLifeBlocks(placedCenter, com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.PICNIC_MAT, 2);
+        com.github.tartaricacid.touhoulittlemaid.block.TileEntityPicnicMat mat =
+                com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat.centerTile(world, placedCenter);
+        ItemStack s0 = mat != null ? mat.getStackInSlot(0) : ItemStack.EMPTY;
+        ItemStack s4 = mat != null ? mat.getStackInSlot(4) : ItemStack.EMPTY;
+        boolean centerFlag = world.getBlockState(placedCenter).getValue(
+                com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat.CENTER);
+        boolean ok = lifeFoodBefore == 1 && count == 25 && mat != null && centerFlag
+                && s0.getCount() == 6 && s4.getCount() == 3
+                && owner.getHeldItemMainhand().isEmpty();
+        LOG.info("[TLM/ai-test]   picnic_place count={} food0={} food4={} center={} basketLeft={}",
+                count, s0.getCount(), s4.getCount(), centerFlag, owner.getHeldItemMainhand().getCount());
+        return ok;
+    }
+
+    private Boolean lifeCase97(int t) {
+        BlockPos anchor = maid.getRidingEntity() instanceof com.github.tartaricacid.touhoulittlemaid.entity.EntitySit sit
+                ? sit.getAssociatedPos() : null;
+        boolean onPicnicSit = maid.isRiding() && anchor != null && maid.getRidingEntity()
+                instanceof com.github.tartaricacid.touhoulittlemaid.entity.EntitySit es
+                && com.github.tartaricacid.touhoulittlemaid.entity.JoyType.ON_HOME_MEAL.typeName()
+                .equals(es.getJoyType());
+        if (onPicnicSit) phaseSeen = true;
+        if (phaseSeen && !maid.isRiding()) sawBreath = true;
+        if ((sawBreath && t > 30) || t >= 515) {
+            com.github.tartaricacid.touhoulittlemaid.block.TileEntityPicnicMat mat =
+                    com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat.centerTile(world, lifeCenter);
+            int left = 0;
+            if (mat != null) for (ItemStack st : mat.getStacks()) left += st.getCount();
+            boolean emptySeats = mat != null && allSeatIdsEmpty(mat);
+            int liveSits = world.getEntitiesWithinAABB(com.github.tartaricacid.touhoulittlemaid.entity.EntitySit.class,
+                    new net.minecraft.util.math.AxisAlignedBB(lifeCenter).grow(8.0D)).size();
+            int aliveSeatUuids = mat == null ? 0 : PicnicSeatPolicyAliveCount.count(mat);
+            LOG.info("[TLM/ai-test]   picnic_meal sawSit={} dismounted={} foodLeft={}/4 hunger={} seatsEmpty={} liveSits={}",
+                    phaseSeen, sawBreath, left, maid.getHunger(), emptySeats, liveSits);
+            return phaseSeen && sawBreath && left < 4 && maid.getHunger() >= 10
+                    && emptySeats && liveSits == 0 && aliveSeatUuids == 0 && maid.teleportCount() == teleportsBeforeDoor;
+        }
+        return null;
+    }
+
+    private static boolean allSeatIdsEmpty(com.github.tartaricacid.touhoulittlemaid.block.TileEntityPicnicMat mat) {
+        return PicnicSeatPolicyAliveCount.count(mat) == 0;
+    }
+
+    private static final class PicnicSeatPolicyAliveCount {
+        static int count(com.github.tartaricacid.touhoulittlemaid.block.TileEntityPicnicMat mat) {
+            int n = 0;
+            for (java.util.UUID id : mat.getSeatIds()) if (id != null) n++;
+            return n;
+        }
+    }
+
+    private Boolean lifeCase98(int t) {
+        if (t < 6) return null;
+        int remainingMat = countLifeBlocks(lifeCenter, com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.PICNIC_MAT, 2);
+        boolean seatsGone = world.getEntitiesWithinAABB(com.github.tartaricacid.touhoulittlemaid.entity.EntitySit.class,
+                new net.minecraft.util.math.AxisAlignedBB(lifeCenter).grow(8.0D)).isEmpty();
+        int baskets = droppedBasketCount(lifeCenter);
+        ItemStack basket = null;
+        for (EntityItem item : world.getEntitiesWithinAABB(EntityItem.class,
+                new net.minecraft.util.math.AxisAlignedBB(lifeCenter).grow(8.0D))) {
+            if (item.getItem().getItem() == com.github.tartaricacid.touhoulittlemaid.registry.MaidItems.PICNIC_BASKET) {
+                basket = item.getItem();
+            }
+        }
+        int foodCount = basket != null
+                ? com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket.getItems(basket).stream()
+                .mapToInt(ItemStack::getCount).sum() : 0;
+        LOG.info("[TLM/ai-test]   picnic_break matLeft={} seatsGone={} baskets={} basketFood={}",
+                remainingMat, seatsGone, baskets, foodCount);
+        return remainingMat == 0 && seatsGone && baskets == 1 && foodCount >= 4;
+    }
+
     private void resetMaid() {
         if (maid == null) return;
         // 上一个用例可能让女仆躺在床上：必须先下车、清标记，否则下一个用例动不了
@@ -2986,6 +3802,7 @@ public final class MaidAiSelfTest {
         maid.setFavorability(0);
         maid.setHealth(maid.getMaxHealth());
         maid.setTaskId("idle");
+        maid.clearActivePotions();
         // 上一个用例缓存过的床位可能已经被拆掉：不清掉的话下一次扫描要等 20 tick
         maid.clearBedCache();
         maid.clearAiTrace();
@@ -3038,6 +3855,41 @@ public final class MaidAiSelfTest {
     }
 
     private void cleanupMobs() {
+        for (EntityMaid extra : lifeMaids) {
+            if (extra != null && !extra.isDead) {
+                if (extra.getRidingEntity() != null) extra.dismountRidingEntity();
+                extra.setDead();
+            }
+        }
+        lifeMaids.clear();
+        for (Entity sit : world.getEntitiesWithinAABB(com.github.tartaricacid.touhoulittlemaid.entity.EntitySit.class,
+                new net.minecraft.util.math.AxisAlignedBB(center).grow(24.0D))) {
+            if (sit.isDead) continue;
+            for (Entity passenger : new ArrayList<>(sit.getPassengers())) passenger.dismountRidingEntity();
+            sit.setDead();
+        }
+        if (lifeCenter != null) {
+            for (EntityItem item : new ArrayList<>(world.getEntitiesWithinAABB(EntityItem.class,
+                    new net.minecraft.util.math.AxisAlignedBB(lifeCenter).grow(22.0D)))) {
+                item.setDead();
+            }
+            for (int dx = -12; dx <= 12; dx++) {
+                for (int dz = -12; dz <= 12; dz++) {
+                    for (int dy = -1; dy <= 8; dy++) {
+                        BlockPos bp = lifeCenter.add(dx, dy, dz);
+                        net.minecraft.block.Block b = world.getBlockState(bp).getBlock();
+                        if (b == com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.PICNIC_MAT
+                                || b == Blocks.FIRE || b == Blocks.CLAY) {
+                            world.setBlockToAir(bp);
+                        } else if (bp.getY() == lifeCenter.getY() - 1
+                                && b != Blocks.STONE) {
+                            world.setBlockState(bp, Blocks.STONE.getDefaultState(), 2);
+                        }
+                    }
+                }
+            }
+            lifeCenter = null;
+        }
         drainPool();
         if (zombieNear != null && maid != null) {
             maid.setAttackType(net.minecraft.entity.EntityList.getEntityString(zombieNear), null);

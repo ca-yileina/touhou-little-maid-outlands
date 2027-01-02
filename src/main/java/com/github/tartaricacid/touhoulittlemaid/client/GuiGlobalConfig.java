@@ -88,7 +88,7 @@ public final class GuiGlobalConfig extends GuiMaidBase {
     @Override
     protected void buildButtons() {
         List<MaidGlobalConfigSpec.Entry> entries = MaidGlobalConfigSpec.ENTRIES;
-        // r45：配置项到 15 条后，小窗口下行距会被压到 12px；按钮高度跟着行走，
+        // r45/r61：配置项增至 17 条后，小窗口下行距会被压到 12px；按钮高度跟着行走，
         // 固定 18px 会让相邻两行的按钮重叠 6px、点到下面那行的开关。
         int buttonH = Math.max(10, Math.min(18, rowH - 1));
         for (int i = 0; i < entries.size(); i++) {
@@ -101,7 +101,7 @@ public final class GuiGlobalConfig extends GuiMaidBase {
                     button.enabled = editable(e);
                     buttonList.add(button);
                 }
-                case FLOAT -> {
+                case INT, FLOAT -> {
                     FlatColorButton minus = new FlatColorButton(BTN_MINUS_BASE + i,
                             left + 214, y, 18, buttonH, "-");
                     minus.enabled = editable(e);
@@ -137,9 +137,11 @@ public final class GuiGlobalConfig extends GuiMaidBase {
             boolean next = !"true".equals(current.value());
             apply(e, String.valueOf(next));
         } else if (button.id >= BTN_MINUS_BASE && button.id < BTN_MINUS_BASE + 100) {
-            bump(e, -step(e));
+            if (e.kind() == MaidGlobalConfigSpec.Kind.INT) bumpInt(e, -stepInt(e));
+            else bump(e, -step(e));
         } else if (button.id >= BTN_PLUS_BASE && button.id < BTN_PLUS_BASE + 100) {
-            bump(e, step(e));
+            if (e.kind() == MaidGlobalConfigSpec.Kind.INT) bumpInt(e, stepInt(e));
+            else bump(e, step(e));
         }
     }
 
@@ -182,6 +184,25 @@ public final class GuiGlobalConfig extends GuiMaidBase {
         apply(e, MaidGlobalConfigSpec.trimFloat(value));
     }
 
+    /** 整数项按量程选步进，并把撞到边界的值落在合法端点。 */
+    private static int stepInt(MaidGlobalConfigSpec.Entry e) {
+        int span = e.maxInt() - e.minInt();
+        if (span <= 64) return 1;
+        if (span <= 1000) return 10;
+        return 30;
+    }
+
+    private void bumpInt(MaidGlobalConfigSpec.Entry e, int delta) {
+        int value;
+        try {
+            value = Integer.parseInt(TouhouLittleMaid.currentValue(e.key()).value());
+        } catch (RuntimeException ex) {
+            return;
+        }
+        value = Math.max(e.minInt(), Math.min(e.maxInt(), value + delta));
+        apply(e, Integer.toString(value));
+    }
+
     private void apply(MaidGlobalConfigSpec.Entry e, String raw) {
         MaidGlobalConfigSpec.Result result = TouhouLittleMaid.applyGlobalConfig(e.key(), raw);
         statusOk = result.ok();
@@ -215,7 +236,7 @@ public final class GuiGlobalConfig extends GuiMaidBase {
         String raw = current.ok() ? current.value() : "?";
         return switch (e.kind()) {
             case BOOL -> "true".equals(raw) ? "开" : "关";
-            case FLOAT -> raw;
+            case INT, FLOAT -> raw;
             case STRING_LIST -> raw.isEmpty() ? "（空）" : MaidGlobalConfigSpec.splitList(raw).size() + " 条";
         };
     }
@@ -246,14 +267,15 @@ public final class GuiGlobalConfig extends GuiMaidBase {
             this.fontRenderer.drawString(e.category(), left + 12 + this.fontRenderer.getStringWidth(e.label()) + 6,
                     y + 6, 0x80FFFFFF);
             switch (e.kind()) {
-                case BOOL, FLOAT -> {
+                case BOOL, INT, FLOAT -> {
                     // 按钮自己画文字（开/关、-/+），值文本画在按钮之间
                 }
                 case STRING_LIST -> this.fontRenderer.drawString(displayValue(e),
                         left + PANEL_W - 12 - this.fontRenderer.getStringWidth(displayValue(e)),
                         y + 5, COLOR_DIM);
             }
-            if (e.kind() == MaidGlobalConfigSpec.Kind.FLOAT) {
+            if (e.kind() == MaidGlobalConfigSpec.Kind.FLOAT
+                    || e.kind() == MaidGlobalConfigSpec.Kind.INT) {
                 drawCenteredString(this.fontRenderer, displayValue(e), left + 266, y + 5, COLOR_TEXT);
             }
         }

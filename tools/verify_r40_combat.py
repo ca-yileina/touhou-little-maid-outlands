@@ -141,7 +141,7 @@ def main():
                  "nonwork_self_defense_only", "nonwork_owner_defense_leaves_sit",
                  "target_stickiness_no_pingpong", "lit_creeper_ranged_reengages"]
     check("自检 70 题（r40 为 62）且 r40 的 7 个新场景全部注册（nextCase/name/check 分支）",
-          "caseIndex >= 86" in suite and all(n in suite for n in new_names)
+          "caseIndex > lastCase" in suite and all(n in suite for n in new_names)
           and "case 61 -> setupLitCreeperRangedReengages();" in suite
           and "case 61 -> {" in suite)
     check("AutoShot 等待上限提至 7200 且仍以 isCompleted 为主", "tick > 7200" in autoshot and "MaidAiSelfTest.isCompleted()" in autoshot)

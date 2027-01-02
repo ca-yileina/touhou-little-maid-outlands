@@ -85,9 +85,9 @@ def switch_cases(body: str) -> set[str]:
 
 
 def spec_entries() -> list[tuple[str, str]]:
-    """从表里取 (kind, key)。kind ∈ bool / floatRange / list。"""
+    """从表里取 (kind, key)。kind ∈ bool / intRange / floatRange / list。"""
     src = read(SPEC)
-    return re.findall(r'Entry\.(bool|floatRange|list)\(\s*"([A-Za-z0-9_]+)"', src)
+    return re.findall(r'Entry\.(bool|intRange|floatRange|list)\(\s*"([A-Za-z0-9_]+)"', src)
 
 
 def main() -> int:
@@ -99,6 +99,7 @@ def main() -> int:
     entries = spec_entries()
     keys = [k for _, k in entries]
     bool_keys = {k for kind, k in entries if kind == "bool"}
+    int_keys = {k for kind, k in entries if kind == "intRange"}
     float_keys = {k for kind, k in entries if kind == "floatRange"}
 
     print("A. 占位符已消失")
@@ -116,14 +117,15 @@ def main() -> int:
 
     print("B. 表是唯一事实源")
     # build244：补回大佬版 GivePatchouliBook / MaidGomokuOwnerLimit 两项 → 12 项；
-    # r45：3 个模型引擎开关（客户端项）→ 15 项
-    check("表里有 15 个配置项", len(entries) == 15, f"实际 {len(entries)}")
+    # r45：3 个模型引擎开关（客户端项）→ 15 项；r61：两个备份项 → 17 项
+    check("表里有 17 个配置项", len(entries) == 17, f"实际 {len(entries)}")
     check("键名与历史 .cfg 逐字一致", set(keys) == {
         "ClientPackDownloadUrls", "MaidChangeModel", "AutoFetchInfo",
         "GiveSmartSlab", "GivePatchouliBook", "MaidGomokuOwnerLimit",
         "PowerFromVanillaMobs", "PowerMobChance", "PowerPerMobHealth",
         "EnableEmoji", "EmojiCheckRate", "EmojiSymbolWeight",
         "BedrockAnimController", "BedrockAnimPosition", "BedrockClipExtended",
+        "MaidBackupIntervalSeconds", "MaidBackupMaxCount",
     }, str(sorted(keys)))
     check("键名无重复", len(keys) == len(set(keys)))
 
@@ -134,15 +136,23 @@ def main() -> int:
     check("loadGlobalConfig 里没有手写键名（防第二份字符串）",
           not re.search(r'get(Boolean|Float|StringList)\(\s*"', load),
           "仍有 getXxx(\"字面量\") 调用")
+    check("loadGlobalConfig 用 getInt 读取整数项",
+          "cfg.getInt(" in load and "e.defaultInt()" in load)
 
     apply_bool = switch_cases(method_body(main_src, "private static void applyBool(String key, boolean value)"))
     current_bool = switch_cases(method_body(main_src, "private static boolean currentBool(String key)"))
+    apply_int = switch_cases(method_body(main_src, "private static void applyInt(String key, int value)"))
+    current_int = switch_cases(method_body(main_src, "private static int currentInt(String key)"))
     apply_float = switch_cases(method_body(main_src, "private static void applyFloat(String key, float value)"))
     current_float = switch_cases(method_body(main_src, "private static float currentFloat(String key)"))
     check("applyBool 的 case 集合 == 布尔项集合", apply_bool == bool_keys,
           f"{sorted(apply_bool)} vs {sorted(bool_keys)}")
     check("currentBool 的 case 集合 == 布尔项集合", current_bool == bool_keys,
           f"{sorted(current_bool)} vs {sorted(bool_keys)}")
+    check("applyInt 的 case 集合 == 整数项集合", apply_int == int_keys,
+          f"{sorted(apply_int)} vs {sorted(int_keys)}")
+    check("currentInt 的 case 集合 == 整数项集合", current_int == int_keys,
+          f"{sorted(current_int)} vs {sorted(int_keys)}")
     check("applyFloat 的 case 集合 == 浮点项集合", apply_float == float_keys,
           f"{sorted(apply_float)} vs {sorted(float_keys)}")
     check("currentFloat 的 case 集合 == 浮点项集合", current_float == float_keys,
@@ -161,7 +171,8 @@ def main() -> int:
           "setValue(" in apply_cfg and "setValues(" in apply_cfg)
     check("写入后落盘", re.search(r'\bcfg\.save\(\)', apply_cfg) is not None)
     check("落盘后从 Property 回读（防「文件变了内存没变」）",
-          all(t in apply_cfg for t in ("property.getBoolean()", "property.getDouble()", "property.getStringList()")))
+          all(t in apply_cfg for t in ("property.getBoolean()", "property.getInt()",
+                                       "property.getDouble()", "property.getStringList()")))
     check("浮点用 Double 写回（Property 的 DOUBLE 类型）",
           "Double.parseDouble" in apply_cfg)
     check("未知键给出可执行提示（列出可用键）",
@@ -208,7 +219,7 @@ def main() -> int:
     print("F. 测试")
     if TEST.exists():
         test = read(TEST)
-        check("测试断言表里恰好 15 项", "assertEquals(15" in test)
+        check("测试断言表里恰好 17 项", "assertEquals(17" in test)
         check("测试覆盖越界拒绝（不是 clamp）", "1.5" in test and "不能 clamp" in TEST.read_text(encoding="utf-8"))
         check("测试覆盖中文布尔值", "是" in test and "否" in test)
     else:

@@ -1,6 +1,7 @@
 package com.github.tartaricacid.touhoulittlemaid.entity.ai;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.EntityMaid;
+import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate;
 import net.minecraft.block.material.Material;
 import net.minecraft.pathfinding.Path;
 import net.minecraft.pathfinding.PathPoint;
@@ -101,14 +102,19 @@ public final class MaidWater {
         if (maid == null || maid.world == null || maid.world.isRemote) return;
 
         boolean inWater = maid.isInWater();
-        boolean swimming = wantsToSwim(maid);
+        boolean pathDriven = maid.getNavigator() instanceof MaidPathNavigate nav && nav.tickWaterFollow(maid);
+        boolean swimming = pathDriven || wantsToSwim(maid);
         maid.setWaterSwimming(swimming);
 
         if (!inWater || maid.isRiding() || maid.isSitting() || maid.isInBed()) {
             return;
         }
 
-        // 眼睛入水：持续蹬水上升到水面（上游 MaidClimbManager 在水下给强上浮输入）。
+        // 水下三维路线正在驱动时，竖直速度完全交给路线节点，不再每 tick 顶向水面，
+        // 避免有顶盖水下跟随/追击被无条件上浮压死在顶盖下。
+        if (pathDriven) return;
+
+        // 眼睛入水：没有水下路线时持续蹬水上升（上游 MaidClimbManager 在水下给上浮输入）。
         if (eyeUnderwater(maid)) {
             maid.getJumpHelper().setJumping();
             return;

@@ -66,7 +66,7 @@ def main():
           "refreshAttackTarget(maid)" in BRAIN_TEXT
           and BRAIN_TEXT.index("refreshAttackTarget(maid)") < BRAIN_TEXT.index("scheduler.tickGoals()"))
     check("S5 战斗目标获取只在主动感知阶段写入",
-          "maid.tryRefreshAttackTarget();" in COMBAT_TEXT
+          "if (!maid.tryRefreshAttackTarget()) refreshCloseDefenseBeforeFollow(maid);" in COMBAT_TEXT
           and "return maid.tryRefreshAttackTarget();" not in GOALS_TEXT
           and "if (maid.tryRefreshAttackTarget())" not in GOALS_TEXT)
     check("S6 执行器目标失效后走统一入口",

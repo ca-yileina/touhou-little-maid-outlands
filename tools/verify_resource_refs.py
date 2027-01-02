@@ -104,7 +104,7 @@ def group_blockstate():
     # 专项：这 16 个方块的模型文件必须真实存在（引用形式由上面的通用检查覆盖）
     for name in ("bookshelf", "computer", "keyboard", "shrine", "snack_cabinet",
                  "scarecrow_lower", "scarecrow_upper", "maid_bed_tesr_empty",
-                 "cchess", "wchess", "gomoku", "garage_kit", "model_switcher",
+                 "cchess", "wchess", "gomoku", "model_switcher",
                  "picnic_basket", "maid_beacon_up", "maid_beacon_down"):
         target = RES / "models/block" / (name + ".json")
         check("方块模型存在 models/block/" + name, target.exists())

@@ -7,7 +7,7 @@
     {
       "type": "spotlight",
       "item": "touhou_little_maid:picnic_basket",
-      "text": "The picnic basket stores food. Place it, then use it to open and stock it. Nearby idle maids in Home mode can stop by to eat."
+      "text": "Use main hand right-click in air to open the 9-slot food basket, or right-click the ground to lay a 5x5 picnic mat with its food. Maids come to sit, eat and gain favorability. Sneak + empty hand right-click takes food back; breaking any part returns the basket with remaining food."
     },
     {
       "type": "altar_recipe",

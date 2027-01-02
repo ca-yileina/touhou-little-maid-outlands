@@ -30,7 +30,7 @@ class MaidGlobalConfigSpecTest {
         // 与 TouhouLittleMaid#loadGlobalConfig 的映射分支一一对应
         // （7 个历史项 + 3 个表情气泡项 + 2 个 build244 补回的大佬版项 + r45 的 3 个模型引擎开关）。
         // 少一项 = 某个配置在 GUI 里看不到；多一项 = 写进 .cfg 却没人读。
-        assertEquals(15, MaidGlobalConfigSpec.ENTRIES.size());
+        assertEquals(17, MaidGlobalConfigSpec.ENTRIES.size());
         Set<String> keys = new HashSet<>();
         for (var e : MaidGlobalConfigSpec.ENTRIES) {
             assertTrue(keys.add(e.key().toLowerCase()), "键名重复: " + e.key());
@@ -40,7 +40,8 @@ class MaidGlobalConfigSpecTest {
                 "givesmartslab", "givepatchoulibook", "maidgomokuownerlimit",
                 "powerfromvanillamobs", "powermobchance", "powerpermobhealth",
                 "enableemoji", "emojicheckrate", "emojisymbolweight",
-                "bedrockanimcontroller", "bedrockanimposition", "bedrockclipextended")));
+                "bedrockanimcontroller", "bedrockanimposition", "bedrockclipextended",
+                "maidbackupintervalseconds", "maidbackupmaxcount")));
     }
 
     @Test
@@ -107,6 +108,28 @@ class MaidGlobalConfigSpecTest {
         assertFalse(MaidGlobalConfigSpec.parse(e, "abc").ok());
         assertFalse(MaidGlobalConfigSpec.parse(e, "NaN").ok(), "NaN 必须拒绝");
         assertFalse(MaidGlobalConfigSpec.parse(e, "Infinity").ok(), "无穷必须拒绝");
+    }
+
+    @Test
+    void integerConfigAcceptsOnlyWholeNumbersInsideBounds() {
+        var interval = MaidGlobalConfigSpec.byKey("MaidBackupIntervalSeconds");
+        assertNotNull(interval);
+        assertEquals(MaidGlobalConfigSpec.Kind.INT, interval.kind());
+        assertEquals("5", MaidGlobalConfigSpec.parse(interval, "5").value());
+        assertEquals("86400", MaidGlobalConfigSpec.parse(interval, "86400").value());
+        assertFalse(MaidGlobalConfigSpec.parse(interval, "4").ok());
+        assertFalse(MaidGlobalConfigSpec.parse(interval, "86401").ok());
+        assertFalse(MaidGlobalConfigSpec.parse(interval, "3.0").ok());
+        assertFalse(MaidGlobalConfigSpec.parse(interval, "abc").ok());
+
+        var count = MaidGlobalConfigSpec.byKey("MaidBackupMaxCount");
+        assertNotNull(count);
+        assertEquals(180, interval.defaultInt());
+        assertEquals(3, count.defaultInt());
+        assertEquals(1, count.minInt());
+        assertEquals(64, count.maxInt());
+        assertFalse(interval.clientSide());
+        assertFalse(count.clientSide());
     }
 
     @Test

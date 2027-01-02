@@ -14,7 +14,6 @@ import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidSpawnEgg;
 
 import com.github.tartaricacid.touhoulittlemaid.item.ItemAdvancementIconNote;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemChairShow;
-import com.github.tartaricacid.touhoulittlemaid.item.ItemChisel;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemFoxScroll;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemMaidCharm;
@@ -234,15 +233,11 @@ public final class MaidItems {
     public static final Item MUTE_BAUBLE = configure(new ItemBauble(0), "mute_bauble");
 
     // ------------------------------------------------------------------
-    // v78 家具：方块层已补齐，从「提示占位」升级为真 ItemBlock（可放置 + 可开容器）
+    // 家具与展示：picnic_basket 为 5×5 野餐垫物品、snack_cabinet 为零食柜
     // ------------------------------------------------------------------
 
-    /** 手办：上游是 GeckoLib 模型方块，本阶段不移植玩法；仅保留空注册以兼容旧存档。
-     *  配方与创造栏均已移除，玩家拿不到。 */
-    public static final Item GARAGE_KIT =
-            blockItem(com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.GARAGE_KIT);
     public static final Item PICNIC_BASKET =
-            blockItem(com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.PICNIC_BASKET);
+            picnicBasketItem();
     public static final Item SNACK_CABINET =
             blockItem(com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.SNACK_CABINET);
 
@@ -342,7 +337,6 @@ public final class MaidItems {
             // 工具
             "owner_conversion_tool",
             "entity_id_copy",
-            "chisel",
             "power_point",
             "wireless_io",
             "kappa_compass",
@@ -369,7 +363,6 @@ public final class MaidItems {
             "blue_maid_bed",
             "green_maid_bed",
             "purple_maid_bed",
-            "garage_kit",
             "picnic_basket",
             "snack_cabinet",
             "scarecrow",
@@ -476,6 +469,13 @@ public final class MaidItems {
         return item;
     }
 
+    private static Item picnicBasketItem() {
+        Item item = new com.github.tartaricacid.touhoulittlemaid.item.ItemPicnicBasket(
+                com.github.tartaricacid.touhoulittlemaid.block.MaidBlocks.PICNIC_MAT);
+        item.setRegistryName(new ResourceLocation(TouhouLittleMaid.MOD_ID, "picnic_basket"));
+        return item;
+    }
+
     /** 模型切换器专用 ItemBlock：除了放置，还能手持右键直接开女仆界面。 */
     private static Item blockItemSwitcher(net.minecraft.block.Block block) {
         net.minecraft.item.ItemBlock item =
@@ -510,8 +510,7 @@ public final class MaidItems {
             case "entity_id_copy" -> ENTITY_ID_COPY;
             case "power_point" -> POWER_POINT;
             case "film" -> FILM;
-            // v33 女仆收纳玩法：四个真实物品
-            case "garage_kit" -> GARAGE_KIT;
+            // v33 女仆收纳玩法：三个真实物品（手办暂缓，后续完善）
             case "camera" -> CAMERA;
             case "photo" -> PHOTO;
             case "substitute_jizo" -> SUBSTITUTE_JIZO;
@@ -546,9 +545,8 @@ public final class MaidItems {
             case "item_magnet_bauble" -> ITEM_MAGNET_BAUBLE;
             case "mute_bauble" -> MUTE_BAUBLE;
             // v75：把「只有图标」的空壳全部接到真实行为 / 上游本就有的说明。
-            // 上游 ItemFoxScroll / ItemKappaCompass / ItemWirelessIO / ItemChisel /
+            // 上游 ItemFoxScroll / ItemKappaCompass / ItemWirelessIO /
             // ItemChair / ItemBroom / ItemPowerPoint 都有实际交互，不再是 new Item()。
-            case "chisel" -> configure(new ItemChisel(), "chisel");
             case "wireless_io" -> WIRELESS_IO;
             case "kappa_compass" -> configure(new ItemKappaCompass(), "kappa_compass");
             case "broom" -> BROOM;

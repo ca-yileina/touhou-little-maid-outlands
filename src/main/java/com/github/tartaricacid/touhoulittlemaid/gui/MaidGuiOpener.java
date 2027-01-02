@@ -84,6 +84,7 @@ public final class MaidGuiOpener {
         }
         player.openGui(TouhouLittleMaid.INSTANCE, guiId, player.world,
                 maid.getEntityId(), capacity, 0);
+        maid.syncSchedulePosTo(player);
         return true;
     }
 }

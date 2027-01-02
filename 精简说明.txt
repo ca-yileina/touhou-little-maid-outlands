@@ -1,8 +1,8 @@
-源码包说明（r52 / 2026-12-27）
+源码包说明（r68 / 2027-01-02）
 ================================
-当前源码快照 02-源码包/TLM-2.0.0-outlands-2026-12-27-r52-src.zip，对应安装包 03-安装包/TLM-2.0.0-outlands-2026-12-27-r52/。顶层 工程/ + r52说明.txt + 上手指南.txt。
-- r52：祭坛破坏粒子按原方块、创造栏去重双手册（dont_generate_book）、创造页签三分区对齐上游；r51 为显示名/死亡提示；r50 为手册图标格版式。
-- 主 jar SHA-256：78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1；源码根 SHA256SUMS.txt 覆盖全部工程文件与根文档。
-- 验证：JUnit 260/260（44 类）、verify_all 192/7/2（201 脚本）、verify_r52_tab_particle 15/0；本轮纯离线。
-- 发布：tag `v2.0.0-outlands-r52`（https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r52）；Release 附主 jar、SauriaLib、INSTALL.txt/GUIDE.txt、SHA256.txt。
-- 详细见 r52说明.txt、上手指南.txt、工程/CHANGELOG.md、工程/AI-HANDOFF.md。
+当前源码快照 02-源码包/TLM-2.0.0-outlands-2027-01-02-r68-src.zip，对应安装包 03-安装包/TLM-2.0.0-outlands-2027-01-02-r68.zip 与交接包 01-交接包/TLM-2.0.0-outlands-2027-01-02-r68-handoff.zip。源码包顶层 工程/ + README.md + 精简说明.txt + 上手指南.txt + SHA256SUMS.txt。
+- r68：以 r61 主线为准（保留 r53–r61 全部功能：r53–r57 多苦力怕撤离与深水 AI、r58 野餐篮/5×5 野餐垫/零食柜与女仆野餐 AI、r59 三槽岗位/河童罗盘/小号/跨维狐狸卷轴、r60 隙间无线 IO 过滤与 36 槽禁用 GUI、r61 女仆自动备份与 `/tlm backup get` 照片恢复），完整移除手办/雕像/凿子（14 个 Java 类、对应资源、中英语言键、第 4 创造页签、相关成就与自检 99–101 题）；自检代码现为 107 题（0–106）。需要手办/雕像/凿子请回退 r61。
+- 主 jar SHA-256：32f29a292261d7805f08236e7c0f793dd14174d919b8f6f50ec5cf7c5d73341e；SauriaLib SHA-256：d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989；class major 69（JDK 25）。
+- 验证：JUnit 303/303（53 类，0 失败 / 0 错误 / 0 跳过）；`verify_all` 194 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT（207 脚本，11 FAIL 与 2 SKIP 与 r61 原始基线完全一致，无新增失败）；本轮未跑真机全量自检（最近真机全量基线为 r58 FLAT/DEFAULT 102/102，该基线包含已移除的手办/雕像/凿子内容，不代表 r68 真机通过）。
+- 发布：tag `v2.0.0-outlands-r68`（https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r68）；Release 附主 jar、SauriaLib、INSTALL.txt、GUIDE.txt、SHA256.txt，另含 sources/dev jar。回退首选 r61（保留手办/雕像/凿子与 r53–r61 全部功能，主 jar dc326946b1422ccf052f09052ed22402585cbbba7e1803a771dbc335447c8cbe），r52 及更早版本全部保留。
+- 详细见 安装说明.txt、上手指南.txt、工程/CHANGELOG.md、工程/AI-HANDOFF.md。

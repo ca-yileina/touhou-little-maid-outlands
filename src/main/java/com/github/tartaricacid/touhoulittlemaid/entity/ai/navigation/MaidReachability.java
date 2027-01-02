@@ -135,14 +135,7 @@ public final class MaidReachability implements AutoCloseable {
         boolean posIn = inBounds(pos.getX(), pos.getY(), pos.getZ());
         boolean upIn = inBounds(pos.getX(), pos.getY() + 1, pos.getZ());
         if (!posIn && !upIn) return false;
-        while (!this.finished && !this.visited.contains(key) && !this.visited.contains(keyUp)) {
-            PathPoint node = this.queue.poll();
-            if (node == null) {
-                this.finished = true;
-                break;
-            }
-            expand(node);
-        }
+        while (!this.finished && !this.visited.contains(key) && !this.visited.contains(keyUp)) advance();
         return this.visited.contains(key) || this.visited.contains(keyUp);
     }
 
@@ -181,16 +174,16 @@ public final class MaidReachability implements AutoCloseable {
      * 对「找一片可站的农田/雪地」这类需求足够，且天然跳过墙后的候选。
      */
     public BlockPos findNearest(Predicate<BlockPos> predicate) {
-        if (this.origin == null) return null;
+        if (predicate == null || this.origin == null) return null;
         while (!this.finished) {
-            PathPoint node = this.queue.poll();
+            PathPoint node = this.queue.peek();
             if (node == null) {
                 this.finished = true;
                 return null;
             }
             BlockPos pos = new BlockPos(node.x, node.y, node.z);
             if (predicate.test(pos)) return pos;
-            expand(node);
+            advance();
         }
         return null;
     }
@@ -259,6 +252,15 @@ public final class MaidReachability implements AutoCloseable {
             if (MaidMovement.isSafeStand(world, below)) return below;
         }
         return feet;
+    }
+
+    private void advance() {
+        PathPoint node = this.queue.poll();
+        if (node == null || this.visited.size() >= MAX_NODES) {
+            this.finished = true;
+            return;
+        }
+        expand(node);
     }
 
     private void expand(PathPoint node) {

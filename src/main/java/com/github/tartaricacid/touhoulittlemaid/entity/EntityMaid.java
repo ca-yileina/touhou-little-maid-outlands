@@ -220,6 +220,8 @@ public final class EntityMaid extends EntityTameable
 
     /** 26.1 TaskData 的 restrictCenter；1.12.2 存进 NBT 的 int[3]，不进 dataManager。 */
     private BlockPos restrictCenter = BlockPos.ORIGIN;
+    /** r59：三槽岗位点（WORK / IDLE / REST），独立子标签持久化，不改旧 MaidData record。 */
+    private final SchedulePosState schedulePos = new SchedulePosState();
     private String soundPackId = ProfileData26.DEFAULT_SOUND_PACK_ID;
 
     /**
@@ -1506,6 +1508,7 @@ public final class EntityMaid extends EntityTameable
         compound.setTag(MaidBaubleInventory.NBT_KEY, this.baubleInv.writeToNBT());
         compound.setTag(com.github.tartaricacid.touhoulittlemaid.inventory.MaidEquipmentInventory.NBT_KEY,
                 this.equipmentInv.writeToNBT());
+        this.schedulePos.writeToNBT(compound);
         // v33 替身地藏：无敌状态随存档 / 收纳 NBT 一起持久化
         compound.setBoolean(NBT_INVULNERABLE, this.dataManager.get(INVULNERABLE));
         // 玩家配置的攻击目标类型（对齐上游 AttackListData 的持久化）
@@ -1550,7 +1553,8 @@ public final class EntityMaid extends EntityTameable
             applyConfig(com.github.tartaricacid.touhoulittlemaid.playbook.MaidConfigData26
                     .of(freq, pick, door).withFlags(flags));
         }
-        // 先定容量再读格子：反过来的话 12/24 格存档会被 6 格数组截断。
+        this.schedulePos.readFromNBT(compound);
+        // 先定容量再读格子
         // 等级同样走 dataManager（直接 set 而不是 setBackpackLevel，避免读档时触发掉落逻辑）
         int level = compound.hasKey("BackpackLevel")
                 ? Math.max(0, Math.min(3, compound.getInteger("BackpackLevel"))) : 0;
@@ -1760,12 +1764,43 @@ public final class EntityMaid extends EntityTameable
     public boolean isHomeModeEnable() { return this.dataManager.get(HOME_MODE); }
 
     public void setHomeModeEnable(boolean value) {
+        if (!value && this.world != null && !this.world.isRemote) {
+            com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidScheduleHome.scheduleCleared(this);
+        }
         // 对齐 26.1 SchedulePos：玩家首次开启家模式时若还没有岗位中心（ORIGIN），
         // 以女仆当前位置作为中心；否则 withinHome 永远按 (0,0,0) 计算，家模式形同虚设。
         if (value && BlockPos.ORIGIN.equals(this.restrictCenter)) {
             this.restrictCenter = new BlockPos(this.posX, this.posY, this.posZ);
         }
+        if (value && !this.schedulePos.isConfigured() && !this.world.isRemote) {
+            BlockPos base = BlockPos.ORIGIN.equals(this.restrictCenter)
+                    ? new BlockPos(this.posX, this.posY, this.posZ) : this.restrictCenter;
+            this.schedulePos.writeFromCompass(base, base, base, this.dimension);
+        }
+        if (value && !this.world.isRemote) {
+            com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidScheduleHome.applyCurrentTarget(this);
+        }
         this.dataManager.set(HOME_MODE, value);
+    }
+
+    public SchedulePosState getSchedulePos() { return this.schedulePos; }
+
+    public int getEntityTick() { return this.ticksExisted; }
+
+    public boolean canBrainMovingForSchedule() {
+        return !this.isSitting() && !this.isRiding() && !this.isInBed() && !this.getLeashed();
+    }
+
+    public java.util.UUID getOwnerIdSafe() {
+        if (this.getOwner() != null) return this.getOwner().getUniqueID();
+        return null;
+    }
+
+    public void syncSchedulePosTo(net.minecraft.entity.player.EntityPlayerMP player) {
+        if (player != null && !this.world.isRemote) {
+            com.github.tartaricacid.touhoulittlemaid.network.MaidSkinNetwork.CHANNEL.sendTo(
+                    new com.github.tartaricacid.touhoulittlemaid.network.SchedulePosSyncPacket(this), player);
+        }
     }
 
     public boolean isPickup() { return this.dataManager.get(PICKUP); }
@@ -2548,6 +2583,8 @@ public final class EntityMaid extends EntityTameable
             tickAmbientSound();
             return;
         }
+        com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager.tick(
+                this.world.getMinecraftServer(), this);
         ensureDoorConfigApplied();
         // 旧存档家模式已开但岗位中心仍是 ORIGIN：补一次中心，避免家模式失效。
         if (this.isHomeModeEnable() && BlockPos.ORIGIN.equals(this.restrictCenter)) {
@@ -2970,7 +3007,30 @@ public final class EntityMaid extends EntityTameable
     @Override
     public void onRemovedFromWorld() {
         MaidTargets.release(this);
+        if (!this.world.isRemote && this.isEntityAlive() && this.isTamed()) {
+            java.util.UUID owner = this.getOwnerIdSafe();
+            com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData data =
+                    com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData.get(
+                            this.world.getMinecraftServer());
+            if (owner != null && data != null) {
+                BlockPos p = this.getPosition();
+                data.putMaid(owner, new com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData.Record(
+                        this.getUniqueID(), this.dimension, p.getX(), p.getY(), p.getZ(),
+                        this.getName(), System.currentTimeMillis()));
+            }
+        }
         super.onRemovedFromWorld();
+    }
+
+    @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        if (!this.world.isRemote && this.isTamed()) {
+            com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData data =
+                    com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData.get(
+                            this.world.getMinecraftServer());
+            if (data != null) data.removeMaidByUuid(this.getUniqueID());
+        }
     }
 
     @Override
@@ -2996,6 +3056,16 @@ public final class EntityMaid extends EntityTameable
                 if (tombstone != null) {
                     tombstone.insertItem(film);
                     this.world.spawnEntity(tombstone);
+                    com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData data =
+                            com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData.get(
+                                    this.world.getMinecraftServer());
+                    if (data != null && ownerId != null) {
+                        data.removeMaidByUuid(this.getUniqueID());
+                        net.minecraft.util.math.BlockPos tp = tombstone.getPosition();
+                        data.putTomb(ownerId, new com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData.Record(
+                                tombstone.getUniqueID(), tombstone.dimension, tp.getX(), tp.getY(), tp.getZ(),
+                                tombstone.getMaidName().getUnformattedText(), System.currentTimeMillis()));
+                    }
                     if (this.getOwner() instanceof net.minecraft.entity.player.EntityPlayer) {
                         MaidTombstones.sendDeathPosition(this,
                                 (net.minecraft.entity.player.EntityPlayer) this.getOwner());

@@ -24,12 +24,14 @@ import net.minecraft.item.ItemStack;
  */
 public final class MaidsCreativeTabExtra extends CreativeTabs {
 
+    public static final int INDEX = MaidsCreativeTabChair.INDEX + 1;
+
     public static final MaidsCreativeTabExtra INSTANCE = new MaidsCreativeTabExtra();
 
     private MaidsCreativeTabExtra() {
         // 引用 MaidsCreativeTabChair.INDEX 会先完成主页签 + 坐垫页签的类初始化
         // （把数组扩到 14），因此这里拿到的 index 一定是坐垫 + 1，不留 null 空洞。
-        super(MaidsCreativeTabChair.INDEX + 1, TouhouLittleMaid.MOD_ID + "_extra");
+        super(INDEX, TouhouLittleMaid.MOD_ID + "_extra");
     }
 
     @Override

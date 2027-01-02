@@ -150,9 +150,10 @@ def main() -> int:
     check("P 点成就触发移出 value>0",
           power.find("PICKUP_POWER_POINT") > power.find("if (this.value > 0)"))
     blocks = read("block/MaidBlocks.java")
-    check("零食柜不再限制食物（野餐篮保留）",
+    check("零食柜不再限制食物（旧野餐篮箱子兼容保留，新野餐篮绑定 picnic_mat）",
           'new BlockMaidStorage(27, false), "snack_cabinet"' in blocks
-          and 'new BlockMaidStorage(9, true), "picnic_basket"' in blocks)
+          and 'new BlockMaidStorage(9, true), "picnic_basket"' in blocks
+          and 'plain(new BlockPicnicMat(), "picnic_mat")' in blocks)
     farm = read("entity/task/FarmTaskExecutor.java")
     check("西瓜/南瓜需相邻附着藤",
           "Blocks.MELON_STEM" in farm and "Blocks.PUMPKIN_STEM" in farm

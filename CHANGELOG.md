@@ -1,4 +1,105 @@
+> **r68 已发布（2027-01-02，tag `v2.0.0-outlands-r68`）**：以 r61 为主线完整移除手办/雕像/凿子并保留 r53–r61 全部功能；
+> 主 jar `32f29a292261d7805f08236e7c0f793dd14174d919b8f6f50ec5cf7c5d73341e`，JUnit 303/303（53 类），
+> `verify_all` 194 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT（207 脚本，与 r61 基线一致）；本轮未跑真机。
+> Release：https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r68
+
 # Changelog
+
+> **2027-01-02 主线决定（历史背景）**：用户确认「r61 的挂点是正确的」「把其他版本归档，把 r61 作为主线版本」。
+> r62–r67 已整体归档至 `/home/Gold/Pictures/.归档-r62至r67/`，本地工作树已逐文件恢复至 r61；
+> 主线主 jar SHA-256 `dc326946b1422ccf052f09052ed22402585cbbba7e1803a771dbc335447c8cbe`，
+> JUnit 308/308（54 类），`verify_all` 194 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT（r60/r61 既有基线，非新增失败）。
+> 后续改动以 r61 为基线，不再沿用 r62–r67 的坐标/挂点/几何重构实验。
+> 随后按用户要求从 r61 主线移除手办/雕像/凿子功能，形成 **r68** 并发布（见下节）。
+
+## r68 · 移除手办/雕像/凿子，保留 r53–r61 功能（2027-01-02，已发布）
+
+- **主题与交付**：以 r61 主线（含 r53–r61 全部功能）为基础，按用户要求完整移除手办、雕像与凿子相关功能，留待后续重新完善；野餐垫、野餐篮、零食柜及 r53–r61 其余功能全部保留。已提交并推送 GitHub `main`，创建并推送 tag `v2.0.0-outlands-r68`，GitHub Release 由 Actions 自动发布。
+- **移除范围**：删除 14 个 Java 类（`BlockGarageKit`、`BlockStatue`、`TileEntityGarageKit`、`TileEntityStatue`、`RenderGarageKit`、`RenderStatue`、`StatueMaidRenderHelper`、`GarageKitData`、`ItemChisel`、`ItemGarageKit`、`GarageKitDataPolicy`、`StatueCarvePolicy`、`MaidsCreativeTabGarageKit`、`StatueCarvePolicyTest`）；删除对应 blockstates / models / textures / advancements / Patchouli 条目与中英语言键；移除第 4 创造页签「车万女仆丨手办」及相关成就钩子；AI 自检删除 99–101 三题（凿子/雕像/手办），后续用例前移为 99–106，代码自检共 **107 题（0–106）**（备份题现为第 106 题）。同步清理 `MaidBlocks`、`MaidItems`、`MaidRegistries`、`ClientProxy`、`MaidsCreativeTab`、`MaidAchievements`、`MaidAchievementEvents`、`RenderBedrockFurniture`、`RenderPicnicMat`、`AutoShot` 等接线，并保留野餐垫自身网格绘制。旧存档残留的 garage_kit / statue / chisel 方块/物品不再有注册行为，需要这些玩法请回退 r61。
+- **保留范围**：r53–r57 多苦力怕撤离与深水 AI（含 `MaidWaterNav`、换气滞回、缺氧喝水肺药水、移除 `quick_tip`）；r58 野餐篮/5×5 野餐垫/零食柜与 `MaidPicnicSeating` 野餐 AI；r59 三槽岗位/河童罗盘/小号/`MaidWorldData`/红白狐狸卷轴 GUI；r60 隙间 9 格过滤/白黑名单/36 槽禁用配置 GUI 与网络包 16/17/18/19；r61 女仆自动备份（17 项统一配置）与 `/tlm backup get` 照片恢复。
+- **验证（离线，未跑真机）**：JDK 25 离线 `jar test` **BUILD SUCCESSFUL**，class major 69，主 jar SHA-256 `32f29a292261d7805f08236e7c0f793dd14174d919b8f6f50ec5cf7c5d73341e`；JUnit **303/303**（53 类，0 失败 / 0 错误 / 0 跳过；较 r61 的 308 少 5 项：删除 `StatueCarvePolicyTest` 与手办策略用例）；`verify_all` **194 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT**（207 脚本），11 项 FAIL 与 2 项 SKIP 与 r61 原始基线完全一致（缺 PIL/numpy、缺上游路径及历史源码断言），无新增失败；已同步 16 个静态门禁对移除功能的断言。**本轮未跑真机全量自检**（自检代码 107 题）；最近真机全量基线为 r58 FLAT/DEFAULT 102/102，且该基线包含已移除的手办/雕像/凿子与第 4 页签，不代表 r68 真机通过。
+- **发布物**：GitHub Release `v2.0.0-outlands-r68` 附主 jar、sources/dev jar、`SauriaLib-3.2.0-outlands-test.jar`、`INSTALL.txt`、`GUIDE.txt`、`SHA256.txt`；本地归档三包 `03-安装包/TLM-2.0.0-outlands-2027-01-02-r68.zip`、`02-源码包/TLM-2.0.0-outlands-2027-01-02-r68-src.zip`、`01-交接包/TLM-2.0.0-outlands-2027-01-02-r68-handoff.zip` 已重建并附 `.sha256`；SauriaLib SHA-256 `d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989`，dev jar SHA-256 `fe8859777c8cda792f560b28aa4cc99163b15b400ce15b81ee1a55b38aa4c502`。
+- **回退与保留**：首选回退 **r61**（含手办/雕像/凿子与 r53–r61 全部功能，主 jar `dc326946b1422ccf052f09052ed22402585cbbba7e1803a771dbc335447c8cbe`，本地两包/安装包完整保留），r60/r59/r58/r57/r56/r55/r54/r53、r52 及更早全部保留；r62–r67 已整体归档至 `/home/Gold/Pictures/.归档-r62至r67/`。
+
+### r61 · 女仆自动备份与照片恢复闭环（本地，2027-01-01）
+
+- **主题与交付**：移植并适配上游女仆自动备份思路：已加载、已驯服且有主人的女仆按 UUID 错峰保存快照，按配置保留份数，管理员可通过 `/tlm backup get` 查询并导出恢复照片。恢复只生成普通 `ItemPhoto`，不直接把实体刷进世界；r61 当时未单独提交/推送/发布（当时最近正式发布版本仍为 **r52**），随后作为 r68 主线基线并入 **r68 发布**，r61 本地历史包保留为含手办/雕像/凿子的回退点。进游戏 `quick_tip` 保持删除；沿用用户对真机自检耗时的豁免，本轮不跑真机 FLAT/DEFAULT 110 题与截图。
+- **配置**：`MaidGlobalConfigSpec.Kind` 新增严格整数类型 `INT`，并接通配置文件读取、`/tlm config set` 原子写回、`currentValue`、补全、GUI 加减控件与范围提示。新增两个服务端项：`MaidBackupIntervalSeconds` 默认 `180`（范围 `5..86400`）和 `MaidBackupMaxCount` 默认 `3`（范围 `1..64`）；统一配置表由 15 项增至 17 项，中英文键与旧门禁同步。
+- **自动触发与异步写入**：`EntityMaid.onLivingUpdate()` 仅在服务端调用 `MaidBackupsManager.tick`，按 `Math.floorMod(UUID hashCode, intervalTicks)` 与服务端世界总 tick 错峰；不维护逐女仆计时器，不扫描未加载女仆，也不备份无主、死亡或未驯服个体。快照 NBT 在服务端线程用 `MaidStore.captureForBackup` 采集（不会像主动收纳那样关闭家模式）；磁盘操作交给单一守护线程 `TLM-Maid-Backups`，同一女仆尚未开始的旧任务会被最新快照替换。停服时最多等待 2 秒排空，不让磁盘慢无限阻塞关闭。
+- **文件布局与安全**：备份位于存档目录 `maid_backups/<owner_uuid>/index.dat` 与 `maid_backups/<owner_uuid>/<maid_uuid>/<yyyy-MM-dd-HH-mm-ss[-N]>.dat`。备份文件是权威数据，`index.dat` 只是列表缓存；缺项、损坏或目录文件集合不一致时会扫描备份重建索引，损坏文件在列表中被跳过。写入统一走同目录临时文件、flush、`fsync` 和原子替换（不支持原子移动时退回替换语义）；只有新备份成功后才会轮换旧文件，并额外保护刚写入的那份，防止系统时钟回拨时误删。读取校验受控文件名、路径未越出存储根、32 MiB 上限及主人/女仆身份。
+- **命令与恢复**：`/tlm backup get <owner>` 列女仆，追加 `<maid_uuid>` 列备份，再追加 `<file>` 导出照片；列表按时间倒序并带可点击的下一级命令，中英文玩家文本全部走 `TextComponentTranslation`。`<owner>` 支持 `@s`、在线玩家名、缓存档案名和字面 UUID。查询自己开放，查询他人要求权限等级 2；导出照片属于发物品操作，始终要求 OP 2，且控制台不能领取。导出不改动或消耗备份，照片内嵌独立副本；背包已满会拒绝领取。恢复照片会剔除 UUID、位置、速度、热/传送门与战斗中间态，保留主人、名称、外观、库存、血量与持久任务设置；放出时沿用现有 `MaidStore.spawn` / 主人校验并使用新 UUID，因此可与原女仆并存。OP 多次导出视为显式克隆恢复。
+- **验证**：最终 JDK 25 离线 `jar test` **BUILD SUCCESSFUL**，JUnit **308/308**（54 类，0 失败 0 错误 0 跳过），主 jar SHA-256 `dc326946b1422ccf052f09052ed22402585cbbba7e1803a771dbc335447c8cbe`，class major 69。新增 `tools/verify_r61_backup.py` **30/0**；`verify_global_config` 随 17 项与 INT 更新为 **41/0**；`verify_brain_transitions` 纳入第 109 题；旧 r45/r60 门禁不再锁死 15 项与 109 题。`verify_all` 共 **207 个脚本：194 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT**，11 项失败与 2 项跳过集合与 r60 基线完全一致。代码自检清单扩至 **110 题（0–109）**，新增第 109 题 `maid_backup_policy_and_photo_snapshot` 已编译但未真机执行；最近真机全量基线仍为 r58 FLAT/DEFAULT 102/102。
+- **AI 红线**：16 Goal、5 个 `requiresMovement() { return false; }`、`canUse` 纯读、`MaidGoals` 内 `MaidMovement.moveTo(` 恰好 5 处不变；GECKO 永不走原生路径；未新增网络包、方块或物品。
+
+### r60 · 无线 IO（隙间）过滤配置闭环（本地，2027-01-01）
+
+- **主题与交付**：补齐 r59 文档中标注 `DEGRADED` 的无线 IO 缺失能力——9 格过滤幽灵槽、白名单/黑名单、36 槽女仆背包禁用配置与配置 GUI/网络包。本地未发布试用版；不提交、不推送、不发布，最近正式发布版本仍为 **r52**；进游戏 `quick_tip` 保持删除；未跑真机自检/截图（沿用用户对 108 题耗时的豁免）。
+- **物品数据与规则**：`ItemWirelessIO` 在 `TlmNbt` 命名空间根新增 `IOFilterBlacklist`、`IOFilterList`（9 格）、`IOSlotConfig`（36 字节）与 `IOFilterConfigured`；匹配按物品 id + metadata 忽略 NBT。旧存档无新键的隙间保持升级前「全部放行」，在 GUI 保存过过滤配置后按上游白/黑名单语义执行（空白名单不放行）。纯规则 `playbook/WirelessIOFilterPolicy` 零 MC 依赖，供 JUnit 直测。
+- **搬运引擎**：`WirelessIOBauble` 两个方向都接入过滤：女仆→容器跳过被禁用源槽与被过滤物品；容器→女仆先过滤源物品，再按「先合并同类堆叠、后填空槽」插入并跳过禁用槽。保留工作半径、区块加载保护、开女仆 GUI 时跳过、100 tick 节流、`isItemValidForSlot` 两轮校验与物品数量守恒。
+- **GUI/网络**：主手右键空气打开无线 IO 配置界面（`MaidGuiHandler.GUI_WIRELESS_IO = 6`）：9 个过滤幽灵槽（左键复制手持物品 1 个作过滤且不消耗；空手左键或右键清除）、方向切换、白/黑名单切换、槽位设置按钮打开 6×6 的 36 槽设置页（确认保存/取消放弃）。网络注册 16 `WirelessIOGuiPackage`(C→S)、17 `WirelessIOFilterSlotPackage`(C→S)、18 `WirelessIOSlotConfigPackage`(C→S)、19 `WirelessIOSyncPacket`(S→C 全量回显；客户端经 `ClientWirelessIOState` 缓存并刷新 GUI)。保留右键容器绑定、潜行右键容器解绑、潜行右键空气切换方向；tooltip 显示绑定/方向/过滤状态。
+- **本地化与手册**：`zh_cn.lang`/`en_us.lang` 新增 11 个键齐全（`verify_lang_coverage` 0 问题、硬编码中文 0）；Patchouli「隙间」中英条目同步真实 GUI 用法。
+- **自检与验证**：`MaidAiSelfTest` 扩至 **109 题（0–108）**，新增第 108 题 `wireless_io_filter_and_slot_config`（物品 NBT、白/黑名单、未配置兼容、36 槽编码往返）并随主源码编译通过，但本轮未真机执行。JDK 25 离线 `jar test` **BUILD SUCCESSFUL**，JUnit **298/298**（52 类，0 失败 0 跳过），主 jar SHA-256 `4ac500f7e213912c7a2b61a4fac30c1994d45918f6c9b8d90b18484751b1ba6a`（class major 69）。新增 `tools/verify_r60_wireless_io.py` **25/0**；`verify_all` **193 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT**（206 脚本），失败与跳过集合与 r59 基线完全一致（`new_failures=0`）；`verify_r59_schedule` 30/0（CASE_COUNT 兼容 ≥108）、`verify_r58_life` 31/0、`verify_item_upgrade` 22/0、`verify_build218` 23/0、`verify_nbt_namespace_isolation` 23/0、`verify_no_redundancy` 8/0。
+- **AI 红线**：16 Goal、5 个 `requiresMovement() { return false; }`、`canUse` 纯读、`MaidGoals` 内 `MaidMovement.moveTo(` 恰好 5 处不变；GECKO 永不走原生路径。未跑真机自检/截图，最近真机全量通过记录仍为 r58 FLAT/DEFAULT 102/102。
+
+### r59 · 三槽岗位日程与跨维女仆档案闭环（本地，2027-01-01）
+
+- **主题与交付**：对齐上游 26.1 三槽岗位（WORK / IDLE / REST）日程切换、河童罗盘三槽写入、小号安全召回、红白狐卷轴跨维度列表界面与 `MaidWorldData` 跨维档案。本地未发布试用版；不提交、不推送、不发布，最近正式发布版本仍为 **r52**；进游戏 `quick_tip` 三行教程提示保持已删除。本轮按用户要求**未跑真机 FLAT/DEFAULT 108 题与截图探针**，仅完成编译、JUnit、静态门禁与既有自检代码编译核对，真机表现以实机游玩反馈为准。
+- **三槽岗位与半径**：新增纯规则 `playbook/MaidSchedulePosPolicy` 与 NBT 子标签 `entity/SchedulePosState`（`MaidSchedulePos`，不改旧 `MaidData` 结构），默认半径 WORK=12、IDLE=6、REST=6（各槽半径夹在 3–64 / 3–32 / 3–32）。缺槽回退顺序对齐上游 `ItemKappaCompass.getPoint`：WORK 缺→IDLE，IDLE 缺→WORK，REST 缺→IDLE→WORK（不回退 REST）；`ALL` 日程恒 WORK，DAY/NIGHT 按 `MaidSchedule26.phaseAt(dayTime)` 映射。家模式开启、`configured=true` 且同维度时，`entity/ai/MaidScheduleHome` 在 `MaidBrainAi.updateTask` 中每 20 tick 检查并同步 `restrictCenter`/`restrictRadius`；距目标超过 `(radius+4)` 触发回岗寻路，距离超过 `max(64, 4*radius)` 或寻路 120 tick 无进展时按安全落点随机重试最多 10 次传送；恐慌、战斗、骑乘、缺氧换气和爆炸撤离期间跳过回岗。
+- **河童罗盘**：右键自己的女仆把罗盘三槽坐标与维度写入 `MaidSchedulePos` 并自动开启家模式、立即刷新岗位目标；潜行右键女仆清空三槽配置并关闭家模式；主槽 `maid.setRestrictCenter(work)` 与旧升级契约兼容（`verify_item_upgrade` 22/0 通过）。女仆主界面新增「岗位点」侧边按钮（`BTN_SCHEDULE_POS = 30`）打开 `GuiCheckSchedulePos`（数据经 `SchedulePosSyncPacket` S→C 同步到 `ClientSchedulePosCache`）。
+- **小号（Trumpet）**：吹满 20 tick（`CHARGE_TICKS=20`）后，仅把**当前维度已加载、自己名下**的存活女仆传送到玩家附近安全落点（`TeleportSafety.findTrumpetSpot`），关闭其家模式、脱离骑乘并释放野餐座位；设置 **200 tick**（10 秒）物品冷却。档案中存在但未在本次召回集合内的女仆（未加载区块或其他维度）不跨维度拉回，改发 `message.touhou_little_maid.trumpet.unloaded_maid` 提示数量并建议用红狐卷轴定位。
+- **跨维档案与红白狐卷轴 GUI**：新增 `world/MaidWorldData`（`WorldSavedData`，存主世界 `mapStorage` 下 `tlm_maid_world_data`），按 owner UUID 分桶、目标 UUID 幂等去重。女仆 `onRemovedFromWorld`（存活且驯服）写入档案、`onAddedToWorld` 移除档案；`onDeath` 生成墓碑时写墓碑档案并移除女仆档案，`EntityTombstone` 销毁时清理墓碑档案。主手右键红/白狐卷轴发送 `FoxScrollPackage`（S→C）打开 `GuiFoxScroll`：合并实时已加载实体与 `MaidWorldData` 档案（实时实体坐标优先、UUID 去重），按维度分组（左侧维度列表分页）、每页 5 条坐标卡片，点「追踪」发送 `SetScrollPackage`（C→S，校验主手卷轴与坐标边界）写入 TrackInfo。网络包注册 13/14（S→C CLIENT）与 15（C→S SERVER）。
+- **本地化、手册与自检代码**：`zh_cn.lang` / `en_us.lang` 新增键全部双语齐全（`verify_lang_coverage` 0 问题，硬编码中文 0），Patchouli 河童罗盘、家园、红白狐卷轴、小号四个条目同步真实玩法。客户端自检 `MaidAiSelfTest` 的 `CASE_COUNT` 扩至 **108**（新增 102–107：`schedule_three_slot_switch_and_radius`、`schedule_far_return_and_safe_teleport`、`compass_write_three_slots_and_clear`、`trumpet_teleport_and_cooldown`、`maid_world_data_and_fox_scroll_merge`、`fox_scroll_cross_dimension_and_track`），代码已随主源码编译通过，但**本轮未执行真机运行**（r58 基线仍为 FLAT/DEFAULT 102/102）。
+- **本轮已执行验证**：JDK 25 离线 `jar test` **BUILD SUCCESSFUL**，JUnit **293/293**（51 类，0 失败 0 错误 0 跳过），class major 69，主 jar SHA-256 `5da2cf9d91144448818698eea59e4d1333e72716804fd0d507ecb41f8714d2f0`。新增 `tools/verify_r59_schedule.py` **30/0**；`verify_r58_life.py` 的 `CASE_COUNT` 断言放宽为 ≥102 后 **31/0**；`verify_item_upgrade` 22/0，`verify_lang_coverage` 0 问题，AI 红线 16 Goal / 5 个 `requiresMovement=false` / `MaidGoals` `moveTo` 5 处不变，GECKO 不走原生路径。`verify_all` 结果见 `验证摘要.txt`。
+
+### r58 · 野餐闭环与雕像/手办展示闭环（本地，2026-12-31）
+
+- **主题与交付**：将手册中原「1.12.2 暂用储物近似」的野餐、凿子雕像、火烤手办三处补齐为真实玩法，新增第 4 个创造页签「车万女仆丨手办」。本地未发布试用版；不提交、不推送、不发布，最近正式发布版本仍为 **r52**。进游戏三行 `quick_tip` 教程提示保持已删除（仅保留缺 Patchouli 提示）。
+- **野餐闭环**：`ItemPicnicBasket`（物品名仍为 `picnic_basket`，绑定新方块 `picnic_mat`，`maxStackSize=1`）主手右键空气打开 9 格食物容器（GUI ID 5，`ContainerPicnicBasket`/`GuiPicnicBasket`），悬停 tooltip 显示内置食物；右键地面检查 5×5 共 25 格可替换且下方稳固后铺设 `picnic_mat`（`PART=center|side` + `FACING`）并转入食物，空间不足发中英提示且不消耗篮子。潜行空手右键从中心 TE 取出食物，手持食物右键存入，空手非潜行打开 3×3 食物栏；拆任意一格清理整组 25 格与关联 `EntitySit` 座位，非创造掉落装回剩余食物的野餐篮。旧存档已放置的 `touhou_little_maid:picnic_basket` 箱子方块原样保留可打开，不再进创造栏或绑定新物品。
+- **AI 野餐（守住 AI 红线）**：不新增 Goal，改造现有 `HomeMealGoal` + 新辅助类 `MaidPicnicSeating`（寻路移动全部在新类内调用，不进 `MaidGoals` 的 `moveTo` 计数）。存在可吃野餐垫时空闲/工作日休息时寻路至四角空座入座（`EntitySit` `joyType=OnHomeMeal`，坐下结算一次 `ON_HOME_MEAL` 好感），骑乘期间由 `MaidPicnicSeating` 取垫内食物进食、恢复饥饿与生命、加 `HomeMeal` 好感并触发 `MAID_PICNIC_EAT` 成就，约 10–15 秒或被打断后自动下车并释放座位槽。`EntitySit.isAnchorGone()` 兼容 `BlockPicnicMat`，非移动 Goal 5 个、`canUse` 纯读、`MaidGoals` 内 `MaidMovement.moveTo(` 仍恰好 5 处不变；`findAvailableMat` 对 `loadedTileEntityList` 做快照迭代，避免真机多女仆 tick 期间列表变更触发 `ConcurrentModificationException`。
+- **凿子雕像与火烤手办**：凿子（64 耐久）+ 副手带女仆数据照片右键黏土，按 BIG(3×6×3) → MIDDLE(2×4×2) → SMALL(1×2×1) → TINY(1×1×1) 匹配尺寸，分别扣 4/3/2/1 耐久、播音效并触发 `CHISEL_STATUE`；`statue` 多方块（`FACING` + `IS_TINY`，核心 TE 记录尺寸与 `extraMaidData`）由 TESR 在核心格画底座与按比例缩放静态女仆模型（假 `EntityMaid` 缓存复用，不 spawn、不跑 AI），挖任一组成格或爆炸整组还原为黏土、非创造只掉 1 黏土。TINY 雕像下方有火焰时（`updateTick` 随机刻 + TE 每 20 tick 兜底检测）转为同 `FACING` 的 `garage_kit` 并继承照片 NBT（发灭火音效与粒子）。`garage_kit` 由 9 格箱改为 0.5 底座 + 0.5 迷你女仆展示方块（碰撞箱 0.25–0.75），破坏/中键拾取保留模型数据，旧箱内容在移除前兜底掉落一次防物品丢失；新增 `EntityItemPickupEvent` 触发 `PICKUP_GARAGE_KIT` 成就并移出门禁豁免。
+- **第 4 创造页签与渲染模型**：新增 `MaidsCreativeTabGarageKit`（`INDEX = MaidsCreativeTabExtra.INDEX + 1`，索引连续无 null 空洞），`displayAllRelevantItems` 只放前 45 个模型变体（灵梦排首位作图标，其余模型通过火烤定制照片获得），`garage_kit` 从主页签与扩展页去重。三个新方块 blockstate JSON 完整映射全部属性组合到 `altar_tesr_empty`（属性按字母序 `facing`/`is_tiny`、`center`/`facing`），外观全部由 TESR 绘制，消除 `MissingVariantException` 与紫黑块风险；并修正雕像/手办 `facingYaw` 使模型正面与 `FACING` 一致。Patchouli 野餐篮/雕像凿子/手办三条目与 `zh_cn.lang`/`en_us.lang` 已同步真实玩法（新增键均中英双语、无裸 `.name` 键）。
+- **自检与验证**：客户端自检扩至 **102 题（0–101）**，前 96 题名称与顺序不变，新增 96–101 题：`picnic_mat_place_and_expand`、`picnic_maid_sit_and_eat`、`picnic_mat_break_cleanup`、`chisel_four_sizes_and_restore`、`chisel_invalid_offhand_and_facing`、`tiny_statue_fire_to_garage_kit_and_drop`。纯规则 `PicnicSeatPolicy`、`StatueCarvePolicy`、`GarageKitDataPolicy` 与容器/旧箱兼容配 JUnit，共 **284/284**（48 类，0 跳过）通过。新增 `tools/verify_r58_life.py` **31 PASS / 0 FAIL**；`verify_all` 为 **191 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT**（204 脚本，改前基线为 190/11/2/0 共 203 脚本），失败与跳过集合逐项完全一致。JDK 25 离线 `jar test` BUILD SUCCESSFUL，产物 class major **69**，主 jar SHA-256 `f8d34452a6607aefec06bdcc85e3b195ad24e3629d32cc0f4c1b261a4eeeeb9c`。
+- **真机与截图**：Xvfb `:96` + Mesa llvmpipe 集成服环境下，全量 **FLAT 102/102、DEFAULT 102/102**，均 RC=0 并通过 `verify_brain_transitions.py` 逐项核对，`Exception loading model` 为 **0**，`GL info` 确认 `llvmpipe`。`TLM_LIFE_PROBE=1` 截图探针生成野餐、雕像、手办、第 4 手办页签 4 张 PNG 并人工核查（手办页签 45 项；4 个模组页签 items 为 32 / 45 / 49 / 45，前三个与 r52 一致，其中扩展页 49 项为 r52 既有超 45 现象，本轮未改动其结构）。验证环境不代表硬件 GPU/Vulkan、多人正式联机或全部第三方模型包验收。
+
+### r57 · 深水生存与复杂地形水下 AI（本地，2026-12-31）
+
+- **主题与交付**：深水与复杂地形水下 AI 闭环，并移除进游戏 `quick_tip` 教程提示。本地未发布试用版；不提交、不推送、不发布，最近正式发布版本仍为 **r52**。
+- **进游戏提示移除**：按用户要求删除 r45 加入的三行聊天上手提示（`quick_tip.1..3`）及其 32 格女仆扫描与对应中英 lang 键，保留上游原有的缺少 Patchouli 提示；`verify_r45_usability` 改为校验该提示不再回归（65/0）。
+- **水下三维寻路**：新增 `entity/ai/MaidWaterNav`（六向三维有界 A* 与 `Runner` 执行器）和纯规则 `playbook/UnderwaterNavPolicy`。起点取 `boundingBox.minY` 真实水格（脚格为空气但上方是水时允许上移一格，绝不把起点抬进顶盖），按 0.6×1.5×0.6 碰撞箱校验可容身、六向连通与出水节点，不斜向上岸。`MaidPathNavigate` 新增 `waterFollowMode` / `tryMoveToWaterTarget` / `tickWaterFollow`，接管期间由 `MaidWater` 驱动水平跟随，并抑制顶盖下无条件 `setJumping` 强上浮与 `FollowGoal.walkIfNoPath` 地面直走兜底；节点卡死自管超时与重算。`MaidReachability` 在眼入水时改用水下节点做 BFS。
+- **换气滞回与传送互斥**：`MaidBrainAi` 暴露 `isSeekingAir()`，采用 `air < 100` 进入、`air >= 140`（或水肺 Buff / 防溺护符 / 离水 / 不可移动）退出的滞回。换气途中 `MaidMovement.teleportToOwner` 直接拒绝（含二级卡死自救传送调用点），`teleportToOwner` 的水面候选同时要求 `pos.up()` 可呼吸，避免把女仆传进有顶水面下。
+- **缺氧喝水肺药水**：新增 `MaidBreathPolicy`（仅识别普通饮用型 `Items.POTIONITEM` 且含水肺效果，排除喷溅/滞留/水瓶）。当 `air < 80` 且无有效换气路线或剩余路线超过 12 节点时，`MaidBrainAi` 在 `seekingAir` 内原子交换背包药水与主手开始饮用；完成后归还主手、空瓶入包（满则掉落），被打断或 45 tick 超时立即恢复背包与主手，不吞物品、不复制物品。水肺 Buff 与防溺护符豁免不变。
+- **水下战斗**：`MaidCombatLogic` 在双方均在水中且非 `seekingAir` 时优先走水下路径追击，必要时三维逼近水中悬停目标；缺氧仍优先换气，不强行追击。
+- **自检与测试**：客户端自检扩至 **96 题（0–95）**。新增第 90–95 题：深水起点跟随、隔墙下潜折线、主人远处时换气不传送、封闭水腔喝水肺药水归还剑且只出一个玻璃瓶、水下中层近战追击、水肺 Buff 低氧豁免。修复 DEFAULT 第 55 题（`commonRangedBowSetup`）测试僵尸原本生成在 6 格高围墙外导致隔墙丢视线的问题，改为圈内 `dx=8`（7.5–18 保持带内）。`tools/run_ai_selftest.sh` 支持 `0..95` 闭区间，`verify_brain_transitions.py` 核对 96 题清单与唯一汇总。
+- **验证**：JDK 25 离线 `jar test` **BUILD SUCCESSFUL**，JUnit **277/277**（46 类，0 跳过），主 jar SHA-256 `335dbdf4212578021edb5ba5a9522bb9b1cc6c28c1d556fadbc0d63f5ce8f911`（class major 69）。同环境 `verify_all` 改前/改后均为 **190 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT**（203 脚本），失败与跳过集合完全一致；`verify_lang_coverage` 0 问题，`git diff --check` 通过。真机自检：FLAT 90–95 两轮 **6/6**，DEFAULT 90–95 **6/6**，第 55 题修复后 DEFAULT 定向 **1/1**；全量 **FLAT 96/96、DEFAULT 96/96**，均经 `verify_brain_transitions.py` 逐项核对通过。使用 Xvfb + Mesa llvmpipe 集成服测试场地，不代表硬件 Vulkan、多人联机或人工复杂自然水域验收。
+
+### r56 · 近战防误传送与应急路线回归（本地，2026-12-31）
+
+- **近战**：普通索敌处于冷却、主人已达跟随传送距离但仍在战斗范围内时，跟随仲裁前补查 4.5 格内的合法贴身威胁。只有正在攻击女仆或有近期反击记录的可见目标才会接管；空手、远程任务、超出战斗范围的重聚传送以及原本的索敌节拍不变。第 84 题固定耗尽一次普通索敌窗口后才生成蜘蛛，修复前第 1 tick 实测误传送。
+- **回归**：新增第 88 题 `breath_blocked_exit_reroutes`（游向首出口后被封堵，反向出水并恢复氧气），第 89 题 `mixed_lit_creeper_escape`（普通与高压苦力怕夹击，爆炸前同时退出 7/13 格半径）。两题均检查无掉血、无传送；不改引信、半径或速度。
+- **工具**：客户端自检共 90 题，脚本可指定从零起算、含两端的范围，使用隔离存档与互斥锁，逐项校验 PASS 数与唯一汇总；无效范围、失败、超时和无结果都不会返回成功。
+- **验证**：JDK 25 离线 `jar test` 成功，JUnit **272/272**（45 类），主 jar SHA-256 `92f5db6cb5d6b9ebf38c84e72c33469c233a977692bd9c0e8a6c05c04a61e52d`（class major 69）。第 84 题 FLAT、DEFAULT 各两次定向通过；全量 **FLAT 90/90、DEFAULT 90/90**，均按清单逐项核对。Xvfb + Mesa llvmpipe，不代表硬件 Vulkan 或多人联机验收。改前/改后门禁均为 **190 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT**，失败和跳过项未变。
+
+### r55 · 有顶水道换气与多苦力怕撤离闭环（本地，2026-12-31）
+
+- **换气**：开放水柱仍直接上浮。有顶盖时从真实脚格按六向邻居搜索，最多记录 2048 个水格；检查整个女仆碰撞箱和可吸气高度，不把墙另一边或屋顶上方的空气当作出口。换气期间独占移动，按节点横移、升降，路线阻塞或单节点超过 30 tick 则停下并退避重搜，退出后交还常规调度。水肺和防溺护符豁免不变。
+- **撤离**：A* 部分路径的终点必须在所有已点燃苦力怕的爆炸圈外；当前位置作为首节点不再误判。直走前清除拒绝的旧路径，并按候选直走全范围重新收集威胁。没有安全可走方向时仍只做尽力撤离，不保证幸存。
+- **自检**：新增 `breath_covered_pool_side_exit` 和 `dual_lit_creeper_escape`；客户端自检共 88 题。`run_ai_selftest.sh` 在失败或无结果时返回非零，避免把客户端正常退进程误当成通过。
+- **交付**：纠正 r54 两个扩展名为 ZIP、实际为 gzip tar 的归档，保留旧原件和 jar，重新解包验证清单。r55 单独交付安装包、工作树源码快照和交接材料，不提交、不推送、不发布。
+- **验证结果**：JDK 25 离线 `jar test` 为 **270/270**；全量门禁改前/改后均 **190 PASS / 11 FAIL / 2 SKIP**，失败集合未新增；专项门禁全部通过。FLAT 客户端为 **87/88**，唯一失败是既有 `melee_close_horde_yields_over_follow`，两个新增场景均通过。
+
+### r54 · 换气候选共享有界 BFS（开发中，2026-12-29）
+
+- **变更**：`MaidBrainAi.findBreathTarget` 从「逐个空气候选跑 A*」改为一次共享有界 `MaidReachability` BFS：先按 `MaidBreathAir.candidates` 的上浮优先顺序收集最多 8 个可呼吸候选，再用单次 BFS 标记可达性，最终仍按原候选优先级返回。BFS 使用 `MaidWalkNodeProcessor` 与主寻路一致的通行判定，单帧节点上限 2048（`MaidReachability.BREATH_NODE_BUDGET`）；纯规则 `BreathSearchPolicy` 固化候选预算与首个可达优先级。药水/防溺护符豁免、10 tick 重扫、目标锁定、路径重发和上浮兜底均不变，未改 `MaidWater`。
+- **同批修正**：`nearestCandidate` 的终点判定对齐 1.12.2 `MaidPathNavigate#canReach`（水平距离 ≤ 1、终点高 0..1 格），由 `BreathSearchPolicy.reachableEndpoint` 固化并补 JUnit；清理 r54 重复 Javadoc 与过时字段注释。
+- **门禁/测试**：新增 `BreathSearchPolicyTest`（3 项）；`verify_breath_air.py` 由 18 项扩至 25 项（共享 BFS、预算与优先级、终点邻接语义、保护门控/路径重发/释放生命周期）；`verify_navigation` 31/0、`verify_pathfinding` 66/0、`verify_r42_gameplay` 24/0；JDK 25 离线 `jar test` BUILD SUCCESSFUL，JUnit **268/268**（45 类）。
+- **验证边界**：本轮新增真机 FLAT 86/86（`breath_exclusive_and_resume` 与全部苦力怕用例通过；Xvfb `:93` + Mesa llvmpipe，非硬件 zink Vulkan Turnip）；DEFAULT 地形、人工走位与封闭深水出水仍待实机验收，不声称完整对齐上游水下专用导航。
+
+### r53 · 多苦力怕撤离整条路线安全复核（开发中，2026-12-28）
+
+- **变更**：苦力怕撤离对复用路径、A* 路径、随机备用路径与兜底都检查剩余路线段，拒绝穿过附近已点燃普通/高压苦力怕的三维爆炸球；威胁快照按完整路线包围范围收集。数组长度不一致时失败关闭；当起点已在爆炸圈内，只允许沿径向离开且不得重入。所有安全方向失败时仍保留明确标为 best-effort 的向外移动。
+- **目的**：封闭多苦力怕场景中的一类安全缺口——离开最近威胁圈不代表离开另一个更远的高压苦力怕爆炸圈。未点燃苦力怕不阻断撤离点。
+- **门禁**：新增 `tools/verify_r53_multi_blast_escape.py`（8/0）；更新 `verify_r44_combat_horde`（33/0）；`verify_r40_combat` 30/0、`verify_r41_brain` 38/0、`verify_r42_gameplay` 24/0、`verify_navigation` 31/0；JDK 25 离线 `jar test` BUILD SUCCESSFUL。
+- **验证边界**：随 r54 真机 FLAT 86/86 覆盖对照用例（含全部苦力怕场景），但未单独构造「两只已点燃苦力怕夹击」的定向真机场景；JUnit 纯策略覆盖路线穿圈、起点圈内向外与重入，源码门禁覆盖各调用路径接线。全量门禁基线仍含缺 Pillow/numpy、缺外置上游参考等环境/历史对照失败。
 
 ### r52 · 祭坛破坏粒子、单本手册与创造栏分区对齐上游（2026-12-27）
 
@@ -8,7 +109,7 @@
 - **两本手册**：`book.json` 的 `creative_tab=touhou_little_maid` 与主栏 label 相同，Patchouli `ItemModBook.getSubItems` 会自动在本栏再塞一本，叠加 `MaidsCreativeTab` 手动加的那本 = 两本。按 23.6 字节码确认的键名设 `dont_generate_book: true`（`Book.noBook`），保留主栏唯一手动入口（GuideBookGift 登录赠书不变）。
 - **创造栏分区对齐上游**：上游三页签（主体/坐垫/手办）+ 单页可滚动；1.12.2 每页签仅 45 格且 `chair` 56 个坐垫变体混在主页签把后段物品整段挤没。新增 `MaidsCreativeTabChair`（车万女仆丨坐垫，图标 chair），`ItemPlaceable.getSubItems` 坐垫页签限 45 变体、溢出 11 个由扩展页签 `displayAllRelevantItems` 承接；`entity_id_copy`/`owner_conversion_tool` 挪入扩展页签；主栏收敛到 29 物品 + 手册 + 4 附魔书 = 34 ≤ 45。页签名对齐上游：zh「车万女仆丨主体/丨坐垫」，en "Touhou Little Maid: Main/Chair"（手办因玩法未移植仍不进创造栏，维持 r49 决策）。
 - **门禁**：新增 `tools/verify_r52_tab_particle.py`（A 粒子委托 3 项、B 手册去重 3 项、C 分区 4 项、D 页签名 4 项、E 主栏 ≤45，共 **15/0**）。
-- **验证**：离线 JDK 25 `jar test` BUILD SUCCESSFUL、JUnit **260/260**（44 类）、`verify_all` **192/7/2**（7 项缺 PIL/numpy 环境项）；`verify_mod_name_consistency` 11/0、`verify_manual_port` 58/0、`verify_altar_r48` 51/0 全保持。本轮未重跑真机（粒子/创造栏属客户端表现，静态层已覆盖逻辑；AI 契约未动）。
+- **验证**：离线 JDK 25 `jar test` BUILD SUCCESSFUL、JUnit **260/260**（45 类）、`verify_all` **192/7/2**（7 项缺 PIL/numpy 环境项）；`verify_mod_name_consistency` 11/0、`verify_manual_port` 58/0、`verify_altar_r48` 51/0 全保持。本轮未重跑真机（粒子/创造栏属客户端表现，静态层已覆盖逻辑；AI 契约未动）。
 - **发布**：r52 已提交并推送至 GitHub main（tag `v2.0.0-outlands-r52`：https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r52）；GitHub Release 同步附带主 jar、硬前置 SauriaLib、`INSTALL.txt`/`GUIDE.txt` 与 `SHA256.txt`。
 
 ### r51 · 物品显示名与女仆死亡提示修复（2026-12-27）
@@ -24,7 +125,7 @@
   - 旧提示把 `maid.getDisplayName()` 与裸调试串 `[name:"..", x:.., y:.., z:.., dim:..]` 塞进「女仆 %s 的死亡记录：%s」，玩家看到的是「女仆 女仆 的死亡记录：[name:...]」。
   - 改为可读文案：`%1$s死亡了，墓碑位于 %2$s, %3$s, %4$s（%5$s），可用白狐卷轴定位 %6$s`；女仆称呼有自定义名显示「女仆「名字」」，否则用本地化实体名；维度显示「主世界/下界/末地」（模组维度回退 dimId）；末尾保留旅行地图可解析的 `[name:.., dim:..]` 串（第 6 参数）。中英双语键同步。
   - 门禁 `verify_r36_display_tombstone.py` 更新为校验 6 个位置参数、女仆称呼/维度本地化辅助方法与中英关键词（57/0）。
-- **验证**：离线 JDK 25 `jar test` BUILD SUCCESSFUL（class major 69）、JUnit **260/260**（44 类）；`verify_all` **192/7/2**（201 脚本，7 项均为固定缺 PIL/numpy 环境项）；`verify_mod_name_consistency` **11/0**、`verify_r36_display_tombstone` **57/0**、`verify_lang_coverage` 0 问题、`verify_altar_r48` 51/0、`verify_manual_port` 58/0。本轮未重跑真机 AI 86 题与 Patchouli 截图（改动为 lang/manual 文本与死亡提示，离线已覆盖显示名解析逻辑）。
+- **验证**：离线 JDK 25 `jar test` BUILD SUCCESSFUL（class major 69）、JUnit **260/260**（45 类）；`verify_all` **192/7/2**（201 脚本，7 项均为固定缺 PIL/numpy 环境项）；`verify_mod_name_consistency` **11/0**、`verify_r36_display_tombstone` **57/0**、`verify_lang_coverage` 0 问题、`verify_altar_r48` 51/0、`verify_manual_port` 58/0。本轮未重跑真机 AI 86 题与 Patchouli 截图（改动为 lang/manual 文本与死亡提示，离线已覆盖显示名解析逻辑）。
 
 ### r50 · 手册配方版式重做：原生模板图标格 + 中文标题 + 索引/预览超框修复（2026-12-27）
 
@@ -37,7 +138,7 @@
   - 索引改为 **5 页 × 9 条链接**、单倍换行 `$(br)`，中文可点名称；`overview/altar_recipes` 共 50 页（45 页带原 45 个 `anchor` 不变，锚点跳转照旧）。
   - 其它 24 个条目（中英共 78 页）的旧 `ore:` 文本 `spotlight` 全部按结果物品/胶片特征匹配替换为同一 `altar_recipe` 模板页；全手册 `text` 字段不再出现 `ore:` 纯文本清单。
   - `multiblocks_altar` 的 `multiblock` 页 `name` 缩短为「祭坛结构」/`Altar`（不撞左页标题）、`text` 压到两行以内（不溢出底部）；`book.json` version 3→4 触发玩家端手册更新提示。
-- **验证**：离线 JDK 25 `jar test` BUILD SUCCESSFUL（class major 69）、JUnit **260/260**（44 类）；`verify_all` **192/7/2**（201 脚本，7 项均为固定缺 PIL/numpy 环境项）；`verify_manual_port` **58/0**（新增模板组件与无 `ore:` 残留断言）、`verify_altar_r48` **51/0**（改为校验 6 个材料槽字段与本地化标题）、`verify_altar_manual_closed_loop` **15/0**、`verify_altar_model_parity` **22/0**、`verify_lang_coverage` 0 问题。
+- **验证**：离线 JDK 25 `jar test` BUILD SUCCESSFUL（class major 69）、JUnit **260/260**（45 类）；`verify_all` **192/7/2**（201 脚本，7 项均为固定缺 PIL/numpy 环境项）；`verify_manual_port` **58/0**（新增模板组件与无 `ore:` 残留断言）、`verify_altar_r48` **51/0**（改为校验 6 个材料槽字段与本地化标题）、`verify_altar_manual_closed_loop` **15/0**、`verify_altar_model_parity` **22/0**、`verify_lang_coverage` 0 问题。
   - 真机 Patchouli 1.0-23.6 + `BookShotProbe`（env-gated 纯反射探针 `TLM_BOOK_SHOT=1`，主菜单/世界中文 `zh_cn` 重载）：`isErrored=false`、`templates=1`，实拍 7 页并逐张人工核对（multiblock 预览、索引、黑色女仆床、溺水保护饰品多格鱼、饰品条目内嵌配方、召唤/复活女仆、多方块页内嵌配方），标题全中文、图标格齐整、零文本溢出；修复前同页溢出问题已对比消除。本轮未重跑 AI 86 题（手册纯资源与探针改动）。
 
 # Changelog
@@ -56,7 +157,7 @@
   - 核心 TE 在 `originalStates` 与 NBT（`Originals` 列表：相对偏移 + 方块注册名 + meta）保存 38 格原 `IBlockState`（保留原木种类/轴向、红羊毛或红混凝土），并同步客户端。
   - 拆任意一块：玩家挖掘走 `BreakEvent` 在 vanilla 读取 `state` 前先还原 38 格，由 vanilla 对那一格按原方块正常掉落（创造不额外掉落），6 槽祭品吐出；非玩家替换（`breakBlock` 回调）立即散架并还原其余 37 格（当前格被外层写入覆盖），恢复 `block.beacon.deactivate` 音效。爆炸联动 `ExplosionEvent.Detonate` 先还原 38 格并吐出祭品，只让第一个受炸格按普通原方块被炸，避免炸光鸟居。
 - **验证（离线 + 真机）**：
-  - 离线：JDK 25 `jar test` BUILD SUCCESSFUL（class major 69）；JUnit **260/260**（44 类）；`verify_all` **192/7/2**（201 脚本，7 项均为本机缺 PIL/numpy 的固定环境项）；`verify_altar_model_parity` 22/0、`verify_altar_r48` 51/0、`verify_altar_sync` 18/0、`verify_manual_port` 56/0、`verify_lang_coverage` 0 问题。
+  - 离线：JDK 25 `jar test` BUILD SUCCESSFUL（class major 69）；JUnit **260/260**（45 类）；`verify_all` **192/7/2**（201 脚本，7 项均为本机缺 PIL/numpy 的固定环境项）；`verify_altar_model_parity` 22/0、`verify_altar_r48` 51/0、`verify_altar_sync` 18/0、`verify_manual_port` 56/0、`verify_lang_coverage` 0 问题。
   - 真机硬件（`DISPLAY=:0`，zink Vulkan 1.4 Turnip Adreno 750）：
     - `AltarRenderProbe`（`TLM_ALTAR_PROBE=1`）**`RESULT=PASS`**：38/38 替换为替身、38 份原方块快照、模型 1320 quad 与 `altar.png` 贴图真实加载、客户端 TE 同步 6 件展品、`teardown restored=38/38 coreGone=true`；3 张不同机位真机截图人工核对（红鸟居黑瓦、金带木柱、纸垂、地面法阵、6 件柱顶漂浮物均与上游一致，无原木/红羊毛穿出、无紫黑贴图）。
     - `/tlm altar test` 完整自检 **`RESULT=PASS`**（含新增 38 格替换、拆后 38 格还原、非玩家破坏还原断言及 r48 全部断言）。同会话后续 86 题 AI 自检跑到约第 9 题时**按用户指令停止**（本轮未改 AI 行为逻辑）；未测 r49 DEFAULT AI 回归。
@@ -733,7 +834,7 @@ armRight/rightArm/RightArm 等标准写法，第三方模型站的 `armRightArm`
 与 `armBones=[全部 arm/hand 骨骼名]`，一次真机即可定死剩余骨骼命名问题。
 
 **验证**：
-- `verify_build252.py`：当前树 30 PASS / 0 FAIL，旧树 24 PASS / 6 FAIL（区分力）
+- `verify_build252.py`：当前树 31 PASS / 0 FAIL，旧树 24 PASS / 6 FAIL（区分力）
 - 数值验证 7 个第三方命名命中 + 4 个反例（跨左右/跨部位/装饰骨）不命中
 - 全量门禁 `PASS=149 FAIL=2`（+1 来自本轮门禁），2 个 FAIL 为历史环境问题
 - 编译通过，`javap` 确认 `fuzzyBone/samePartAndSide/side` 与诊断字符串已进 class

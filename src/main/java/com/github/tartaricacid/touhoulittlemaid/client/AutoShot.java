@@ -92,6 +92,25 @@ public final class AutoShot {
      */
     private static final boolean SHOWCASE_BOARD = "1".equals(System.getenv("TLM_SHOWCASE_BOARD"));
 
+    /** r58：野餐 / 雕像 / 手办展示与第 4 手办创造页签截图取证（TLM_LIFE_PROBE=1）。 */
+    private static final boolean LIFE_PROBE = "1".equals(System.getenv("TLM_LIFE_PROBE"));
+    private int lifeStep;
+    private int lifeTick;
+    private boolean lifeStageScheduled;
+    private volatile boolean lifeStageDone;
+    private net.minecraft.util.math.BlockPos lifeBase;
+    private final java.util.List<EntityMaid> lifeProbeMaids = new java.util.ArrayList<>();
+
+    /** r59：三槽岗位 / 河童罗盘 / 狐卷轴 / 小号召回截图取证（TLM_SCHEDULE_PROBE=1）。 */
+    private static final boolean SCHEDULE_PROBE = "1".equals(System.getenv("TLM_SCHEDULE_PROBE"));
+    private int schedStep;
+    private int schedTick;
+    private boolean schedStageScheduled;
+    private volatile boolean schedStageDone;
+    private net.minecraft.util.math.BlockPos schedBase;
+    private java.util.UUID schedMaidUuid;
+    private final java.util.List<java.util.UUID> schedMaidIds = new java.util.ArrayList<>();
+
     /**
      * r45：界面取证（{@code TLM_UI_SHOT=1}，只在 AI 自检模式下生效）。自检跑完、关服前，
      * 在正午高空石台上依次拍 6 张：御币 P 点 HUD、准星对着女仆的操作提示、攻击目标配置页、
@@ -226,6 +245,23 @@ public final class AutoShot {
         // 展台模式：在渲染【开始前】钳制相机，保证这一帧用的是展台视角。
         // ClientTick END 的钳制可能被随后到达的服务端位置同步包覆盖，渲染前
         // 再钳一次是最后一道保险（截图取的是本帧帧缓冲，改晚了就来不及）。
+        if (LIFE_PROBE && lifeStageDone && lifeBase != null
+                && event.phase == TickEvent.Phase.START && mc != null && mc.player != null
+                && mc.currentScreen == null) {
+            pinCamera(mc);
+            mc.player.motionX = 0.0D;
+            mc.player.motionY = 0.0D;
+            mc.player.motionZ = 0.0D;
+        }
+        if (SCHEDULE_PROBE && schedStageDone && schedBase != null
+                && event.phase == TickEvent.Phase.START && mc != null && mc.player != null
+                && mc.currentScreen == null
+                && ((schedStep >= 1 && schedStep <= 2) || (schedStep == 4 && schedTick >= 35))) {
+            pinCamera(mc);
+            mc.player.motionX = 0.0D;
+            mc.player.motionY = 0.0D;
+            mc.player.motionZ = 0.0D;
+        }
         if ((SHOWCASE || SHOWCASE_BOARD) && showcaseDone && event.phase == TickEvent.Phase.START
                 && mc != null && mc.player != null) {
             pinCamera(mc);
@@ -244,6 +280,11 @@ public final class AutoShot {
         String name = pendingShot;
         pendingShot = null;
         try {
+            if (LIFE_PROBE) {
+                LOG.info("[autoshot-life] 保存截图 {} 相机 pos=({}, {}, {}) yaw={} pitch={}",
+                        name, mc.player.posX, mc.player.posY, mc.player.posZ,
+                        mc.player.rotationYaw, mc.player.rotationPitch);
+            }
             ITextComponent msg = ScreenShotHelper.saveScreenshot(
                     mc.gameDir, name + ".png",
                     mc.displayWidth, mc.displayHeight, mc.getFramebuffer());
@@ -254,6 +295,14 @@ public final class AutoShot {
     }
 
     private void step(Minecraft mc) throws Exception {
+        if (LIFE_PROBE) {
+            stepLifeProbe(mc);
+            return;
+        }
+        if (SCHEDULE_PROBE) {
+            stepScheduleProbe(mc);
+            return;
+        }
         if (SHOWCASE) {
             stepShowcase(mc);
             return;
@@ -763,6 +812,356 @@ public final class AutoShot {
         } else {
             LOG.warn("[autoshot-board] 五子棋方块实体类型不符: {}", te);
         }
+    }
+
+    private void stepLifeProbe(Minecraft mc) {
+        if (phase == 0) {
+            if (mc.currentScreen instanceof GuiMainMenu) {
+                phase = 1;
+                tick = 0;
+                mc.addScheduledTask(() -> mc.launchIntegratedServer("New World", "New World", null));
+            }
+            return;
+        }
+        if (mc.world == null || mc.player == null) return;
+        if (mc.currentScreen != null && !((lifeStep == 4 || (lifeStep == 5 && pendingShot != null)) && mc.currentScreen instanceof GuiContainerCreative)) {
+            mc.displayGuiScreen(null);
+        }
+        lifeTick++;
+        if (lifeTick > 1800) {
+            LOG.error("[autoshot-life] 超时退出 step={}", lifeStep);
+            mc.shutdown();
+            return;
+        }
+        try {
+            switch (lifeStep) {
+                case 0 -> {
+                    if (lifeTick < 80) return;
+                    mc.gameSettings.gammaSetting = 1.5F;
+                    mc.gameSettings.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+                    mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                    if (!lifeStageScheduled) {
+                        lifeStageScheduled = true;
+                        onServer(mc, (sw, sp) -> buildLifeStage(sw, sp));
+                        return;
+                    }
+                    if (!lifeStageDone) return;
+                    lifeStep = 1;
+                    lifeTick = 0;
+                }
+                case 1 -> {
+                    pinLifeCameraAt(mc, lifeBase.getX() - 1.0D, lifeBase.getY() + 4.5D, lifeBase.getZ() - 7.5D, lifeBase.getX() + 0.5D, lifeBase.getY() + 0.8D, lifeBase.getZ() + 0.5D);
+                    if (lifeTick == 45) {
+                        pendingShot = "r58-life-picnic";
+                        lifeStep = 2;
+                        lifeTick = 0;
+                    }
+                }
+                case 2 -> {
+                    if (lifeTick == 20) {
+                        for (CreativeTabs tab : new CreativeTabs[]{MaidsCreativeTab.INSTANCE, com.github.tartaricacid.touhoulittlemaid.registry.MaidsCreativeTabChair.INSTANCE,
+                                MaidsCreativeTabExtra.INSTANCE}) {
+                            net.minecraft.util.NonNullList<ItemStack> list = net.minecraft.util.NonNullList.create();
+                            tab.displayAllRelevantItems(list);
+                            LOG.info("[autoshot-life] tab={} index={} items={}", tab.getTabLabel(), tab.getIndex(), list.size());
+                        }
+                        GuiContainerCreative gui = new GuiContainerCreative(mc.player);
+                        mc.displayGuiScreen(gui);
+                    }
+                    if (lifeTick == 55) {
+                        pendingShot = "r58-life-tab3";
+                        lifeStep = 3;
+                        lifeTick = 0;
+                    }
+                }
+                case 3 -> {
+                    if (pendingShot == null) {
+                        LOG.info("[autoshot-life] 全部截图完成，关闭客户端");
+                        mc.shutdown();
+                    }
+                }
+                default -> mc.shutdown();
+            }
+        } catch (Throwable t) {
+            LOG.error("[autoshot-life] 步骤异常", t);
+            mc.shutdown();
+        }
+    }
+
+    private void stepScheduleProbe(Minecraft mc) {
+        if (phase == 0) {
+            if (mc.currentScreen instanceof GuiMainMenu) {
+                phase = 1;
+                tick = 0;
+                mc.addScheduledTask(() -> mc.launchIntegratedServer("New World", "New World", null));
+            }
+            return;
+        }
+        if (mc.world == null || mc.player == null) return;
+        schedTick++;
+        if (schedTick > 1800) {
+            LOG.error("[autoshot-sched] 超时退出 schedStep={}", schedStep);
+            mc.shutdown();
+            return;
+        }
+        try {
+            switch (schedStep) {
+                case 0 -> {
+                    if (schedTick < 80) return;
+                    mc.gameSettings.gammaSetting = 1.5F;
+                    mc.gameSettings.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+                    mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                    if (!schedStageScheduled) {
+                        schedStageScheduled = true;
+                        onServer(mc, (sw, sp) -> buildScheduleStage(sw, sp));
+                        return;
+                    }
+                    if (!schedStageDone || schedMaidUuid == null) return;
+                    com.github.tartaricacid.touhoulittlemaid.network.ClientSchedulePosCache.put(
+                            new com.github.tartaricacid.touhoulittlemaid.network.ClientSchedulePosCache.Snapshot(
+                            schedMaidUuid, true, 0,
+                            new int[]{schedBase.getX(), schedBase.getY(), schedBase.getZ() - 4},
+                            new int[]{schedBase.getX() + 5, schedBase.getY(), schedBase.getZ() + 3},
+                            new int[]{schedBase.getX() - 5, schedBase.getY(), schedBase.getZ() + 3},
+                            12, 6, 6));
+                    mc.displayGuiScreen(new GuiCheckSchedulePos(0, schedMaidUuid));
+                    schedStep = 1;
+                    schedTick = 0;
+                }
+                case 1 -> {
+                    if (schedTick == 25) {
+                        pendingShot = "r59-schedule-gui";
+                    } else if (schedTick == 45) {
+                        mc.displayGuiScreen(null);
+                        schedStep = 2;
+                        schedTick = 0;
+                    }
+                }
+                case 2 -> {
+                    pinLifeCameraAt(mc,
+                            schedBase.getX() + 0.5D, schedBase.getY() + 13.5D, schedBase.getZ() - 16.5D,
+                            schedBase.getX() + 0.5D, schedBase.getY() + 0.6D, schedBase.getZ() + 1.0D);
+                    if (schedTick == 35) {
+                        pendingShot = "r59-home-three-slots";
+                    } else if (schedTick == 60) {
+                        onServer(mc, (sw, sp) -> {
+                            java.util.List<com.github.tartaricacid.touhoulittlemaid.network.FoxScrollPackage.Entry> entries =
+                                    new java.util.ArrayList<>();
+                            entries.add(new com.github.tartaricacid.touhoulittlemaid.network.FoxScrollPackage.Entry(
+                                    0, schedBase.getX() + 5, schedBase.getY(), schedBase.getZ() + 3, "灵梦", 1L));
+                            entries.add(new com.github.tartaricacid.touhoulittlemaid.network.FoxScrollPackage.Entry(
+                                    0, schedBase.getX() - 8, schedBase.getY(), schedBase.getZ() + 12, "魔理沙", 2L));
+                            entries.add(new com.github.tartaricacid.touhoulittlemaid.network.FoxScrollPackage.Entry(
+                                    -1, 128, 64, -256, "下界巡查·咲夜", 3L));
+                            entries.add(new com.github.tartaricacid.touhoulittlemaid.network.FoxScrollPackage.Entry(
+                                    1, -320, 70, 410, "末地采集·帕秋莉", 4L));
+                            com.github.tartaricacid.touhoulittlemaid.network.MaidSkinNetwork.CHANNEL.sendTo(
+                                    new com.github.tartaricacid.touhoulittlemaid.network.FoxScrollPackage(false, entries), sp);
+                        });
+                        schedStep = 3;
+                        schedTick = 0;
+                    }
+                }
+                case 3 -> {
+                    if (schedTick == 40) {
+                        pendingShot = "r59-fox-scroll-gui";
+                    } else if (schedTick == 65) {
+                        mc.displayGuiScreen(null);
+                        schedStep = 4;
+                        schedTick = 0;
+                    }
+                }
+                case 4 -> {
+                    if (schedTick == 20) {
+                        onServer(mc, (sw, sp) -> {
+                            net.minecraft.item.Item trumpetItem = net.minecraft.item.Item.REGISTRY.getObject(
+                                    new net.minecraft.util.ResourceLocation("touhou_little_maid", "trumpet"));
+                            net.minecraft.item.ItemStack trumpet = new net.minecraft.item.ItemStack(trumpetItem);
+                            sp.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, trumpet);
+                            net.minecraft.util.math.BlockPos playerPos = sp.getPosition();
+                            java.util.Set<Long> used = new java.util.HashSet<>();
+                            for (EntityMaid m : sw.getEntities(EntityMaid.class, e -> e.isEntityAlive())) {
+                                m.setHomeModeEnable(false);
+                                m.getNavigator().clearPath();
+                                net.minecraft.util.math.BlockPos spot =
+                                        com.github.tartaricacid.touhoulittlemaid.entity.ai.TeleportSafety
+                                                .findTrumpetSpot(sw, playerPos, used);
+                                if (spot != null) {
+                                    m.setPositionAndUpdate(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D);
+                                }
+                            }
+                            sp.getCooldownTracker().setCooldown(trumpetItem, 200);
+                        });
+                    }
+                    if (schedTick == 35) {
+                        pinLifeCameraAt(mc,
+                                schedBase.getX() + 0.5D, schedBase.getY() + 9.5D, schedBase.getZ() - 11.5D,
+                                schedBase.getX() + 0.5D, schedBase.getY() + 0.8D, schedBase.getZ() + 0.5D);
+                    }
+                    if (schedTick == 55) {
+                        pinLifeCameraAt(mc,
+                                schedBase.getX() + 0.5D, schedBase.getY() + 9.5D, schedBase.getZ() - 11.5D,
+                                schedBase.getX() + 0.5D, schedBase.getY() + 0.8D, schedBase.getZ() + 0.5D);
+                        pendingShot = "r59-trumpet-recall";
+                    } else if (schedTick == 75 && pendingShot == null) {
+                        LOG.info("[autoshot-sched] 全部截图完成，关闭客户端");
+                        mc.shutdown();
+                    }
+                }
+                default -> mc.shutdown();
+            }
+        } catch (Throwable t) {
+            LOG.error("[autoshot-sched] 步骤异常", t);
+            mc.shutdown();
+        }
+    }
+
+    private void buildScheduleStage(net.minecraft.world.WorldServer sw,
+                                    net.minecraft.entity.player.EntityPlayerMP sp) {
+        int bx = net.minecraft.util.math.MathHelper.floor(sp.posX) + 40;
+        int bz = net.minecraft.util.math.MathHelper.floor(sp.posZ);
+        int by = 110;
+        schedBase = new net.minecraft.util.math.BlockPos(bx, by, bz);
+        for (int dx = -24; dx <= 24; dx++) {
+            for (int dz = -24; dz <= 24; dz++) {
+                for (int dy = -2; dy <= 22; dy++) {
+                    net.minecraft.util.math.BlockPos p = new net.minecraft.util.math.BlockPos(bx + dx, by + dy, bz + dz);
+                    sw.setBlockState(p, dy < 0 ? Blocks.STONE.getDefaultState() : Blocks.AIR.getDefaultState(), 2);
+                }
+            }
+        }
+        for (int dx = -24; dx <= 24; dx++) {
+            for (int dz = -24; dz <= 24; dz++) {
+                sw.setBlockState(new net.minecraft.util.math.BlockPos(bx + dx, by - 1, bz + dz),
+                        Blocks.GRASS.getDefaultState(), 3);
+            }
+        }
+        sw.setWorldTime(6000L);
+        sp.setPositionAndUpdate(bx + 0.5D, by + 0.05D, bz + 0.5D);
+        sp.setRotationYawHead(0.0F);
+
+        net.minecraft.util.math.BlockPos work = new net.minecraft.util.math.BlockPos(bx, by, bz - 4);
+        net.minecraft.util.math.BlockPos idle = new net.minecraft.util.math.BlockPos(bx + 5, by, bz + 3);
+        net.minecraft.util.math.BlockPos rest = new net.minecraft.util.math.BlockPos(bx - 5, by, bz + 3);
+        // 用信标/矿石砖标记三槽位置，便于肉眼对照三槽半径
+        for (int dx = -12; dx <= 12; dx++) {
+            sw.setBlockState(new net.minecraft.util.math.BlockPos(bx + dx, by, bz - 4),
+                    net.minecraft.init.Blocks.GOLD_BLOCK.getDefaultState(), 3);
+        }
+        for (int dz = -6; dz <= 6; dz++) {
+            sw.setBlockState(new net.minecraft.util.math.BlockPos(bx + 5, by, bz + dz),
+                    net.minecraft.init.Blocks.EMERALD_BLOCK.getDefaultState(), 3);
+            sw.setBlockState(new net.minecraft.util.math.BlockPos(bx - 5, by, bz + dz),
+                    net.minecraft.init.Blocks.DIAMOND_BLOCK.getDefaultState(), 3);
+        }
+        String[] models = {"touhou_little_maid:hakurei_reimu", "touhou_little_maid:kirisame_marisa",
+                "touhou_little_maid:patchouli_knowledge"};
+        String[] names = {"灵梦·岗位示范", "魔理沙·休息点", "帕秋莉·睡眠点"};
+        net.minecraft.util.math.BlockPos[] spots = {work, idle, rest};
+        for (int i = 0; i < 3; i++) {
+            EntityMaid m = new EntityMaid(sw);
+            m.setTamed(true);
+            m.setOwnerId(sp.getUniqueID());
+            m.setCustomNameTag(names[i]);
+            m.setModelId(models[i]);
+            m.setPosition(spots[i].getX() + 0.5D, by + 0.05D, spots[i].getZ() + 0.5D);
+            m.brainAi().scheduler().suspend();
+            m.getSchedulePos().writeFromCompass(work, idle, rest, sw.provider.getDimension());
+            m.getSchedulePos().workPos = work;
+            m.getSchedulePos().idlePos = idle;
+            m.getSchedulePos().sleepPos = rest;
+            m.setHomeModeEnable(true);
+            sw.spawnEntity(m);
+            schedMaidIds.add(m.getUniqueID());
+            if (i == 0) schedMaidUuid = m.getUniqueID();
+        }
+        // 再把其中两只挪到距家 35 格处，方便第 4 张小号安全召回演示
+        for (int i = 1; i < 3; i++) {
+            EntityMaid m = sw.getEntityFromUuid(schedMaidIds.get(i)) instanceof EntityMaid em ? em : null;
+            if (m != null) {
+                m.setPositionAndUpdate(bx + 32.5D + i * 3, by + 0.05D, bz + 30.5D);
+            }
+        }
+        net.minecraft.item.Item compassItem = net.minecraft.item.Item.REGISTRY.getObject(
+                new net.minecraft.util.ResourceLocation("touhou_little_maid", "kappa_compass"));
+        net.minecraft.item.ItemStack compass = new net.minecraft.item.ItemStack(compassItem);
+        com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass.putSlotForTest(compass, 0, work);
+        com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass.putSlotForTest(compass, 1, idle);
+        com.github.tartaricacid.touhoulittlemaid.item.ItemKappaCompass.putSlotForTest(compass, 2, rest);
+        sp.inventory.setInventorySlotContents(0, compass);
+        schedStageDone = true;
+    }
+
+    private void pinLifeCamera(Minecraft mc, double x, double y, double z, float yaw, float pitch) {
+        camX = x;
+        camY = y;
+        camZ = z;
+        camYaw = yaw;
+        camPitch = pitch;
+        teleportCamera(mc, x, y, z, yaw, pitch);
+        mc.player.setInvisible(true);
+        mc.ingameGUI.getChatGUI().clearChatMessages(true);
+        mc.player.inventory.setItemStack(ItemStack.EMPTY);
+        mc.player.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND, ItemStack.EMPTY);
+        mc.player.setHeldItem(net.minecraft.util.EnumHand.OFF_HAND, ItemStack.EMPTY);
+    }
+
+    private void pinLifeCameraAt(Minecraft mc, double x, double y, double z,
+                                 double tx, double ty, double tz) {
+        double dx = tx - x;
+        double dy = ty - y;
+        double dz = tz - z;
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float pitch = (float) Math.toDegrees(Math.atan2(-dy, horiz));
+        pinLifeCamera(mc, x, y, z, yaw, pitch);
+    }
+
+    private void buildLifeStage(net.minecraft.world.WorldServer sw, net.minecraft.entity.player.EntityPlayerMP sp) {
+        int bx = net.minecraft.util.math.MathHelper.floor(sp.posX) + 40;
+        int bz = net.minecraft.util.math.MathHelper.floor(sp.posZ);
+        int by = 110;
+        lifeBase = new net.minecraft.util.math.BlockPos(bx, by, bz);
+        for (int dx = -12; dx <= 34; dx++) {
+            for (int dz = -12; dz <= 30; dz++) {
+                for (int dy = -2; dy <= 18; dy++) {
+                    net.minecraft.util.math.BlockPos p = new net.minecraft.util.math.BlockPos(bx + dx, by + dy, bz + dz);
+                    sw.setBlockState(p, dy < 0 ? Blocks.STONE.getDefaultState() : Blocks.AIR.getDefaultState(), 2);
+                }
+            }
+        }
+        for (int dx = -12; dx <= 34; dx++) {
+            for (int dz = -12; dz <= 30; dz++) {
+                sw.setBlockState(new net.minecraft.util.math.BlockPos(bx + dx, by - 1, bz + dz),
+                        Blocks.GRASS.getDefaultState(), 3);
+            }
+        }
+        sw.setWorldTime(6000L);
+
+        net.minecraft.util.NonNullList<ItemStack> foods = com.github.tartaricacid.touhoulittlemaid.block.PicnicMatNbt.createStacks();
+        foods.set(0, new ItemStack(net.minecraft.init.Items.BREAD, 8));
+        foods.set(1, new ItemStack(net.minecraft.init.Items.COOKED_PORKCHOP, 6));
+        foods.set(2, new ItemStack(net.minecraft.init.Items.CAKE, 2));
+        foods.set(4, new ItemStack(net.minecraft.init.Items.COOKIE, 12));
+        foods.set(6, new ItemStack(net.minecraft.init.Items.APPLE, 5));
+        com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat.placeMat(sw,
+                lifeBase, net.minecraft.util.EnumFacing.SOUTH, foods);
+        String[] sitModels = {"touhou_little_maid:hakurei_reimu", "touhou_little_maid:kirisame_marisa"};
+        int[] seats = {0, 1};
+        for (int i = 0; i < seats.length; i++) {
+            EntityMaid m = new EntityMaid(sw);
+            m.setTamed(true);
+            m.setModelId(sitModels[i]);
+            m.setPosition(lifeBase.getX() + 0.5D + (seats[i] == 0 ? 2 : -2), lifeBase.getY() + 0.0625D,
+                    lifeBase.getZ() + 0.5D + 2.5D);
+            m.brainAi().scheduler().suspend();
+            sw.spawnEntity(m);
+            lifeProbeMaids.add(m);
+            com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat.startMaidSit(m, lifeBase, seats[i]);
+        }
+
+        LOG.info("[autoshot-life] 生活布场完成 base={}", lifeBase);
+        lifeStageDone = true;
     }
 
     private void stepShowcase(Minecraft mc) {
@@ -1494,16 +1893,15 @@ public final class AutoShot {
             }
         }
 
-        // 三件 3D 家具横向排在展台（右向量），女仆再往后半格，避免遮挡
-        net.minecraft.block.Block[] furniture = {MaidBlocks.GARAGE_KIT,
-                MaidBlocks.PICNIC_BASKET, MaidBlocks.SNACK_CABINET};
+        // 两件 3D 家具横向排在展台（右向量），女仆再往后半格，避免遮挡
+        net.minecraft.block.Block[] furniture = {MaidBlocks.PICNIC_BASKET, MaidBlocks.SNACK_CABINET};
         for (int i = 0; !CATALOG_SHOTS && i < furniture.length; i++) {
             // build200：家具改铺到女仆【后方】（离相机更远的 +forward 侧），
             // 相机在 -forward 侧，forward 值越大离相机越远。原来家具在 forward=0、
             // 女仆在 forward=+1.5，家具正好夹在相机与女仆之间，把女仆下半身挡住，
             // 实机表现为「缺腿 / 缺裙摆」的假象。
-            int x = bx + (int) (fx * 3.2D) + (int) (rx * (i - 1) * 2.0D);
-            int z = bz + (int) (fz * 3.2D) + (int) (rz * (i - 1) * 2.0D);
+            int x = bx + (int) (fx * 3.2D) + (int) (rx * (i == 0 ? -1 : 1) * 1.5D);
+            int z = bz + (int) (fz * 3.2D) + (int) (rz * (i == 0 ? -1 : 1) * 1.5D);
             world.setBlockState(new net.minecraft.util.math.BlockPos(x, by, z),
                     furniture[i].getDefaultState(), 3);
         }
@@ -1639,6 +2037,12 @@ public final class AutoShot {
      * 加上场地搭建与用例间隔，1400 tick（约 70 秒）足够。
      */
     private void stepAi(Minecraft mc) {
+        if (System.getenv("TLM_AI_SELFTEST_SAVE") != null && phase > 0
+                && com.github.tartaricacid.touhoulittlemaid.runtime.MaidAiSelfTest.isCompleted()
+                && (phase > 1 || mc.currentScreen instanceof net.minecraft.client.gui.GuiDisconnected)) {
+            mc.shutdown();
+            return;
+        }
         if (phase == 0) {
             if (mc.currentScreen instanceof GuiMainMenu) {
                 LOG.info("[autoshot-ai] 主菜单就绪 → 新建干净存档（避免旧世界淹水/残留污染自检）");
@@ -1648,14 +2052,16 @@ public final class AutoShot {
                 boolean flat = "flat".equalsIgnoreCase(System.getenv("TLM_TEST_WORLD"));
                 net.minecraft.world.WorldType worldType = flat
                         ? net.minecraft.world.WorldType.FLAT : net.minecraft.world.WorldType.DEFAULT;
-                LOG.info("[autoshot-ai] 世界类型 = {}", flat ? "FLAT（超平坦）" : "DEFAULT（真实地形）");
+                String save = System.getenv("TLM_AI_SELFTEST_SAVE");
+                String folder = save != null && save.matches("tlm-ai-selftest[.][a-zA-Z0-9]+") ? save : "New World";
+                LOG.info("[autoshot-ai] 世界类型 = {}，存档 = {}", flat ? "FLAT（超平坦）" : "DEFAULT（真实地形）", folder);
                 net.minecraft.world.WorldSettings settings = new net.minecraft.world.WorldSettings(
                         20261124L,
                         net.minecraft.world.GameType.CREATIVE,
                         false,
                         false,
                         worldType);
-                mc.addScheduledTask(() -> mc.launchIntegratedServer("New World", "New World", settings));
+                mc.addScheduledTask(() -> mc.launchIntegratedServer(folder, folder, settings));
             }
             return;
         }
@@ -2165,7 +2571,7 @@ public final class AutoShot {
 
     /**
      * 家具建模取证专用布场：在玩家正前方铺一座 3×5 的干燥石台，台上并排放
-     * garage_kit / picnic_basket / snack_cabinet，玩家后退俯视拍特写。
+     * picnic_basket / snack_cabinet，玩家后退俯视拍特写。
      * 自检结束后调用，不影响 AI 用例；只在此探针开启时触发。
      */
     private void placeFurnitureStage(Minecraft mc) {
@@ -2192,17 +2598,16 @@ public final class AutoShot {
         double fx = -net.minecraft.util.math.MathHelper.sin(yaw * 0.017453292F);
         double fz = net.minecraft.util.math.MathHelper.cos(yaw * 0.017453292F);
 
-        // 3 个方块放在玩家前方 4 格、横向 -2/0/2
-        net.minecraft.util.math.BlockPos[] spots = new net.minecraft.util.math.BlockPos[3];
+        // 2 个方块放在玩家前方 4 格、横向 -1/1
+        net.minecraft.util.math.BlockPos[] spots = new net.minecraft.util.math.BlockPos[2];
         double px = player.posX + fx * 4.0D;
         double pz = player.posZ + fz * 4.0D;
         double rx = fz;   // 右向量
         double rz = -fx;
-        net.minecraft.block.Block[] blocks = {MaidBlocks.GARAGE_KIT,
-                MaidBlocks.PICNIC_BASKET, MaidBlocks.SNACK_CABINET};
-        for (int i = 0; i < 3; i++) {
-            int x = net.minecraft.util.math.MathHelper.floor(px + rx * (i - 1) * 2.0D);
-            int z = net.minecraft.util.math.MathHelper.floor(pz + rz * (i - 1) * 2.0D);
+        net.minecraft.block.Block[] blocks = {MaidBlocks.PICNIC_BASKET, MaidBlocks.SNACK_CABINET};
+        for (int i = 0; i < 2; i++) {
+            int x = net.minecraft.util.math.MathHelper.floor(px + rx * (i == 0 ? -1 : 1) * 1.5D);
+            int z = net.minecraft.util.math.MathHelper.floor(pz + rz * (i == 0 ? -1 : 1) * 1.5D);
             // 铺实心基座 + 清上方空间，保证干燥、家具不陷方块
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dz = -1; dz <= 1; dz++) {
@@ -2275,15 +2680,11 @@ public final class AutoShot {
         player.inventory.mainInventory.set(0, gohei);
         player.inventory.currentItem = 0;
 
-        // r36b：为验证朝向，三件家具分别朝向 南/西/北/东 四向中的不同方向；
-        // 同时零食柜上方放蛋糕 → 应显示 full 部件（7 面以上），不再叠画 half。
-        world.setBlockState(spots[2].up(), net.minecraft.init.Blocks.CAKE.getDefaultState(), 3);
-        // 用 state 显式设 facing（世界刚放置的 default 全为 north）
-        world.setBlockState(spots[0], MaidBlocks.GARAGE_KIT.getDefaultState()
-                .withProperty(net.minecraft.block.BlockHorizontal.FACING, net.minecraft.util.EnumFacing.SOUTH), 3);
-        world.setBlockState(spots[1], MaidBlocks.PICNIC_BASKET.getDefaultState()
+        // r36b：为验证朝向，两件家具分别朝向 西/东；零食柜上方放蛋糕 → 显示 full 部件。
+        world.setBlockState(spots[1].up(), net.minecraft.init.Blocks.CAKE.getDefaultState(), 3);
+        world.setBlockState(spots[0], MaidBlocks.PICNIC_BASKET.getDefaultState()
                 .withProperty(net.minecraft.block.BlockHorizontal.FACING, net.minecraft.util.EnumFacing.WEST), 3);
-        world.setBlockState(spots[2], MaidBlocks.SNACK_CABINET.getDefaultState()
+        world.setBlockState(spots[1], MaidBlocks.SNACK_CABINET.getDefaultState()
                 .withProperty(net.minecraft.block.BlockHorizontal.FACING, net.minecraft.util.EnumFacing.EAST), 3);
 
         // r37 取证锚点：记下神龛位置与展台中心/朝向，供后续近景与远景截图定位。

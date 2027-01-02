@@ -40,6 +40,14 @@ public class CommonProxy {
      */
     public void onOpenMaidGui(int entityId) {}
 
+    /** r59：收到卷轴列表数据（服务端代理为空实现，客户端代理负责在主线程开 GUI）。 */
+    public void onOpenFoxScroll(boolean tombstone,
+                                java.util.List<com.github.tartaricacid.touhoulittlemaid.network.FoxScrollPackage.Entry> entries) {}
+
+    /** r60：收到无线 IO 全量状态（服务端代理为空实现，客户端代理缓存并刷新界面）。 */
+    public void onWirelessIOSync(java.util.UUID playerId,
+                                 com.github.tartaricacid.touhoulittlemaid.network.ClientWirelessIOState.Snapshot snapshot) {}
+
     /** 客户端侧的皮肤系统摘要，服务端返回固定说明。 */
     public String skinSummary() { return "none (server side, no client GUI)"; }
 

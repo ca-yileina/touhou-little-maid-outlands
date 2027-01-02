@@ -149,6 +149,12 @@ public final class TouhouLittleMaid {
      */
     public static int EMOJI_CHECK_RATE = 200;
 
+    /** r61：已加载女仆的自动备份间隔（秒），由存档写入线程异步落盘。 */
+    public static int MAID_BACKUP_INTERVAL_SECONDS = 180;
+
+    /** r61：每只女仆最多保留的备份份数，超过后清理最旧文件。 */
+    public static int MAID_BACKUP_MAX_COUNT = 3;
+
     /**
      * 符号表情相对颜文字的权重（对齐 26.1 {@code MaidConfig.IMAGE_EMOJI_WEIGHT}）。
      * 颜文字权重固定 100，符号表情按此值占比。默认 50（符号:颜文字 = 1:2）。
@@ -300,6 +306,8 @@ public final class TouhouLittleMaid {
             switch (e.kind()) {
                 case BOOL -> applyBool(e.key(), cfg.getBoolean(
                         e.key(), e.category(), e.defaultBool(), e.comment()));
+                case INT -> applyInt(e.key(), cfg.getInt(
+                        e.key(), e.category(), e.defaultInt(), e.minInt(), e.maxInt(), e.comment()));
                 case FLOAT -> applyFloat(e.key(), cfg.getFloat(
                         e.key(), e.category(), e.defaultFloat(), e.min(), e.max(), e.comment()));
                 case STRING_LIST -> SERVER_PACK_URLS = List.copyOf(Arrays.asList(cfg.getStringList(
@@ -361,6 +369,7 @@ public final class TouhouLittleMaid {
         }
         switch (e.kind()) {
             case BOOL -> property.setValue(Boolean.parseBoolean(parsed.value()));
+            case INT -> property.setValue(Integer.parseInt(parsed.value()));
             case FLOAT -> property.setValue(Double.parseDouble(parsed.value()));
             case STRING_LIST -> property.setValues(
                     MaidGlobalConfigSpec.splitList(parsed.value()).toArray(String[]::new));
@@ -369,6 +378,7 @@ public final class TouhouLittleMaid {
         // 回读：以持久层为准，避免上面 setValue 的隐式转换与内存值不一致
         switch (e.kind()) {
             case BOOL -> applyBool(e.key(), property.getBoolean());
+            case INT -> applyInt(e.key(), property.getInt());
             case FLOAT -> applyFloat(e.key(), (float) property.getDouble());
             case STRING_LIST -> SERVER_PACK_URLS = List.copyOf(Arrays.asList(property.getStringList()));
         }
@@ -391,6 +401,7 @@ public final class TouhouLittleMaid {
         }
         return switch (e.kind()) {
             case BOOL -> MaidGlobalConfigSpec.Result.ok(String.valueOf(currentBool(e.key())));
+            case INT -> MaidGlobalConfigSpec.Result.ok(String.valueOf(currentInt(e.key())));
             case FLOAT -> MaidGlobalConfigSpec.Result.ok(
                     MaidGlobalConfigSpec.trimFloat(currentFloat(e.key())));
             case STRING_LIST -> MaidGlobalConfigSpec.Result.ok(
@@ -426,6 +437,15 @@ public final class TouhouLittleMaid {
         }
     }
 
+    /** 把整数项落到对应静态字段。 */
+    private static void applyInt(String key, int value) {
+        switch (key) {
+            case "MaidBackupIntervalSeconds" -> MAID_BACKUP_INTERVAL_SECONDS = value;
+            case "MaidBackupMaxCount" -> MAID_BACKUP_MAX_COUNT = value;
+            default -> LOGGER.warn("[TLM/config] 表里多了一个没有落点的整数项: {}（已忽略）", key);
+        }
+    }
+
     private static boolean currentBool(String key) {
         return switch (key) {
             case "MaidChangeModel" -> ALLOW_MODEL_CHANGE;
@@ -452,6 +472,14 @@ public final class TouhouLittleMaid {
         };
     }
 
+    private static int currentInt(String key) {
+        return switch (key) {
+            case "MaidBackupIntervalSeconds" -> MAID_BACKUP_INTERVAL_SECONDS;
+            case "MaidBackupMaxCount" -> MAID_BACKUP_MAX_COUNT;
+            default -> 0;
+        };
+    }
+
     @EventHandler
     public void onInit(FMLInitializationEvent event) {
         // 回读注册中心计数：若 > 0，说明 RegistryEvent.Register<Item> 在本生命周期里
@@ -475,9 +503,16 @@ public final class TouhouLittleMaid {
     @EventHandler
     public void onServerStarting(FMLServerStartingEvent event) {
         event.registerServerCommand(new CommandMaidSkin());
-        LOGGER.info("[TLM/lifecycle] 注册 /tlm 命令 (skin|sound|give|sit|altar|power|config)");
+        LOGGER.info("[TLM/lifecycle] 注册 /tlm 命令 (skin|sound|give|sit|altar|power|config|backup)");
         // 女仆 AI 真机自检：仅在 TLM_AI_SELFTEST=1 时注册，正常游戏零开销
         com.github.tartaricacid.touhoulittlemaid.runtime.MaidAiSelfTest.installIfRequested(event.getServer());
+    }
+
+    /** r61：停服前给已入队的备份短暂落盘窗口，不因磁盘慢而无限拖延关闭。 */
+    @EventHandler
+    public void onServerStopping(net.minecraftforge.fml.common.event.FMLServerStoppingEvent event) {
+        com.github.tartaricacid.touhoulittlemaid.world.backups.MaidBackupsManager
+                .awaitPending(2000L);
     }
 
     /**

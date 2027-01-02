@@ -191,8 +191,9 @@ public class EntitySit extends Entity {
         if (!this.world.isBlockLoaded(anchor)) {
             return false;
         }
-        return !(this.world.getBlockState(anchor).getBlock()
-                instanceof com.github.tartaricacid.touhoulittlemaid.block.BlockJoy);
+        net.minecraft.block.Block block = this.world.getBlockState(anchor).getBlock();
+        if (block instanceof com.github.tartaricacid.touhoulittlemaid.block.BlockPicnicMat) return false;
+        return !(block instanceof com.github.tartaricacid.touhoulittlemaid.block.BlockJoy);
     }
 
     /**
@@ -203,6 +204,10 @@ public class EntitySit extends Entity {
      * 不会出现「工作铃响了还赖在书架上」。
      */
     private void tickMaid(EntityMaid maid) {
+        if (JoyType.ON_HOME_MEAL.typeName().equals(this.getJoyType())) {
+            com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidPicnicSeating.tickRidingMeal(maid, this);
+            return;
+        }
         maid.rotationYaw = this.rotationYaw;
         maid.rotationYawHead = this.rotationYaw;
 

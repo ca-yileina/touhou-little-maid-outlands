@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "center=false,facing=north": {
+      "model": "touhou_little_maid:altar_tesr_empty"
+    },
+    "center=true,facing=north": {
+      "model": "touhou_little_maid:altar_tesr_empty"
+    },
+    "center=false,facing=east": {
+      "model": "touhou_little_maid:altar_tesr_empty"
+    },
+    "center=true,facing=east": {
+      "model": "touhou_little_maid:altar_tesr_empty"
+    },
+    "center=false,facing=south": {
+      "model": "touhou_little_maid:altar_tesr_empty"
+    },
+    "center=true,facing=south": {
+      "model": "touhou_little_maid:altar_tesr_empty"
+    },
+    "center=false,facing=west": {
+      "model": "touhou_little_maid:altar_tesr_empty"
+    },
+    "center=true,facing=west": {
+      "model": "touhou_little_maid:altar_tesr_empty"
+    },
+    "": {
+      "model": "touhou_little_maid:altar_tesr_empty"
+    }
+  }
+}

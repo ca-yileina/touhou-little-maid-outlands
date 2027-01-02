@@ -194,8 +194,9 @@ def main():
           0 < i_breath < i_def < i_shield)
     check("撤离期间跳过目标仲裁（与缺氧同款提前 return）",
           i_shield < i_brain < i_return)
-    check("缺氧分支调用 endBlastEvade，否则走 tickCreeperDefense",
-          "if (seekingAir) {\n            endBlastEvade();\n        } else {\n            tickCreeperDefense();" in up)
+    check("进入缺氧先释放撤离路径，换气期间不运行苦力怕防御",
+          0 <= up.find("endBlastEvade();", up.find("if (!seekingAir)")) < up.find("breathTick(maid);")
+          and "if (!seekingAir) tickCreeperDefense();" in up)
     check("撤离与缺氧期间不举盾（唯一举盾调用带 !evadingBlast && !seekingAir 门控）",
           up.count("updateShieldBlock()") == 1 and "if (!evadingBlast && !seekingAir) maid.updateShieldBlock();" in up)
     check("state() 在撤离时暴露 DODGE",
@@ -239,15 +240,17 @@ def main():
     check("撤离速度 1.3 快于恐慌逃跑 0.7（引信只有 30 tick）",
           m is not None and p is not None and float(m.group(1)) > float(p.group(1)))
     da = body(move, "public static void dodgeAwayFrom(")
-    check("撤离落点必须在杀伤圈外且是安全站立点",
-          "dx * dx + dz * dz < clearSq" in da
+    check("撤离候选优先验证整条三维路线，备用点检查安全站立",
+          "escapePathSafe(maid, path)" in da
           and "isSafeStand(maid.world, new BlockPos(pos))" in da)
     check("已在背离方向撤离时不重设路径", "alreadyWalkingAway(maid, threat, DODGE_SPEED)" in da)
     check("找不到落点时退化为背向直走，兜底距离按 clearRadius 缩放",
           "clearRadius - current + 0.5D" in da and "DODGE_FALLBACK_DISTANCE" in da
           and "Math.max(DODGE_FALLBACK_DISTANCE" in da)
-    check("撤离不受家模式围栏约束：两处落点都走 moveToEscape",
-          da.count("moveToEscape(") == 2 and "moveTo(" not in da)
+    check("安全路线走直线，全部方向失败时扩大径向并 best-effort 撤离",
+          "fallbackBlasts.routeSafe" in da
+          and "double extra = Math.max(fallback, outside - current + 1.0D)" in da
+          and "walkDirectlyTowards(maid, maid.posX + away.x" in da)
     mt = body(move, "public static boolean moveTo(")
     me = body(move, "public static boolean moveToEscape(")
     check("moveTo 保留家模式围栏；moveToEscape 家园外点直走跨栏、其余共用同一段寻路/直走兜底",

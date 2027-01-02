@@ -1,37 +1,35 @@
-Touhou Little Maid 2.0.0-outlands · r52（2026-12-27）
+Touhou Little Maid 2.0.0-outlands · r68（2027-01-02）
 Minecraft 1.12.2 / Outlands 回移植版
 
 == 安装 ==
 1. 需要 Forge 1.12.2（Outlands 分支）+ JDK 25 运行端。
-2. 从 GitHub Release（https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r52）或安装包 mods/ 取以下两个 jar，放进游戏 mods 目录：
-   - touhou_little_maid-2.0.0-outlands.jar（本模组，SHA-256 78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1）
+2. 从 GitHub Release（https://github.com/ca-yileina/touhou-little-maid-outlands/releases/tag/v2.0.0-outlands-r68）或安装包 mods/ 取以下两个 jar，放进游戏 mods 目录（先移除同模组旧版，避免重复加载）：
+   - touhou_little_maid-2.0.0-outlands.jar（本模组，SHA-256 32f29a292261d7805f08236e7c0f793dd14174d919b8f6f50ec5cf7c5d73341e）
    - SauriaLib-3.2.0-outlands-test.jar（硬前置，SHA-256 d0b664e6f80c92b848eb336e6cbde5bde0fd5fdbce93c555736bc29c1de65989，modid geckolib3，缺则主模组不加载）
 3. 存档前先备份。新玩家请先读上手指南（Release 附件 GUIDE.txt / 安装包 上手指南.txt）。本说明同步为 Release 附件 INSTALL.txt。
 
 == 回滚点（完整保留，未覆盖） ==
-- 首选回退 r51：03-安装包/TLM-2.0.0-outlands-2026-12-27-r51/（jar aebe1c0508e3c22883b8d4fa7946ab5ca47584a4531b07e4a9bcb22ba7a5c374）。
-- r50（b75dae7c622b4e555c88d27f12e4b4cb55503547d6262506f19b75376d82b9da）、r49（1a01d90782210a2059f2c2826624e8c4191edb96b5bb2db4ab5ed025d37d24fd）、r48（fcb879e67595f93acd796f4ce0e797408be9d3ea59fda08f70120b980c9c855d）、r47（3ba0ed795dc410db25e1aaa432ea115227cdb5ed3738aa5862886b50dbcc7f75）、r46（6a065b3c73cd410af9392f0a4101cedfe63824541999b1432bc6a84a2c186dea）、r45（dbd3fa44a96de088007582cbdd2837be1c32d753802fbc83530ec75783747f09）及更早版本均原样保留。
+- 首选回退 r61（含手办/雕像/凿子，且含 r53–r61 全部功能）：03-安装包/TLM-2.0.0-outlands-2027-01-01-r61.zip（主 jar dc326946b1422ccf052f09052ed22402585cbbba7e1803a771dbc335447c8cbe）。
+- 仍可回退 r60（4ac500f7e213912c7a2b61a4fac30c1994d45918f6c9b8d90b18484751b1ba6a）、r59（5da2cf9d91144448818698eea59e4d1333e72716804fd0d507ecb41f8714d2f0）、r58（f8d34452a6607aefec06bdcc85e3b195ad24e3629d32cc0f4c1b261a4eeeeb9c）、r57（335dbdf4212578021edb5ba5a9522bb9b1cc6c28c1d556fadbc0d63f5ce8f911）、r56（92f5db6cb5d6b9ebf38c84e72c33469c233a977692bd9c0e8a6c05c04a61e52d）、r55（3c33f0c2b9131605ac0639e7bbb191811486ef332080a628dc58db063af3c515）、r54（b5e59001f79c6432cf029e9cb81e6fff516a95e2a4f6d37af1063d341c03939d）、r53，以及 r52（78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1）、r51（aebe1c0508e3c22883b8d4fa7946ab5ca47584a4531b07e4a9bcb22ba7a5c374）及更早版本；全部原样保留。
 
-== r52 修好了什么 ==
-1. 破坏祭坛时的粒子不再显示成紫色缺失方块：现在按你搭祭坛用的原木/羊毛方块产生破坏与挖掘粒子。
-2. 创造模式物品栏里《记忆中的幻想乡》手册只出现一本（此前主分类与手册分类各有一本）；首次登录赠书逻辑不变。
-3. 创造栏分区对齐上游：新增「车万女仆丨坐垫」分类（56 种坐垫模型；受 1.12.2 每页 45 格限制，最后 11 种在「方块饰品」页尾）；
-   实体 ID 复制器与归属转换工具挪到「方块饰品」页，主分类不再挤出物品。
-4. 分类名对齐上游：车万女仆丨主体 / 车万女仆丨坐垫（英文 Main / Chair）。
+== r68 改了什么 ==
+1. 以 r61 主线为准（完整包含 r53–r61 功能），按要求完整移除手办、雕像与凿子相关功能，留待后续重新完善：
+   - 删除 14 个 Java 类（garage_kit / statue / chisel 相关方块、物品、方块实体、渲染器、策略与测试）；
+   - 删除对应 blockstates / models / textures / advancements / Patchouli 条目与中英语言键；
+   - 移除第 4 个创造页签「车万女仆丨手办」及相关成就钩子；
+   - AI 自检删除 99–101 三题（凿子/雕像/手办），后续用例前移，代码自检共 107 题（0–106）。
+2. 野餐篮、5×5 野餐垫、零食柜与野餐 AI（女仆休息时入座进食）全部保留，未受移除影响。
+3. r53–r61 其余功能全部保留：多苦力怕撤离与深水 AI（r53–r57）、三槽岗位/河童罗盘/小号/狐卷轴跨维档案（r59）、隙间（无线 IO）过滤 GUI/黑白名单/36 槽禁用（r60）、女仆自动备份与 `/tlm backup get` 照片恢复（r61）。
+4. 旧存档中遗留的 garage_kit / statue / chisel 方块/物品不再有注册行为：升级前请先备份；需要这些玩法请回退 r61。
 
-== 验证结果（r52：纯离线验证） ==
-- JDK 25 离线 `jar test` BUILD SUCCESSFUL，class major 69；JUnit **260/260**（44 类）；
-  `verify_all` **192 PASS / 7 FAIL / 2 SKIP**（201 脚本；7 项全为缺 PIL/numpy 的环境项），无代码 FAIL。
-- 专项门禁：`verify_r52_tab_particle` **15/0**（A 破坏粒子委托原方块 3 项、B 手册去重 3 项、C 页签分区 4 项、D 页签名对齐 4 项、E 主栏 ≤45）、
-  `verify_mod_name_consistency` **11/0**、`verify_r36_display_tombstone` **57/0**、`verify_manual_port` **58/0**、`verify_altar_r48` **51/0**、
-  `verify_lang_coverage` 0 问题。
-- 本轮**未重跑真机**（破坏粒子/创造栏属客户端表现，静态层已覆盖委托逻辑与页数；AI 契约、模型引擎默认值未动）。
-  AI 86 题自检沿用 r48、Patchouli 截图沿用 r50 真机基线。
+== 验证结果（r68：离线验证，未跑真机） ==
+- JDK 25 离线 `jar test` BUILD SUCCESSFUL，class major 69；JUnit **303/303**（53 类，0 失败 / 0 错误 / 0 跳过；较 r61 的 308 少 5 项：删除 StatueCarvePolicyTest 及手办策略用例）。
+- `verify_all` **194 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT**（207 脚本）；11 项 FAIL 与 2 项 SKIP 和 r61 原始基线完全一致（缺 PIL/numpy、缺上游路径、历史源码断言），无新增失败。
+- 已同步 16 个静态门禁对移除功能的断言；主 jar SHA-256 32f29a292261d7805f08236e7c0f793dd14174d919b8f6f50ec5cf7c5d73341e。
+- 本轮**未跑真机全量自检**（自检代码现为 107 题）；最近一次真机全量基线仍是 r58 的 FLAT/DEFAULT 102/102（该基线包含已移除的手办/雕像/凿子三题及第 4 页签截图，不代表 r68 真机通过）。
 
 == 已知边界（如实说明） ==
-- 破坏粒子修复依赖核心 TE 同步到客户端的 originalStates（r49 起 getUpdatePacket 全量同步），
-  区块首加载 / 增量包路径在 r49/r50 真机已验证；本轮未再用真机录屏复核粒子外观。
-- book.json 的 dont_generate_book 为 Patchouli 1.0-23.6 实测键名（javap 确认 Book.noBook 字段与
-  ItemModBook.getSubItems 短路逻辑）；若玩家升级 Patchouli 大版本需复验该键。
-- 坐垫页签受 1.12.2 每页签 45 格硬限制：56 个坐垫模型拆为「坐垫页 45 + 扩展页尾部 11」，
-  与上游单页滚动的观感仍有差异，但全部可见、无丢失。
+- 静态门禁、JUnit 与编译通过不等于真机通过；r68 的移除改动未在真实客户端逐项验收，如遇残留引用/旧存档兼容问题请带日志反馈。
+- 野餐垫、隙间过滤 GUI、岗位点界面、狐卷轴 GUI、小号与备份命令均沿用 r58–r61 的代码与离线验证，本轮未重跑真机。
+- 备份恢复导出的是普通照片：放出时保留主人、外观、库存、血量和持久任务，剥离会话态并分配新 UUID，不直接生成实体、不消耗备份。
+- 女仆自动备份默认每 180 秒一次、每只保留 3 份，保存于存档目录 `maid_backups/`；可在全局配置（共 17 项）中调整间隔与保留份数。

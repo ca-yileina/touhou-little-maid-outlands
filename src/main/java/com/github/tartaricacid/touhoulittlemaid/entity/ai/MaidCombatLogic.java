@@ -10,6 +10,7 @@ import com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidReachab
 import com.github.tartaricacid.touhoulittlemaid.playbook.CombatRange26;
 import com.github.tartaricacid.touhoulittlemaid.playbook.FavorabilityTiers26;
 import com.github.tartaricacid.touhoulittlemaid.playbook.WorkRange26;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.INpc;
@@ -236,7 +237,7 @@ public final class MaidCombatLogic {
             }
         }
         if (target == null) {
-            maid.tryRefreshAttackTarget();
+            if (!maid.tryRefreshAttackTarget()) refreshCloseDefenseBeforeFollow(maid);
             return;
         }
         target = maid.getAttackTarget();
@@ -285,6 +286,37 @@ public final class MaidCombatLogic {
                 }
             }
         }
+    }
+
+    private static void refreshCloseDefenseBeforeFollow(EntityMaid maid) {
+        EntityLivingBase owner = maid.getOwner();
+        if (!validOwner(maid, owner) || maid.isHomeModeEnable() || !MaidGoals.canBrainMoving(maid)
+                || !CombatPolicy.shouldProbeCloseDefense(maid.brain().activity(),
+                        CombatRange26.isRangedTask(maid.getTaskId()), !maid.getHeldItemMainhand().isEmpty(),
+                        maid.getDistance(owner), MaidGoals.FollowGoal.teleportDistance(maid), attackLeashRadius(maid))) return;
+        double range = CombatPolicy.CLOSE_SELF_THREAT_DISTANCE;
+        AxisAlignedBB area = maid.getEntityBoundingBox().grow(range);
+        EntityLivingBase revenge = maid.getRevengeTarget();
+        boolean recentHurt = CombatMemory.age(maid.ticksExisted, maid.getRevengeTimer()) < CombatMemory.EVENT_TICKS;
+        List<EntityLivingBase> threats = maid.world.getEntitiesWithinAABB(EntityLivingBase.class, area,
+                candidate -> isCloseDefenseThreat(maid, candidate, revenge, recentHurt));
+        threats.sort(Comparator.<EntityLivingBase>comparingDouble(maid::getDistanceSq)
+                .thenComparingInt(Entity::getEntityId));
+        for (int index = 0; index < Math.min(SCAN_LOS_CAP, threats.size()); index++) {
+            EntityLivingBase candidate = threats.get(index);
+            if (canSeeCached(maid, candidate)) {
+                maid.setAttackTarget(candidate);
+                return;
+            }
+        }
+    }
+
+    private static boolean isCloseDefenseThreat(EntityMaid maid, EntityLivingBase candidate,
+                                                EntityLivingBase revenge, boolean recentHurt) {
+        if (candidate == null || !(targetsMaid(maid, candidate) || (recentHurt && candidate == revenge))) return false;
+        return CombatPolicy.isCloseDefenseCandidate(maid.getDistanceSq(candidate),
+                isValidTarget(maid, candidate), withinAttackLeash(maid, candidate), maid.isAbandonedTarget(candidate))
+                && !isWallClimberOutOfMelee(maid, candidate);
     }
 
     /** r44：在女仆周围 5m 内找一只正在咬女仆（或咬主人）且未被放弃的更近目标。 */
@@ -945,7 +977,11 @@ public final class MaidCombatLogic {
             m.meleeHolding = false;
             net.minecraft.pathfinding.Path cur = maid.getNavigator().getPath();
             boolean stale = true;
-            if (cur != null && !cur.isFinished()) {
+            boolean waterNavMode = maid.getNavigator() instanceof com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate wnav
+                    && wnav.isWaterFollowMode();
+            if (waterNavMode) {
+                stale = false;
+            } else if (cur != null && !cur.isFinished()) {
                 var end = cur.getFinalPathPoint();
                 if (end != null) {
                     double ex = end.x + 0.5D - target.posX, ez = end.z + 0.5D - target.posZ;
@@ -953,7 +989,27 @@ public final class MaidCombatLogic {
                 }
             }
             if (now >= m.nextMeleePathTick && (stale || maid.getNavigator().noPath())) {
-                boolean okPath = maid.getNavigator().tryMoveToEntityLiving(target, 1.15D);
+                boolean okPath;
+                if (waterNavMode) {
+                    okPath = ((com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate)
+                            maid.getNavigator()).tryMoveToWaterTarget(maid,
+                            new BlockPos(target.posX, target.getEntityBoundingBox().minY, target.posZ), 1.15D, true);
+                    m.nextMeleePathTick = now + (okPath ? 8L : 6L);
+                    maid.getLookHelper().setLookPositionWithEntity(target, 30.0F, 30.0F);
+                    return true;
+                }
+                if (maid.isInWater() && target.isInWater()
+                        && maid.getNavigator() instanceof com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate nav) {
+                    okPath = nav.tryMoveToWaterTarget(maid,
+                            new BlockPos(target.posX, target.getEntityBoundingBox().minY, target.posZ), 1.15D, true);
+                    // 若路线暂不可用但目标就在近处水下且无遮挡，直接三维直游跟进，不站水底等重算。
+                    if (!okPath && maid.getDistance(target) <= 8.0D && maid.canEntityBeSeen(target)) {
+                        okPath = com.github.tartaricacid.touhoulittlemaid.entity.ai.MaidWaterNav
+                                .directSwimTowards(maid, target.posX, target.getEntityBoundingBox().minY, target.posZ, 1.1D);
+                    }
+                } else {
+                    okPath = maid.getNavigator().tryMoveToEntityLiving(target, 1.15D);
+                }
                 m.nextMeleePathTick = now + (okPath ? 5L : 6L);
             }
             maid.getLookHelper().setLookPositionWithEntity(target, 30.0F, 30.0F);
@@ -994,7 +1050,15 @@ public final class MaidCombatLogic {
         } else if (CombatFeel.microStepDuringCooldown(centerHDist, target.width * 0.5D, reach, true, false)) {
             // r44 冷却窗口微推进：目标往外漂时继续贴上去，不站定挨溜（每 4 tick 节流一次寻路）。
             if (now >= m.nextMeleePathTick) {
-                maid.getNavigator().tryMoveToEntityLiving(target, 1.05D);
+                if (maid.isInWater() && target.isInWater()
+                        && maid.getNavigator() instanceof com.github.tartaricacid.touhoulittlemaid.entity.ai.navigation.MaidPathNavigate nav) {
+                    if (!nav.tryMoveToWaterTarget(maid,
+                            new BlockPos(target.posX, target.getEntityBoundingBox().minY, target.posZ), 1.05D, true)) {
+                        maid.getNavigator().tryMoveToEntityLiving(target, 1.05D);
+                    }
+                } else {
+                    maid.getNavigator().tryMoveToEntityLiving(target, 1.05D);
+                }
                 m.nextMeleePathTick = now + 4L;
             }
             m.meleeHolding = false;

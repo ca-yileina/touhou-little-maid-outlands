@@ -139,10 +139,13 @@ def part_a(f):
     check("A* 成功时清空直走观测，避免旧窗口延续到下一次寻路",
           "clearDirectState(maid)" in move_body)
     move_call_count = len(re.findall(r"\bmoveTo(?:Escape)?\s*\(\s*maid\s*,", f["move"]))
-    # r16：引爆规避 dodgeAwayFrom 新增 2 处落点（圈外安全点 + 背向直走兜底），
-    # 走 moveToEscape，计数由 4 → 6；契约不变 —— 移动层所有落点都必须经统一入口。
-    check("MaidMovement 内部 7 处落点全部改用 moveTo / moveToEscape（含 r41 恐慌兜底 fleeEscape）",
-          move_call_count == 7, f"实际 {move_call_count} 处")
+    # r53：撤离失败兜底直接用 walkDirectlyTowards，避免普通 A* 截断导致回到爆炸圈；
+    # 统一导航入口计数从历史 7 处调整为 6，正常日常落点仍必须经 moveTo / moveToEscape。
+    check("普通落点经统一导航；优先选经爆炸圈检查的直走，最后才走保命兜底",
+          move_call_count == 5 and "fallbackBlasts.routeSafe" in f["move"]
+          and "escapeRouteSafe" in f["move"]
+          and "walkDirectlyTowards(maid, maid.posX + away.x" in f["move"],
+          f"普通统一入口 {move_call_count} 处")
     # v119 起新增 HomeMealGoal（优先级 19，对齐 26.1 MaidHomeMealTask），
     # build257 起 PICKUP 也改走 MaidMovement.moveTo（目标可能是经验球/箭/P 点，
     # 不是 EntityLivingBase，无法用 tryMoveToEntityLiving），目标层 5 处。

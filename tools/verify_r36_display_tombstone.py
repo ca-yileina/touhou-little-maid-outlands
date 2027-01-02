@@ -82,14 +82,10 @@ def main():
           0.0 <= min(xs) < 0.1 and 0.9 < max(xs) <= 1.0
           and -0.1 < min(zs) < 0.1 and 0.9 < max(zs) < 1.1,
           f"x[{min(xs):.2f},{max(xs):.2f}] z[{min(zs):.2f},{max(zs):.2f}]")
-    garage = json.loads((RES / "models/bedrock_furniture/garage_kit.json").read_text("utf-8"))
-    gxs = [p[0] for q in garage["quads"] for p in q["v"]]
-    gzs = [p[2] for q in garage["quads"] for p in q["v"]]
-    check("garage_kit 底座居中于方块中心",
-          abs((min(gxs) + max(gxs)) / 2 - 0.5) < 0.01 and abs((min(gzs) + max(gzs)) / 2 - 0.5) < 0.01)
+    # 手办暂缓（后续完善），此处只核对保留的两件家具渲染器未误改
     fgr = read(JAVA / "client/RenderBedrockFurniture.java")
-    check("garage_kit 应用上游 0.5 缩放与 0.25 平移",
-          'GlStateManager.translate(x + 0.25D, y, z + 0.25D)' in fgr and "scale(0.5D, 0.5D, 0.5D)" in fgr)
+    check("手办已暂缓移除，RenderBedrockFurniture 不含 garage_kit 分支",
+          "garage_kit" not in fgr and "MaidBlocks.PICNIC_BASKET" in fgr and "MaidBlocks.SNACK_CABINET" in fgr)
 
     print("[D] 御币 GUI 2D + 手持 3D 模型")
     for name in ("hakurei_gohei", "sanae_gohei"):

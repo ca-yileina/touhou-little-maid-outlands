@@ -107,6 +107,7 @@ public final class GuiMaidMain extends net.minecraft.client.gui.inventory.GuiCon
     private static final int BTN_SCHEDULE = 26;
     private static final int BTN_SIDE_TASK_BOOK = 27;
     private static final int BTN_SIDE_CONFIG = 28;
+    private static final int BTN_SCHEDULE_POS = 30;
     /** v79 饰品箱按钮（对齐 26.1 BaubleButton，位置 (85,97) 尺寸 54×63）。 */
     private static final int BTN_BAUBLE = 29;
     /** 任务行 id 基址：BASE + 行号。 */
@@ -364,6 +365,11 @@ public final class GuiMaidMain extends net.minecraft.client.gui.inventory.GuiCon
                 leftPos + 251, topPos + 62, 1, false,
                 List.of(tr("gui.touhou_little_maid.button.global_config", "全局配置"),
                         tr("gui.touhou_little_maid.button.global_config.desc", "打开模组配置"))));
+        this.buttonList.add(new MaidSideTabButton(BTN_SCHEDULE_POS,
+                leftPos + 251, topPos + 87, 2, false,
+                List.of(tr("gui.touhou_little_maid.button.schedule_pos", "岗位点"),
+                        tr("gui.touhou_little_maid.button.schedule_pos.desc",
+                                "查看 WORK/IDLE/REST 三槽岗位坐标与半径"))));
     }
 
     // ==================================================================
@@ -389,6 +395,11 @@ public final class GuiMaidMain extends net.minecraft.client.gui.inventory.GuiCon
             // 全局配置：1.12.2 没有 Cloth Config，改用原生 Screen 复刻同样的信息结构。
             // 服务端项只在单人可改，多人置灰并指向 /tlm config set（见 GuiGlobalConfig 类注释）。
             case BTN_SIDE_CONFIG -> this.mc.displayGuiScreen(new GuiGlobalConfig(this.session));
+            case BTN_SCHEDULE_POS -> {
+                if (maid != null) {
+                    this.mc.displayGuiScreen(new GuiCheckSchedulePos(maid.getEntityId(), maid.getUniqueID()));
+                }
+            }
             case BTN_TASK_SWITCH -> {
                 this.taskListOpen = !this.taskListOpen;
                 // 26.1 的做法就是重新 init()，让列表按钮按新状态重建

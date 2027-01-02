@@ -5,6 +5,7 @@ import com.github.tartaricacid.touhoulittlemaid.inventory.ContainerMaidBackpack;
 import com.github.tartaricacid.touhoulittlemaid.inventory.ContainerMaidBauble;
 import com.github.tartaricacid.touhoulittlemaid.inventory.MaidInventory;
 import com.github.tartaricacid.touhoulittlemaid.item.ItemWirelessIO;
+import com.github.tartaricacid.touhoulittlemaid.playbook.WirelessIOFilterPolicy;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
@@ -64,9 +65,9 @@ public final class WirelessIOBauble extends AbstractBauble {
         // v78 初版这两个分支写反了，导致默认方向下「箱子里的东西永远搬不进来」
         // （真机表现为 chestRemaining 一直等于初始数量），属于功能性缺陷。
         if (ItemWirelessIO.isMaidToChest(bauble)) {
-            transfer(maidInv, chest);
+            transfer(bauble, maidInv, chest);
         } else {
-            transfer(chest, maidInv);
+            transfer(bauble, chest, maidInv);
         }
     }
 
@@ -88,12 +89,17 @@ public final class WirelessIOBauble extends AbstractBauble {
      * 把 {@code from} 里的物品搬进 {@code to}。逐堆复制、先合并同类再填空槽，
      * 成功后按实际搬走的数量缩小源堆 —— 数量守恒，不会凭空复制或吞掉。
      */
-    private static void transfer(IInventory from, IInventory to) {
+    private static void transfer(ItemStack bauble, IInventory from, IInventory to) {
+        boolean maidToChest = ItemWirelessIO.isMaidToChest(bauble);
+        boolean[] slotConfig = ItemWirelessIO.getSlotConfig(bauble);
         for (int i = 0; i < from.getSizeInventory(); i++) {
+            // 上游 maidToChest：女仆源槽位被禁用则跳过；chestToMaid 的禁用检查在 insert 里。
+            if (maidToChest && WirelessIOFilterPolicy.isSlotDisabled(slotConfig, i)) continue;
             ItemStack source = from.getStackInSlot(i);
             if (source.isEmpty()) continue;
+            if (!ItemWirelessIO.allowsMove(source, bauble)) continue;
             int before = source.getCount();
-            int remaining = insert(to, source.copy());
+            int remaining = insert(to, source.copy(), maidToChest ? null : slotConfig);
             int moved = before - remaining;
             if (moved <= 0) continue;
             from.decrStackSize(i, moved);
@@ -102,9 +108,10 @@ public final class WirelessIOBauble extends AbstractBauble {
     }
 
     /** 返回没装下的数量（0 = 全收）。与 MaidInventory#absorb 同策略。 */
-    private static int insert(IInventory dest, ItemStack incoming) {
+    private static int insert(IInventory dest, ItemStack incoming, boolean[] maidSlotConfig) {
         int remaining = incoming.getCount();
         for (int i = 0; i < dest.getSizeInventory() && remaining > 0; i++) {
+            if (WirelessIOFilterPolicy.isSlotDisabled(maidSlotConfig, i)) continue;
             ItemStack slot = dest.getStackInSlot(i);
             // 必须过 isItemValidForSlot：女仆背包用它拦潜影盒/相片/带女仆数据的石板，
             // 绕过就会把违禁品搬进去造成递归嵌套。与 MaidInventory.canStore 同源。
@@ -118,6 +125,7 @@ public final class WirelessIOBauble extends AbstractBauble {
             dest.markDirty();
         }
         for (int i = 0; i < dest.getSizeInventory() && remaining > 0; i++) {
+            if (WirelessIOFilterPolicy.isSlotDisabled(maidSlotConfig, i)) continue;
             if (!dest.isItemValidForSlot(i, incoming) || !dest.getStackInSlot(i).isEmpty()) continue;
             int limit = Math.min(dest.getInventoryStackLimit(), incoming.getMaxStackSize());
             int move = Math.min(limit, remaining);

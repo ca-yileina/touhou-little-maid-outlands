@@ -51,6 +51,17 @@ public final class MaidStoreSpec {
             "SleepingY", "SleepingZ"
     };
 
+    /**
+     * 从备份导出的照片放出时剔除的会话状态。保留主人、外观、库存、血量以及持久任务 /
+     * 岗位设置；位置、速度和战斗 / 传送门中间态不能带到新的世界位置。
+     */
+    public static final String[] STRIP_ON_BACKUP_RESTORE = {
+            "Pos", "Motion", "Rotation", "FallDistance", "Fire", "Air",
+            "OnGround", "Dimension", "HurtTime", "DeathTime", "HurtByTimestamp",
+            "UUIDMost", "UUIDLeast", "Leash", "Passengers", "Portal", "PortalCooldown",
+            "SleepingX", "SleepingY", "SleepingZ", "HurtBy", "AttackTime"
+    };
+
     /** 判断某 NBT 键是否应在胶片化时剔除。零依赖，供单测逐键验证。 */
     public static boolean shouldStrip(String key) {
         if (key == null) return false;

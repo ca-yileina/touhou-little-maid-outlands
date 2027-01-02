@@ -69,6 +69,28 @@ class CombatPolicyTest {
     }
 
     @Test
+    void closeDefenseProbeOnlyRunsBeforeAnEligibleMeleeFollowTeleport() {
+        assertTrue(CombatPolicy.shouldProbeCloseDefense(MaidActivity.WORK, false, true, 10, 10, 16));
+        assertTrue(CombatPolicy.shouldProbeCloseDefense(MaidActivity.IDLE, false, true, 16, 10, 16));
+        assertFalse(CombatPolicy.shouldProbeCloseDefense(MaidActivity.WORK, false, true, 9.9, 10, 16));
+        assertFalse(CombatPolicy.shouldProbeCloseDefense(MaidActivity.WORK, false, true, 16.1, 10, 16));
+        assertFalse(CombatPolicy.shouldProbeCloseDefense(MaidActivity.WORK, true, true, 12, 10, 16));
+        assertFalse(CombatPolicy.shouldProbeCloseDefense(MaidActivity.WORK, false, false, 12, 10, 16));
+        assertFalse(CombatPolicy.shouldProbeCloseDefense(MaidActivity.PANIC, false, true, 12, 10, 16));
+        assertTrue(CombatPolicy.followShouldTeleport(12, 10, 16, false));
+        assertFalse(CombatPolicy.followShouldTeleport(12, 10, 16, true));
+    }
+
+    @Test
+    void closeDefenseRejectsInvalidOutOfLeashAndAbandonedThreats() {
+        assertTrue(CombatPolicy.isCloseDefenseCandidate(20.25, true, true, false));
+        assertFalse(CombatPolicy.isCloseDefenseCandidate(20.26, true, true, false));
+        assertFalse(CombatPolicy.isCloseDefenseCandidate(4, false, true, false));
+        assertFalse(CombatPolicy.isCloseDefenseCandidate(4, true, false, false));
+        assertFalse(CombatPolicy.isCloseDefenseCandidate(4, true, true, true));
+    }
+
+    @Test
     void rangedRegroupsWithoutTeleportThrashingOrCloseDragToTwo() {
         double startDist = 6.0;
         double regroupAt = CombatPolicy.rangedRegroupStart(startDist); // 14

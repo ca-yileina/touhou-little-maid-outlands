@@ -1,9 +1,9 @@
 # Touhou Little Maid · 1.12.2 / Outlands 架构与开发说明
 
 导出时间：2026-12-22（初版 2026-11-09；主体架构与设计约束沿用，版本细节以 `CHANGELOG.md` / `AI-HANDOFF.md` 为准）
-当前基线：**r52（2026-12-27）**，仓库 `https://github.com/ca-yileina/touhou-little-maid-outlands`。
+当前基线：**r68（2027-01-02，tag `v2.0.0-outlands-r68`）**，仓库 `https://github.com/ca-yileina/touhou-little-maid-outlands`。
 
-本仓库为 r52 回移植工程；上游 26.1.2 参考源码不随仓库分发（归档工作区中保留有 `参考-上游26.1.2/`）。版本时间线与测试数字以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
+本仓库为 r68 回移植工程（以 r61 为主线完整保留 r53–r61 功能，并移除手办/雕像/凿子）；上游 26.1.2 参考源码不随仓库分发（归档工作区中保留有 `参考-上游26.1.2/`）。版本时间线与测试数字以 `CHANGELOG.md`、`AI-HANDOFF.md` 为准。
 
 ---
 
@@ -11,10 +11,10 @@
 
 | 项 | 数量 |
 |---|---|
-| Java 源文件 | 386 个 / 约 72,000 行 |
-| 资源文件（模型、贴图、音效、lang） | 1724 个 |
+| Java 源文件 | 447 个 / 约 88,000 行（r68 移除 14 个手办/雕像/凿子类后） |
+| 资源文件（模型、贴图、音效、lang） | 1716 个 |
 | 资源体积 | 45 MB（其中 `assets/geckolib` 约 37 MB，是女仆模型本体，不可删） |
-| 工具脚本（Python，`tools/`） | 265 个（含 200+ 离线校验/生成/预览脚本） |
+| 工具脚本（Python，`tools/`） | 282 个（含 200+ 离线校验/生成/预览脚本） |
 | 真机截图 | 随各版本安装包的 `验证/` 目录保存 |
 
 ## 二、目录结构
@@ -108,11 +108,13 @@ JAVA_HOME=/path/to/jdk25 ./gradlew runClient
 - **FOLLOW 与 COMBAT 每 tick 互抢**：同优先级时调度器按注册顺序反复抢占，表现出来是"站在原地抽搐、打不出伤害"。现在 Follow 在 `busyFighting()` 时主动让位。
 - **`entityInit()` 时 `navigator` 还是 null**：开门配置在那时写进去会静默失效，表现为"配置明明开了却从不开门"。现在走 `ensureDoorConfigApplied()` 延迟到实体真正进世界后补。
 
-## 五、真机验收
+## 五、真机验收（历史基线）
+
+> 当前（r68）真机自检代码已扩至 **107 题（0–106）**：r58 曾达 102 题，r59 扩至 108 题，r60 扩至 109 题，r61 扩至 110 题，r68 移除 99–101 手办/雕像/凿子三题后前移为 107 题。r59–r68 均未跑真机全量自检；最近真机全量基线是 r58 FLAT/DEFAULT **102/102**（含已移除的手办/雕像/凿子与第 4 页签内容，不代表 r68 真机通过）。用法见 `tools/README.md` 与 `AI-HANDOFF.md` §0/§3。
 
 `runtime/MaidAiSelfTest.java`，环境变量 `TLM_AI_SELFTEST=1` 触发，在服务端线程按 tick 驱动真实女仆、真实寻路、真实 Brain，跑完自动关服。
 
-10 项用例，**连续 6 轮 10/10**：
+以下为最早期的 10 项用例历史记录，**连续 6 轮 10/10**：
 
 ```
 combat_priority  melee_damage  creeper_panic  hurt_reflex  follow_teleport
@@ -125,8 +127,8 @@ follow_preempts_work  idle_wander  heal_self  sleep_in_bed  open_door
 
 ## 六、还没做的
 
-1. **上游 41 条 Brain 行为覆盖约 29 条**（v70 补乞食 `MaidBegTask`、偷吃 `MaidStealEdibleMoveBlockTask` / `MaidStealEdibleUseTask` 各 1 条）。仍缺：工作餐 `MaidWorkMealTask`、回家吃饭 `MaidFindHomeMealTask` / `MaidHomeMealTask`（依赖 26.1 野餐垫 POI 与 `MaidMealManager`，本地饥饿进食改由 `eatFromBackpack()` 承担）、`MaidRideBegTask`（骑乘时调度器短路）、`MaidClearSleepTask` 等。CORE+PANIC 常驻 16 条已 100% 有执行目标。
-2. **寻路（v73 已补齐跨水 / 跳 1 格 / 危险绕行）**：换成 `entity/ai/navigation/MaidPathNavigate` + `MaidWalkNodeProcessor`（对齐 26.1 `MaidPathNavigation` / `MaidNodeEvaluator`），`EntityMaid` 把 `WATER` 代价从 8.0F 降到 0、`stepHeight` 提到 1.0F、开 `canSwim`；`MaidMovement.moveTo` 统一「寻路失败→直走」兜底。**仍未移植**的是 26.1 完整 `LandPathNodeMaker`（梯子攀爬节点、home 活动范围约束、碰撞高度检查、水下专用导航）与 `MaidSwimManager` 的游泳姿态 / 水下呼吸系统 —— 属功能缺口，不是逻辑缺陷。
+1. **上游 41 条 Brain 行为覆盖约 29 条**（v70 补乞食 `MaidBegTask`、偷吃 `MaidStealEdibleMoveBlockTask` / `MaidStealEdibleUseTask` 各 1 条）。仍缺：工作餐 `MaidWorkMealTask`、`MaidFindHomeMealTask` / `MaidHomeMealTask` 的完整上游等价（依赖 26.1 野餐垫 POI 与 `MaidMealManager`；本地 r58 起已用 `HomeMealGoal` + `MaidPicnicSeating` 支持 5×5 野餐垫/零食柜入座进食，r68 保留，但不等价于完整上游餐食系统）、`MaidRideBegTask`（骑乘时调度器短路）、`MaidClearSleepTask` 等。CORE+PANIC 常驻 16 条已 100% 有执行目标。
+2. **寻路（v73 已补齐跨水 / 跳 1 格 / 危险绕行；r57 补深水三维寻路）**：换成 `entity/ai/navigation/MaidPathNavigate` + `MaidWalkNodeProcessor`（对齐 26.1 `MaidPathNavigation` / `MaidNodeEvaluator`），`EntityMaid` 把 `WATER` 代价从 8.0F 降到 0、`stepHeight` 提到 1.0F、开 `canSwim`；`MaidMovement.moveTo` 统一「寻路失败→直走」兜底。**仍未完整移植**的是 26.1 完整 `LandPathNodeMaker`（梯子攀爬节点、home 活动范围约束、碰撞高度检查、水下专用导航）与 `MaidSwimManager` 的上游游泳姿态语义。本地的 `MaidWater` 负责常规游泳/蹬水，`MaidBrainAi` 负责呼吸保护和求生调度；r57 增加 `MaidWaterNav` 三维六向有界 A* 跟随/近战追击、100/140 换气滞回与缺氧喝普通水肺药水。r55 把有顶水道的换气搜索改为 `MaidBreathAir` 的六向水格 BFS，不再借用陆地节点；换气独占移动，可按节点横移/升降、遇阻退避重搜。
 3. **棋盘贴图**按你的要求搁置，未改。
 4. 多人环境下主人归属、跨维度传送未系统验证。
 
@@ -322,6 +324,8 @@ follow_preempts_work  idle_wander  heal_self  sleep_in_bed  open_door
 
 ## v174 补充（2026-11-23）· 占位物品功能完善 + 4 个确凿 bug
 
+> 历史记录说明：本节写于 v174；r58 已将野餐篮改为手持开 9 格容器 + 放置 5×5 野餐垫并保留零食柜，r58 引入的凿子雕像/火烤手办玩法已在 r68 完整移除（保留于 r61 回退包）。下文“野餐篮仍是单方块/手办占位”等表述仅代表 v174 当时状态。
+
 ### 一、野餐篮 / 零食柜 food-only 容器（对齐上游 PicnicBasketItemHandler）
 
 上游 `PicnicBasketItemHandler.isValid` 用 `DataComponents.FOOD` 只收食物。本地此前 `isItemValidForSlot` 恒 true，能往野餐篮塞任意物品。本轮：
@@ -342,7 +346,7 @@ follow_preempts_work  idle_wander  heal_self  sleep_in_bed  open_door
 
 **验证**：JDK25 + `gradle build --offline` BUILD SUCCESSFUL（含 test/check）；全量 91 个门禁 1559 PASS / 1 FAIL（唯一 FAIL 为历史遗留 smart_slab 缺模型，与本轮无关；3 个脚本因缺外部基线 rc=2）；新 Jar 17.7MB，5 个改动类全部在包内，javap 确认 acceptsOnlyFood / removeStackFromSlot / isItemValidForSlot 签名。
 
-**诚实边界**：野餐篮仍是"单方块 9 格"而非上游"手持开容器 + 放置铺 5×5 野餐垫"；手办 GARAGE_KIT 仍为玩家拿不到的兼容占位（GeckoLib 模型未移植）。这两项是明确的 parity 降级，不是 bug。
+**当时（v174）诚实边界**：野餐篮仍是"单方块 9 格"而非上游"手持开容器 + 放置铺 5×5 野餐垫"；手办 GARAGE_KIT 仍为玩家拿不到的兼容占位（GeckoLib 模型未移植）。r58 已补齐野餐篮手持 9 格容器与 5×5 野餐垫，r68 保留野餐闭环并完整移除手办/雕像/凿子（保留于 r61 回退包）。
 
 ---
 

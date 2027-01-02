@@ -106,6 +106,28 @@ public class EntityTombstone extends Entity {
         }
     }
 
+    /** 从世界移除时同步维护跨维墓碑档案：区块卸载写入、销毁/取空移除。 */
+    @Override
+    public void onRemovedFromWorld() {
+        if (!this.world.isRemote) {
+            com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData data =
+                    com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData.get(
+                            this.world.getMinecraftServer());
+            UUID owner = getOwnerId();
+            if (data != null && owner != null) {
+                if (this.isDead) {
+                    data.removeTomb(owner, this.getUniqueID());
+                } else {
+                    net.minecraft.util.math.BlockPos p = this.getPosition();
+                    data.putTomb(owner, new com.github.tartaricacid.touhoulittlemaid.world.MaidWorldData.Record(
+                            this.getUniqueID(), this.dimension, p.getX(), p.getY(), p.getZ(),
+                            this.getMaidName().getUnformattedText(), System.currentTimeMillis()));
+                }
+            }
+        }
+        super.onRemovedFromWorld();
+    }
+
     // ------------------------------------------------------------------
     // 物品存储（对应上游 ItemStacksResourceHandler(256)）
     // ------------------------------------------------------------------

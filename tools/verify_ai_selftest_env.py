@@ -59,12 +59,13 @@ if ba:
 # 2) AutoShot 强制新建世界：传 WorldSettings，不传 null
 check("new net.minecraft.world.WorldSettings(" in autoshot,
       "AutoShot 新建世界时传入 WorldSettings")
-check("launchIntegratedServer(\"New World\", \"New World\", settings)" in autoshot,
+check("launchIntegratedServer(folder, folder, settings)" in autoshot,
       "launchIntegratedServer 用 settings（非 null）强制建干净世界")
 # AI 取证路径（stepAi，约 498 行之后）必须传 settings；普通截图路径仍传 null 属正常保留。
 step_ai = autoshot_code[autoshot_code.find("private void stepAi"):]
-check("launchIntegratedServer(\"New World\", \"New World\", settings)" in step_ai
-      and "launchIntegratedServer(\"New World\", \"New World\", null)" not in step_ai,
+check("launchIntegratedServer(folder, folder, settings)" in step_ai
+      and "TLM_AI_SELFTEST_SAVE" in step_ai
+      and "launchIntegratedServer(folder, folder, null)" not in step_ai,
       "AI 取证路径不再传 null 加载被污染的旧存档")
 
 # 3) 真人玩家主人保活：setAir(300) + extinguish，避免瞬移落水淹死

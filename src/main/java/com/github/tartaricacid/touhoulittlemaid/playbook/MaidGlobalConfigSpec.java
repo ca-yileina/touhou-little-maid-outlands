@@ -21,8 +21,8 @@ public final class MaidGlobalConfigSpec {
 
     private MaidGlobalConfigSpec() {}
 
-    /** 配置值类型。只保留本工程真正用到的三种，不提前抽象。 */
-    public enum Kind { BOOL, FLOAT, STRING_LIST }
+    /** 配置值类型。整数项单独保留类型，避免用浮点解析器接受 3.0 或精度丢失。 */
+    public enum Kind { BOOL, INT, FLOAT, STRING_LIST }
 
     /**
      * 一个配置项的完整定义。
@@ -43,7 +43,10 @@ public final class MaidGlobalConfigSpec {
             String comment,
             boolean clientSide,
             boolean defaultBool,
+            int defaultInt,
             float defaultFloat,
+            int minInt,
+            int maxInt,
             float min,
             float max,
             List<String> defaultList) {
@@ -51,25 +54,32 @@ public final class MaidGlobalConfigSpec {
         public static Entry bool(String key, String category, boolean def,
                                  String label, String comment, boolean clientSide) {
             return new Entry(key, category, Kind.BOOL, label, comment, clientSide,
-                    def, 0.0F, 0.0F, 0.0F, List.of());
+                    def, 0, 0.0F, 0, 0, 0.0F, 0.0F, List.of());
+        }
+
+        public static Entry intRange(String key, String category, int def, int min, int max,
+                                     String label, String comment, boolean clientSide) {
+            return new Entry(key, category, Kind.INT, label, comment, clientSide,
+                    false, def, 0.0F, min, max, 0.0F, 0.0F, List.of());
         }
 
         public static Entry floatRange(String key, String category, float def, float min, float max,
                                        String label, String comment, boolean clientSide) {
             return new Entry(key, category, Kind.FLOAT, label, comment, clientSide,
-                    false, def, min, max, List.of());
+                    false, 0, def, 0, 0, min, max, List.of());
         }
 
         public static Entry list(String key, String category, List<String> def,
                                  String label, String comment, boolean clientSide) {
             return new Entry(key, category, Kind.STRING_LIST, label, comment, clientSide,
-                    false, 0.0F, 0.0F, 0.0F, List.copyOf(def));
+                    false, 0, 0.0F, 0, 0, 0.0F, 0.0F, List.copyOf(def));
         }
 
         /** 取值范围的可读描述，用于「输入不合法」时的提示。 */
         public String rangeText() {
             return switch (kind) {
                 case BOOL -> "true / false（也接受 on/off、1/0、是/否）";
+                case INT -> minInt + " ~ " + maxInt;
                 case FLOAT -> trimFloat(min) + " ~ " + trimFloat(max);
                 case STRING_LIST -> "逗号或空白分隔的字符串";
             };
@@ -77,7 +87,8 @@ public final class MaidGlobalConfigSpec {
     }
 
     /**
-     * 全部配置项，顺序即 GUI 中的显示顺序（build148 起 7 项，build244 补到 12 项，r45 补到 15 项）。
+     * 全部配置项，顺序即 GUI 中的显示顺序（build148 起 7 项，build244 补到 12 项，r45 补到 15 项，
+     * r61 补到 17 项）。
      *
      * <p>键名、类别、默认值三处必须与 {@code TouhouLittleMaid#applyBool / applyFloat} 的落点
      * 完全一致，门禁脚本 {@code tools/verify_global_config.py} 会核对。
@@ -142,7 +153,21 @@ public final class MaidGlobalConfigSpec {
             Entry.bool("BedrockClipExtended", "model", true,
                     "关键帧扩展语义",
                     "BEDROCK 动画的关键帧 pre/post 双侧取值、片段混合权重与缩放轨道。"
-                            + "关闭即回到 r43/r44 的旧行为（模型部件大小异常时可用来排查）", true));
+                            + "关闭即回到 r43/r44 的旧行为（模型部件大小异常时可用来排查）", true),
+            // r61：备份由服务端自动任务读取，必须是服务端项。间隔上限按 tick 换算后仍远低于
+            // int 溢出边界；数量上限限制单只女仆占用的磁盘份数。
+            Entry.intRange("MaidBackupIntervalSeconds", "misc",
+                    MaidBackupPolicy.DEFAULT_INTERVAL_SECONDS,
+                    MaidBackupPolicy.MIN_INTERVAL_SECONDS,
+                    MaidBackupPolicy.MAX_INTERVAL_SECONDS,
+                    "女仆备份间隔(秒)",
+                    "已加载且有主人的女仆多久保存一次备份（5~86400 秒，默认 180 秒）", false),
+            Entry.intRange("MaidBackupMaxCount", "misc",
+                    MaidBackupPolicy.DEFAULT_MAX_COUNT,
+                    MaidBackupPolicy.MIN_MAX_COUNT,
+                    MaidBackupPolicy.MAX_MAX_COUNT,
+                    "每只女仆保留备份数",
+                    "每只女仆最多保留多少份备份；超出的最旧备份会被清理（1~64，默认 3）", false));
 
     /**
      * 一次解析的结果。
@@ -183,6 +208,7 @@ public final class MaidGlobalConfigSpec {
         String text = raw == null ? "" : raw.trim();
         return switch (entry.kind()) {
             case BOOL -> parseBool(text);
+            case INT -> parseInteger(entry, text);
             case FLOAT -> parseFloat(entry, text);
             case STRING_LIST -> Result.ok(joinList(splitList(text)));
         };
@@ -211,6 +237,19 @@ public final class MaidGlobalConfigSpec {
                     + "，收到 " + trimFloat(v));
         }
         return Result.ok(trimFloat(v));
+    }
+
+    private static Result parseInteger(Entry entry, String text) {
+        int v;
+        try {
+            v = Integer.parseInt(text);
+        } catch (NumberFormatException ex) {
+            return Result.fail("需要一个整数，收到 \"" + text + "\"");
+        }
+        if (v < entry.minInt() || v > entry.maxInt()) {
+            return Result.fail(entry.label() + " 的范围是 " + entry.rangeText() + "，收到 " + v);
+        }
+        return Result.ok(Integer.toString(v));
     }
 
     /**

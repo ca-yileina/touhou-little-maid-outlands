@@ -96,15 +96,11 @@ def main():
     breath = method_body(brain, r"private void breathTick\(EntityMaid maid\)\s*\{")
     check("B1 MaidBrainAi.breathTick 存在", breath is not None)
     if breath:
-        arrived = re.search(r"boolean arrived\s*=\s*([^;]+);", breath)
-        check("B2 arrived 判定存在", arrived is not None)
-        if arrived:
-            expr = arrived.group(1)
-            check("B3 arrived 竖直分量用 Math.abs(dy)（Bug B 修复）",
-                  "Math.abs(dy)" in expr,
-                  "arrived 表达式缺少 Math.abs(dy): " + expr.strip())
-        check("B4 呼吸候选仍从 center.up 生成（确认 dy 恒负的前提）",
-              "center.up(dy)" in strip_comments(read("entity/ai/MaidBreathAir.java")))
+        follow = method_body(brain, r"private boolean followBreathWaypoint\(EntityMaid maid\)\s*\{")
+        policy = strip_comments(read("playbook/BreathSearchPolicy.java"))
+        check("B2 水路逐节点判定到达", follow is not None and "BreathSearchPolicy.reachedWaypoint" in follow)
+        check("B3 节点到达仍检查绝对高度差", "Math.abs(dy)" in policy)
+        check("B4 保留向上出水优先", "MaidBreathAir.canSurface(maid)" in breath)
 
     print("\n=== B. 行为仿真（修复前 / 修复后）===")
     # Bug A 仿真：FOLLOW 正在跑，主人走远，途中被打（threat 有值，attackTarget 尚未被 Combat 写入）
@@ -128,8 +124,8 @@ def main():
     # Bug B 仿真：女仆水底 y=2，呼吸点 y=6（头顶），水平已对齐 dx=dz=0
     def breath_arrived(old, maid_y, target_y, dx=0.0, dz=0.0):
         dy = maid_y - target_y
-        horiz = dx * dx + dz * dz < 1.0
-        vertical = dy < 1.5 if old else abs(dy) < 1.5
+        horiz = dx * dx + dz * dz < (1.0 if old else 0.04)
+        vertical = dy < 1.5 if old else abs(dy) < 0.3
         return horiz and vertical
 
     # 水底距目标 4 格（还在深处），水平已对齐：旧版误判到达，新版正确判定未到达
@@ -138,11 +134,10 @@ def main():
     check("B5 修复前：水底距目标4格却误判到达", before_b is True, str(before_b))
     check("B6 修复后：水底距目标4格判定未到达（继续上浮）", after_b is False, str(after_b))
     # 真正到达（差 1 格内）：新旧都应判到达，避免修复引入"永远到不了"
-    near_old = breath_arrived(True, 5.2, 6.0)
-    near_new = breath_arrived(False, 5.2, 6.0)
-    check("B7 到达判定不回归：贴近目标(差0.8格)新版仍判到达", near_new is True)
+    near_new = breath_arrived(False, 5.8, 6.0)
+    check("B7 节点到达：贴近目标（差 0.2 格）判到达", near_new is True)
     check("B8 目标在脚下（dy为正）新版仍能判到达（Math.abs 对称）",
-          breath_arrived(False, 6.0, 5.2) is True)
+          breath_arrived(False, 6.0, 5.8) is True)
 
     print(f"\n结果: {PASS} PASS / {FAIL} FAIL")
     return 1 if FAIL else 0

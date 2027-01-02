@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "src/main/resources/assets/touhou_little_maid"
 JAVA = ROOT / "src/main/java/com/github/tartaricacid/touhoulittlemaid"
-FIDS = ("garage_kit", "picnic_basket", "snack_cabinet",
+FIDS = ("picnic_basket", "snack_cabinet",
         "snack_cabinet_full", "snack_cabinet_half")
 
 passed = 0
@@ -107,8 +107,8 @@ def main() -> int:
     if render.exists():
         r = render.read_text(encoding="utf-8")
         check("isGlobalRenderer" in r, "TESR 标记全局渲染（野餐垫/零食柜超单格）")
-        check("MaidBlocks.GARAGE_KIT" in r and "MaidBlocks.PICNIC_BASKET" in r
-              and "MaidBlocks.SNACK_CABINET" in r, "TESR 识别三个家具方块")
+        check("MaidBlocks.PICNIC_BASKET" in r
+              and "MaidBlocks.SNACK_CABINET" in r, "TESR 识别两个家具方块")
         check("零食柜按上方方块显示 full / half（对齐上游 updateShape 标签）",
               "snackTopType" in r and "snack_cabinet_full" in r and "snack_cabinet_half" in r
               and "Blocks.CAKE" in r and "cheesecake" in r)
@@ -118,7 +118,7 @@ def main() -> int:
         check("BlockMaidStorage extends BlockHorizontal（FACING 朝向）",
               "extends BlockHorizontal" in st and "placer.getHorizontalFacing().getOpposite()" in st
               and "withRotation" in st and "withMirror" in st)
-        for name in ("garage_kit", "picnic_basket", "snack_cabinet"):
+        for name in ("picnic_basket", "snack_cabinet"):
             bs = json.loads((RES / "blockstates" / f"{name}.json").read_text(encoding="utf-8"))
             v = bs.get("variants", {})
             check(f"{name} blockstate 含四向 facing 变体",

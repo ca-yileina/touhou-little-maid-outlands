@@ -59,6 +59,27 @@ public final class MaidSkinNetwork {
         // r45 C→S：任务页的攻击目标配置（对齐 26.1 SetAttackListPackage）
         CHANNEL.registerMessage(
                 MaidAttackConfigPacket.Handler.class, MaidAttackConfigPacket.class, 12, Side.SERVER);
+        // r59 S→C：三槽岗位点同步（主界面打开/刷新时推送）
+        CHANNEL.registerMessage(
+                SchedulePosSyncPacket.Handler.class, SchedulePosSyncPacket.class, 13, Side.CLIENT);
+        // r59 S→C：红/白狐卷轴跨维度合并列表 → 客户端打开 FoxScroll GUI
+        CHANNEL.registerMessage(
+                FoxScrollPackage.Handler.class, FoxScrollPackage.class, 14, Side.CLIENT);
+        // r59 C→S：卷轴 GUI 点击「追踪」写回 TrackInfo
+        CHANNEL.registerMessage(
+                SetScrollPackage.Handler.class, SetScrollPackage.class, 15, Side.SERVER);
+        // r60 C→S：无线 IO 方向 / 黑白名单切换
+        CHANNEL.registerMessage(
+                WirelessIOGuiPackage.Handler.class, WirelessIOGuiPackage.class, 16, Side.SERVER);
+        // r60 C→S：无线 IO 过滤幽灵槽设置 / 清空
+        CHANNEL.registerMessage(
+                WirelessIOFilterSlotPackage.Handler.class, WirelessIOFilterSlotPackage.class, 17, Side.SERVER);
+        // r60 C→S：无线 IO 36 槽女仆背包禁用表
+        CHANNEL.registerMessage(
+                WirelessIOSlotConfigPackage.Handler.class, WirelessIOSlotConfigPackage.class, 18, Side.SERVER);
+        // r60 S→C：无线 IO 全量状态回显
+        CHANNEL.registerMessage(
+                WirelessIOSyncPacket.Handler.class, WirelessIOSyncPacket.class, 19, Side.CLIENT);
     }
 
     /** 发给实体周围 {@code range} 格内的所有玩家（对齐上游 {@code sendToNearby}). */

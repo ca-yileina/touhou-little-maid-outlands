@@ -3,15 +3,22 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `2.0.0-outlands` |
-| 当前交付 | **r52（2026-12-27）**，主 jar `78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1` |
-| 当前验证 | JUnit **260/260**（44 类）；verify_all **192 PASS / 7 环境 FAIL（缺 PIL/numpy）/ 2 SKIP**（201 脚本）；r52 纯离线验证，真机基线沿用 r48 FLAT 86/86 + r50 Patchouli 截图核对 |
-| 内部构建 | build 265 及更早为历史基线；r10–r52 变更见 `CHANGELOG.md` 与 `AI-HANDOFF.md` |
+| 最近发布 | **r68（2027-01-02，tag `v2.0.0-outlands-r68`）**，以 r61 主线完整移除手办/雕像/凿子并保留 r53–r61 全部功能；主 jar `32f29a292261d7805f08236e7c0f793dd14174d919b8f6f50ec5cf7c5d73341e`；JUnit 303/303（53 类），`verify_all` 194 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT（207 脚本，与 r61 基线一致）；本轮未跑真机（最近真机全量基线 r58 FLAT/DEFAULT 102/102，含已移除内容） |
+| 回退首选 | **r61（2027-01-01）**，保留手办/雕像/凿子与 r53–r61 全部功能；主 jar `dc326946b1422ccf052f09052ed22402585cbbba7e1803a771dbc335447c8cbe`，JUnit 308/308（54 类） |
+| 历史本地试用版 | **r60（2027-01-01）**，无线 IO 过滤/黑白名单/36 槽禁用配置 GUI；JUnit 298/298（52 类），主 jar `4ac500f7e213912c7a2b61a4fac30c1994d45918f6c9b8d90b18484751b1ba6a` |
+| 历史本地试用版 | **r59（2027-01-01）**，三槽岗位/河童罗盘/小号/跨维狐狸卷轴；JUnit 293/293（51 类），主 jar `5da2cf9d91144448818698eea59e4d1333e72716804fd0d507ecb41f8714d2f0` |
+| 历史本地试用版 | **r58（2026-12-31）**，野餐闭环保留至 r68；凿子雕像/火烤手办与第 4 创造页签已在 r68 移除，保留于 r61 回退包；主 jar `f8d34452a6607aefec06bdcc85e3b195ad24e3629d32cc0f4c1b261a4eeeeb9c`，JUnit 284/284（48 类），客户端 FLAT/DEFAULT 102/102（最后一次真机全量基线） |
+| 历史本地试用版 | **r57（2026-12-31）**，深水三维寻路/近战追击、换气滞回与缺氧喝水肺药水、移除 `quick_tip`；主 jar `335dbdf4212578021edb5ba5a9522bb9b1cc6c28c1d556fadbc0d63f5ce8f911`，JUnit 277/277，FLAT/DEFAULT 96/96 |
+| 历史本地试用版 | **r56（2026-12-31）**，修复近战误传送，增加换气改道和普通/高压夹击回归；主 jar `92f5db6cb5d6b9ebf38c84e72c33469c233a977692bd9c0e8a6c05c04a61e52d`，JUnit 272/272，FLAT/DEFAULT 90/90 |
+| 历史本地试用版 | **r53–r55（2026-12-30）**，多苦力怕撤离与有顶水道换气；主 jar r55 `3c33f0c2b9131605ac0639e7bbb191811486ef332080a628dc58db063af3c515`，JUnit 270/270，FLAT 客户端 87/88 |
+| 更早发布版 | **r52（2026-12-27，tag `v2.0.0-outlands-r52`）**，主 jar `78acc1f691e5ef4db0baad6785a3588a5d7341cfe54da1526262da5c51f5c0c1`；r52 及更早安装包全部保留 |
+| r68 验证边界 | 离线 JDK 25 `jar test` BUILD SUCCESSFUL、class major 69；JUnit 303/303（53 类）；`verify_all` 207 脚本 194 PASS / 11 FAIL / 2 SKIP / 0 TIMEOUT；**未跑真机**（自检代码 107 题，0–106）；r62–r67 整体归档至 `/home/Gold/Pictures/.归档-r62至r67/` |
+| 内部构建 | build 265 及更早为历史基线；r10–r68 变更见 `CHANGELOG.md` 与 `AI-HANDOFF.md` |
 | 目标端 | Minecraft 1.12.2 + Outlands（Forge/Cleanroom 分支，Foundation 启动层 + LWJGL3） |
 | 上游基准 | Touhou Little Maid **26.1.2**（NeoForge / 1.21 风格 API） |
 | 构建 | JDK 25 toolchain + Gradle 9.8.2（Wrapper），联网/离线均可构建 |
 | 运行端 | JVM ≥ 25 |
 | 硬前置 | `SauriaLib-3.2.0-outlands-test.jar`（GeckoLib 3 的 1.12.2 分叉，见 `libs/`） |
-
 本项目是**把 26.1.2 回移植到 1.12.2**，不是在上游 1.12.2 老版本上改。
 判断实现对错的唯一标准是上游 26.1.2 源码；上游代码请自行拉取（GitHub 仓库或 sources jar 反编译），
 本仓库不附带上游源码。仓库地址：https://github.com/ca-yileina/touhou-little-maid-outlands 。
@@ -191,8 +198,8 @@ Bedrock 允许 cube 上写 `pivot / rotation / inflate`，**不要剥离**：早
 > v119 新增 `HomeMealGoal`（在家餐）对齐 26.1 餐食系统：已驯服女仆在家范围且饥饿（<12）时，
 > 扫描含食物的野餐篮 / 零食柜（`TileEntityMaidStorage`），走过去取一份 `ItemFood` 吃掉，
 > 恢复饥饿 + 少量回血 + 触发 `HomeMeal` 好感（+1 / 冷却 60s）。这是上游
-> `MaidFindHomeMealTask` + `MaidHomeMealTask` + `DefaultMaidHomeMeal` 的等价落地：
-> 把"坐上多方块野餐垫"简化为"走到储物餐点"。相关好感事件 `HomeMeal` / `OnHomeMeal`
+> `MaidFindHomeMealTask` + `MaidHomeMealTask` + `DefaultMaidHomeMeal` 的早期近似落地。
+> **r58 起**已补齐 5×5 野餐垫与 `MaidPicnicSeating`：女仆会寻路到四角座位入座进食、约 10–15 秒或被打断后自动起身释放座位，r68 保留该野餐闭环（凿子雕像/火烤手办已在 r68 移除）。相关好感事件 `HomeMeal` / `OnHomeMeal`
 > 定义在 `JoyType`，`EntityMaid.canApplyJoy()` 对齐上游 `FavorabilityManager.canAdd()`。
 
 ### 4.3 修改约定（违反会引入难查的抖动）
@@ -245,13 +252,12 @@ python3 tools/check_held_item.py    <geo.json> <tex.png> out.png --scale 20
 
 1. **AI 非 1:1 复刻**：`Brain` / `MemoryModuleType` / `Sensor` 在 1.12.2 无对应设施，语义对齐、结构不同。
    上游新增行为需要人工映射到 `MaidGoals`，不能直接搬类。
-2. **缺氧只做了强制上浮**：上游还有水肺药水判定与 `MaidPathFindingBFS` 找空气方块。
-3. **娱乐方块种类有限**：仅已注册的棋类 / 坐垫；上游的野餐垫与餐食系统未移植。
-4. **可偷吃方块只有原版蛋糕**：`IMaidEdibleBlock` 标签体系未移植。
-5. **无 POI 可达性检查**：目标筛选退化为 AABB + 视线，可能选中「看得见但走不到」的点。
-6. **GUI 为近似实现**：1.12.2 `GuiContainer` 的槽位 API 与 1.21 差异大，布局参考上游但非像素级一致；
+2. **水下求生**：保留水肺 Buff 与防溺护符豁免。`MaidWaterNav` 提供三维六向有界 A* 跟随/近战寻路（起点取真实脚格水格），换气采用 100 进 / 140 退滞回与六向 BFS（`isSeekingAir()` 期间禁止 `teleportToOwner`），缺氧且补氧路线缺失或过长时饮用普通饮用型水肺药水。尚未 1:1 移植上游水下节点评估器与游泳姿态。
+3. **娱乐与餐食部分对齐**：棋类/坐垫、野餐篮与 5×5 野餐垫（女仆四角入座进食）已落地并保留于 r68；凿子雕像与火烤手办展示曾在 r58 落地，但已在 r68 完整移除（保留于 r61 回退包），留待后续重新完善。上游完整餐食菜单与完整 POI 管理器未完全等价移植。r42 已补数据化诱惑食物、`maid_edible` Ore 标签和在家可食方块兜底。
+4. **可达性仍非上游 POI 管理器**：已有跨 Goal 短时缓存并用于偷吃、漫游与在家餐，但不是上游 POI 管理器的完整等价物，复杂场景仍需真机验证。
+5. **GUI 为近似实现**：1.12.2 `GuiContainer` 的槽位 API 与 1.21 差异大，布局参考上游但非像素级一致；
    `drawSlot` 在 1.12.2 是 private，槽位提示改为背景层绘制。
-7. **未做全量真机回归**：构建、JUnit 与离线校验全绿，r35–r45 已在真实客户端跑过 AI 自检，但人工走位、视觉观感、多人联机与大范围地形仍需实机确认（见第 7 节）。
+6. **实测边界**：r58 通过 Xvfb + Mesa llvmpipe 运行客户端全量自检 102 题（FLAT/DEFAULT 均 102/102），含野餐垫铺设/女仆野餐进食/拆垫清理、凿子四尺寸与四朝向/副手非照片拒绝、TINY 雕像火烤手办与掉落，以及 r57 水下与 r56 战斗回归，并用 `TLM_LIFE_PROBE` 截图核查模型与第 4 页签。**r59–r68 均未跑真机全量自检**；r68 自检代码为 107 题（0–106），r58 基线包含已移除的手办/雕像/凿子与第 4 页签，不代表 r68 真机通过。固定测试场地不能替代硬件 Vulkan/GPU、多人正式联机、复杂自然水域或全部第三方模型包验收。具体结果见 `AI-HANDOFF.md` §0/§3。
 
 ---
 

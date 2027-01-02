@@ -13,7 +13,7 @@ import java.util.SequencedCollection;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 集中注册中心（物品 56 项 + 实体 1 项真实注册）。
+ * 集中注册中心（统一调度方块、物品、实体、声音注册与方块实体注册）。
  *
  * <p><b>借 26.1 的「组织方式」，不借它的 API</b>：26.1 用 {@code DeferredRegister} +
  * 注解处理器把注册集中管理；1.12.2 没有 DeferredRegister，这里落成
@@ -22,9 +22,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p><b>现代 Java 用法</b>：{@code List.of}、{@code SequencedCollection}、
  * switch 表达式、record 描述注册项、{@link AtomicInteger} 记录运行时注册计数。
  *
- * <p><b>状态</b>：{@code onItemRegister} 注册 {@link MaidItems#REGISTERED_IDS} 的
- * 24 项；{@code onEntityRegister} 注册 {@link MaidEntities#MAID}。
- * 方块注册仍为空（未引入 TileEntity）。三个计数在 headless server 冒烟里回读验证。
+ * <p><b>状态</b>：{@code bootstrap} 注册全部 TileEntity；{@code onBlockRegister} 注册
+ * {@code MaidBlocks.ALL}；{@code onItemRegister} 注册 {@code MaidItems.entries()}；
+ * {@code onEntityRegister} 注册 {@code MaidEntities.ALL}。计数在运行期回读验证。
  */
 @Mod.EventBusSubscriber(modid = TouhouLittleMaid.MOD_ID)
 public final class MaidRegistries {
@@ -45,42 +45,27 @@ public final class MaidRegistries {
     private MaidRegistries() {}
 
     public static void bootstrap() {
-        // 方块实体必须在 preInit 注册：1.12.2 的 TileEntity 注册表不带 RegistryEvent，
-        // 走的是 GameRegistry.registerTileEntity，晚于方块注册就会找不到。
+        // 方块实体必须在 preInit 注册（1.12.2 走 GameRegistry.registerTileEntity）
         net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(
-                com.github.tartaricacid.touhoulittlemaid.block.TileEntityMaidAltar.class,
-                TouhouLittleMaid.MOD_ID + ":altar");
-        // 娱乐方块（书架/键盘/电脑/床）共用同一个 TE 类：它们只需要记坐垫 UUID
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityMaidAltar.class, TouhouLittleMaid.MOD_ID + ":altar");
         net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(
-                com.github.tartaricacid.touhoulittlemaid.block.TileEntityJoy.class,
-                TouhouLittleMaid.MOD_ID + ":joy");
-        // build211：三种棋盘各有自己的棋局状态机。方块 ID 不变（旧存档可用），
-        // 旧方块位置上的通用 :joy 实体会被 BlockBoardGame#ensureBoardTile 原地升级。
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityJoy.class, TouhouLittleMaid.MOD_ID + ":joy");
         net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(
-                com.github.tartaricacid.touhoulittlemaid.block.TileEntityGomoku.class,
-                TouhouLittleMaid.MOD_ID + ":gomoku");
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityGomoku.class, TouhouLittleMaid.MOD_ID + ":gomoku");
         net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(
-                com.github.tartaricacid.touhoulittlemaid.block.TileEntityChineseChess.class,
-                TouhouLittleMaid.MOD_ID + ":cchess");
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityChineseChess.class, TouhouLittleMaid.MOD_ID + ":cchess");
         net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(
-                com.github.tartaricacid.touhoulittlemaid.block.TileEntityWChess.class,
-                TouhouLittleMaid.MOD_ID + ":wchess");
-        // 两格高方块各自一个 TE：职责不同（一个推怪、一个加 buff）
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityWChess.class, TouhouLittleMaid.MOD_ID + ":wchess");
         net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(
-                com.github.tartaricacid.touhoulittlemaid.block.TileEntityScarecrow.class,
-                TouhouLittleMaid.MOD_ID + ":scarecrow");
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityScarecrow.class, TouhouLittleMaid.MOD_ID + ":scarecrow");
         net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(
-                com.github.tartaricacid.touhoulittlemaid.block.TileEntityMaidBeacon.class,
-                TouhouLittleMaid.MOD_ID + ":maid_beacon");
-        // v75 地灵龛：存 1 张胶片，随存档持久化，破坏时掉落
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityMaidBeacon.class, TouhouLittleMaid.MOD_ID + ":maid_beacon");
         net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(
-                com.github.tartaricacid.touhoulittlemaid.block.TileEntityMaidShrine.class,
-                TouhouLittleMaid.MOD_ID + ":shrine");
-        // v78 三个家具储物方块共用同一个 TE（容量存在 TE 的 NBT 里）
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityMaidShrine.class, TouhouLittleMaid.MOD_ID + ":shrine");
         net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(
-                com.github.tartaricacid.touhoulittlemaid.block.TileEntityMaidStorage.class,
-                TouhouLittleMaid.MOD_ID + ":maid_storage");
-
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityMaidStorage.class, TouhouLittleMaid.MOD_ID + ":maid_storage");
+        net.minecraftforge.fml.common.registry.GameRegistry.registerTileEntity(
+                com.github.tartaricacid.touhoulittlemaid.block.TileEntityPicnicMat.class, TouhouLittleMaid.MOD_ID + ":picnic_mat");
         TouhouLittleMaid.LOGGER.info(
                 "MaidRegistries.bootstrap: {} item(s) / {} block(s) / {} entity queued for RegistryEvent",
                 MaidItems.entries().size(),

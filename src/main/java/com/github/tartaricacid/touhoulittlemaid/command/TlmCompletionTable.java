@@ -19,7 +19,7 @@ import java.util.Locale;
 public final class TlmCompletionTable {
 
     /** 一级子命令（与 {@code CommandMaidSkin#execute} 的分发分支一一对应）。 */
-    public static final List<String> ROOT = List.of("altar", "attack", "config", "give", "power", "sit", "skin", "sound");
+    public static final List<String> ROOT = List.of("altar", "attack", "backup", "config", "give", "power", "sit", "skin", "sound");
     public static final List<String> ALTAR = List.of("info", "recipes", "recipe", "test");
     public static final List<String> POWER = List.of("get", "set", "add");
     public static final List<String> SIT = List.of("on", "off");
@@ -28,6 +28,7 @@ public final class TlmCompletionTable {
     public static final List<String> ATTACK = List.of("list", "set", "clear", "entity");
     public static final List<String> ATTACK_TYPES = List.of("friendly", "neutral", "hostile");
     public static final List<String> CONFIG = List.of("list", "get", "set", "reload");
+    public static final List<String> BACKUP = List.of("get");
     public static final List<String> BOOLEANS = List.of("true", "false");
 
     /** 需要运行期数据的候选来源；由命令类实现，测试里用假数据。 */
@@ -99,6 +100,8 @@ public final class TlmCompletionTable {
                 if (args.length == 3 && valued) return src.configKeys();
                 if (args.length == 4 && "set".equals(lower(args[1]))) return src.configValues(args[2]);
                 return Collections.emptyList();
+            case "backup":
+                return args.length == 2 ? BACKUP : Collections.emptyList();
             default:
                 return Collections.emptyList();
         }
@@ -122,6 +125,7 @@ public final class TlmCompletionTable {
         all.addAll(ATTACK);
         all.addAll(ATTACK_TYPES);
         all.addAll(CONFIG);
+        all.addAll(BACKUP);
         return all;
     }
 }
